@@ -262,6 +262,30 @@ Item {
             } else if (step === 47) {
                 win.shot("search-sections");
             } else if (step === 48) {
+                win.toast("Added to queue \u2014 " + (win.now ? win.now.title : "song"), "remove", Math.max(0, win.queue.length - 1));
+                step = 48.25;
+                return;
+            } else if (step === 48.25) {
+                win.shot("toast");
+                prefs.reduce = true;
+                backend.report("reduce short=" + win.shortMs + " page=" + win.pageMs + " slow=" + win.slowMs + " moving=" + win.moving + " hover=" + Theme.hoverMs + " pageTheme=" + Theme.pageMs);
+                step = 48.5;
+                return;
+            } else if (step === 48.5) {
+                win.notice = "";
+                win.undoAction = "";
+                win.undoData = null;
+                win.go("Home");
+                step = 48.75;
+                return;
+            } else if (step === 48.75) {
+                win.go("Library");
+                step = 48.9;
+                return;
+            } else if (step === 48.9) {
+                backend.report("reduced page=" + win.page + " opacity=" + win.screenOpacity + " shift=" + win.screenShift);
+                win.shot("reduced-motion");
+                prefs.reduce = false;
                 Qt.quit();
             }
             console.log(step, win.page, win.playback.status, win.playback.position, win.results.songs.length, win.recommendations.length, win.lyrics.lines?.length, win.playback.error, win.energy);

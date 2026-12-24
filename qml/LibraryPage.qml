@@ -170,8 +170,10 @@ Item {
         Component.onCompleted: {
             if (win.moving)
                 intro.restart();
-            else
+            else {
                 tile.opacity = 1;
+                rise.y = 0;
+            }
         }
         SequentialAnimation {
             id: intro

@@ -157,8 +157,10 @@ Column {
                 Component.onCompleted: {
                     if (win.moving)
                         intro.restart();
-                    else
+                    else {
                         card.opacity = 1;
+                        slide.y = 0;
+                    }
                 }
                 SequentialAnimation {
                     id: intro

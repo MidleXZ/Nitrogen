@@ -57,7 +57,7 @@ Item {
             property: "opacity"
             from: 0
             to: 1
-            duration: Theme.pageMs + 20
+            duration: win.pageMs
             onFinished: oldPicture.source = picture.source
         }
         onSourceChanged: if (source.toString() === "")

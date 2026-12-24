@@ -913,7 +913,8 @@ ApplicationWindow {
     }
     Panel {
         id: toastBar
-        visible: win.notice !== ""
+        visible: win.notice !== "" || opacity > 0.01
+        opacity: win.notice !== "" ? 1 : 0
         z: 950
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
@@ -922,6 +923,23 @@ ApplicationWindow {
         height: 52
         color: Theme.overlay
         blurAmount: 0.7
+        transform: Translate {
+            id: toastSlide
+            y: win.notice !== "" ? 0 : 14
+            Behavior on y {
+                enabled: win.moving
+                NumberAnimation {
+                    duration: 220
+                    easing.type: Easing.OutCubic
+                }
+            }
+        }
+        Behavior on opacity {
+            NumberAnimation {
+                duration: win.moving ? 220 : 0
+                easing.type: Easing.OutCubic
+            }
+        }
         Row {
             id: toastRow
             anchors.centerIn: parent

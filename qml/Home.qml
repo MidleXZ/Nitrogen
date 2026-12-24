@@ -445,6 +445,41 @@ Flickable {
                         y: box.y
                         width: box.w
                         height: box.h
+                        opacity: 0
+                        transform: Translate {
+                            id: genreSlide
+                            y: 14
+                        }
+                        Component.onCompleted: {
+                            if (win.moving)
+                                genreIntro.restart();
+                            else {
+                                genreTile.opacity = 1;
+                                genreSlide.y = 0;
+                            }
+                        }
+                        SequentialAnimation {
+                            id: genreIntro
+                            PauseAnimation {
+                                duration: win.moving ? Math.min(genreTile.index, 8) * 28 : 0
+                            }
+                            ParallelAnimation {
+                                NumberAnimation {
+                                    target: genreTile
+                                    property: "opacity"
+                                    to: 1
+                                    duration: win.pageMs
+                                    easing.type: Easing.OutCubic
+                                }
+                                NumberAnimation {
+                                    target: genreSlide
+                                    property: "y"
+                                    to: 0
+                                    duration: win.pageMs
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+                        }
                         Rectangle {
                             id: genreShape
                             anchors.fill: parent
@@ -620,6 +655,41 @@ Flickable {
                         property bool hot: gemHover.hovered || gemPlay.activeFocus || gemActions.focusedChild !== null
                         width: (gemGrid.width - (gemGrid.columns - 1) * gemGrid.columnSpacing) / gemGrid.columns
                         height: 156
+                        opacity: 0
+                        transform: Translate {
+                            id: gemSlide
+                            y: 14
+                        }
+                        Component.onCompleted: {
+                            if (win.moving)
+                                gemIntro.restart();
+                            else {
+                                gem.opacity = 1;
+                                gemSlide.y = 0;
+                            }
+                        }
+                        SequentialAnimation {
+                            id: gemIntro
+                            PauseAnimation {
+                                duration: win.moving ? Math.min(gem.index, 8) * 36 : 0
+                            }
+                            ParallelAnimation {
+                                NumberAnimation {
+                                    target: gem
+                                    property: "opacity"
+                                    to: 1
+                                    duration: win.pageMs
+                                    easing.type: Easing.OutCubic
+                                }
+                                NumberAnimation {
+                                    target: gemSlide
+                                    property: "y"
+                                    to: 0
+                                    duration: win.pageMs
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+                        }
                         radius: Theme.rCard
                         borderColor: gem.hot ? Theme.edgeStrong : Theme.clear
                         topColor: gem.hot ? Qt.rgba(Theme.edge.r, Theme.edge.g, Theme.edge.b, 0.14) : Theme.raisedTop
