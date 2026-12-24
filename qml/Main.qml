@@ -179,6 +179,9 @@ ApplicationWindow {
         property real speed: 1
         property bool reduce: false
         property string recent: "[]"
+        property string libFilter: "all"
+        property string libSort: "custom"
+        property string libView: "grid"
     }
     function send(action, data = null) {
         backend.send(action, JSON.stringify(data));

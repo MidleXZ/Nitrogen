@@ -24,6 +24,9 @@ Item {
             if (step === 0) {
                 prefs.kind = 5;
                 prefs.reduce = false;
+                prefs.libFilter = "all";
+                prefs.libSort = "custom";
+                prefs.libView = "grid";
                 win.shot(win.library.likes.length ? "returning" : "empty");
                 search.text = "Kevin MacLeod Monkeys Spinning Monkeys";
                 win.runSearch();
@@ -56,18 +59,52 @@ Item {
                 frames.start();
             } else if (step === 3) {
                 win.shot("library");
+                prefs.libFilter = "all";
+                prefs.libSort = "custom";
+                prefs.libView = "list";
+                step = 3.25;
+                return;
+            } else if (step === 3.25) {
+                win.shot("library-list");
+                prefs.libView = "grid";
+                prefs.libFilter = "liked";
+                step = 3.5;
+                return;
+            } else if (step === 3.5) {
+                win.shot("library-liked");
+                prefs.libFilter = "all";
                 if (win.library.albums.length)
                     win.openAlbum(win.library.albums.find(a => a.all.length) || win.library.albums[0], null);
+                else
+                    win.go("Liked Songs");
+                step = 4;
+                return;
             } else if (step === 4) {
+                if (win.page !== "Album" || !win.screenItem || win.screenItem.collection !== true)
+                    return;
                 win.shot("album");
                 if (win.album?.all.length) {
                     win.expanded = true;
-                    step = 3.5;
+                    step = 4.25;
                     return;
                 }
                 win.go("Liked Songs");
-            } else if (step === 3.5) {
+                step = 5;
+                return;
+            } else if (step === 4.25) {
                 win.shot("tracklist");
+                if (win.screenItem && win.screenItem.view)
+                    win.screenItem.view.contentY = 150;
+                step = 4.5;
+                return;
+            } else if (step === 4.5) {
+                if (win.screenItem && win.screenItem.view) {
+                    const v = win.screenItem.view;
+                    backend.report("album ch=" + v.contentHeight + " y=" + v.contentY + " h=" + v.height + " n=" + v.count + " hdr=" + (v.headerItem ? v.headerItem.height : "?"));
+                }
+                win.shot("album-scrolled");
+                if (win.screenItem && win.screenItem.view)
+                    win.screenItem.view.contentY = 0;
                 win.go("Liked Songs");
                 step = 5;
                 return;

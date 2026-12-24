@@ -46,6 +46,10 @@ Now Playing pairs a large rounded cover on the left, with the title, artist, alb
 
 Ctrl+K or Ctrl+F focuses the search bar and opens a suggestion panel beneath it. The panel lists recent searches (kept across sessions, with a Clear action) and live suggestions grouped by kind — song, artist and album — derived from the current results. Up and Down move the highlight, Enter opens the highlighted item or runs the search, and Esc closes the panel. The results page keeps its header fixed and shows a top result card, then Songs, Artists and Albums sections. Loading shows a skeleton, a failed search offers Retry, and no matches offer Search again. The typed query is preserved through loading, empty and error states.
 
+## Library and albums
+
+The Library keeps its title and controls fixed above the scrollable sections: filter chips for All, Playlists, Alb's and Liked, a sort menu (custom order, name, artist, most songs) and a grid/list view toggle. Grid cards reveal their actions on hover or keyboard focus and the cover play control rises on hover. The album page opens with a large header — big cover, title, artist and saved count — that shrinks and fades as the list scrolls, while a compact title fades in on the fixed top bar beside a clear Show all songs button that switches to Saved songs once expanded.
+
 ## Content states
 
 Preserve search text through loading and errors. Give an empty queue or library a direct route back to search. Allow retry after a network failure. Keep library, likes and playlists distinct in both navigation and track actions. Keep the player available while browsing search results, recommendations and genres. Keep page headers fixed and fade the top and bottom scroll edges so content never looks cut off. Like, Alb and queue actions show a toast with Undo.
