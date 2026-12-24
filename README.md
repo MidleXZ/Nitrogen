@@ -1,0 +1,31 @@
+# Nitrogen
+
+Nitrogen is a Qt desktop music player for Windows, macOS and Linux. It uses Glyph v0.4.0 for music search and streaming.
+
+- Search for music, choose a track and manage the playback queue.
+- Follow lyrics when available and watch the 32-band spectrum.
+- Save selected songs to your library. Songs are grouped when their album identity is verified.
+- Manage likes and playlists independently. Browse related recommendations and genres.
+- Choose from 15 live dither backgrounds or enable reduced motion for a static background.
+
+## Build and run
+
+Install the platform prerequisites in [BUILD.md](BUILD.md). On Windows, `run.bat` from the repository root sets up the MSVC and Qt environment, builds incrementally and launches the app (`run.bat --skip-build` launches the existing build). Or, from the repository root, use a fresh build directory and run from the x64 Native Tools Command Prompt with Qt’s `bin` on PATH and `CMAKE_PREFIX_PATH` pointing to the Qt kit.
+
+```bat
+rustup override set stable-x86_64-pc-windows-msvc
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target Nitrogen
+build\Nitrogen.exe
+```
+
+On macOS or Linux, set `CMAKE_PREFIX_PATH` to the directory of the Qt 6.9 kit and run the following.
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target Nitrogen
+```
+
+On Linux, launch `./build/Nitrogen`. On macOS, launch `open build/Nitrogen.app` if built as an app bundle, or run `./build/Nitrogen` for a standalone executable.
+
+Your library is stored as `library.json` in Qt’s per-user application data directory.

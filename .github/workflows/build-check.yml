@@ -1,0 +1,53 @@
+name: Build check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up MSVC
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libgl1-mesa-dev libxkbcommon-dev ninja-build pkg-config
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.9.3'
+          modules: 'qtshadertools'
+
+      - name: Set up Rust
+        run: rustup toolchain install stable --profile minimal
+
+      - name: Select the MSVC Rust toolchain
+        if: runner.os == 'Windows'
+        run: rustup override set stable-x86_64-pc-windows-msvc
+
+      - name: Select stable Rust
+        if: runner.os != 'Windows'
+        run: rustup override set stable
+
+      - name: Configure CMake
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Nitrogen
+        run: cmake --build build --target Nitrogen
