@@ -30,6 +30,10 @@ All values live in `qml/Theme.qml`; pages do not hardcode them.
 
 Keep token values in `Theme.qml`. Give desktop controls a minimum 32 px target, hover, pressed, focused and disabled states, and accessible names for icon-only actions. Use text or icons alongside colour to show selection and playback state. Give long track names an ellipsis and expose the full title in a tooltip. Text must meet WCAG AA on every background; primary buttons use the deeper blue so bold labels clear 4.5:1.
 
+## Player
+
+The player is a floating capsule with three aligned columns: cover, title, artist and a blue-to-jade spectrum on the left; transport, seek bar and time on the centre; like, Alb, mini player, lyrics, queue and volume on the right, with volume on the same line as the seek bar. The seek bar thickens on hover and shows a time bubble while hovering or dragging. Clicking the cover expands it into Now Playing. The mini player is a small always-on-top window mirroring playback.
+
 ## Content states
 
 Preserve search text through loading and errors. Give an empty queue or library a direct route back to search. Allow retry after a network failure. Keep library, likes and playlists distinct in both navigation and track actions. Keep the player available while browsing search results, recommendations and genres. Keep page headers fixed and fade the top and bottom scroll edges so content never looks cut off. Like, Alb and queue actions show a toast with Undo.

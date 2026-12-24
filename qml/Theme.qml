@@ -83,6 +83,15 @@ QtObject {
     readonly property int cardBlur: 20
     readonly property int cardLift: 8
 
+    // Blend two colors and walk the blue → mint → jade spectrum ramp.
+    function mix(a, b, t) {
+        return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1);
+    }
+    function spectrum(t) {
+        t = Math.max(0, Math.min(1, t));
+        return t < 0.55 ? mix(blue, mint, t / 0.55) : mix(mint, jade, (t - 0.55) / 0.45);
+    }
+
     // Background tint presets.
     readonly property var swatches: ["#3B82F6", "#00A86B", "#5EEAD4", "#0B1B3A", "#9976DD", "#E27087", "#F39E54", "#EDF5FC"]
 

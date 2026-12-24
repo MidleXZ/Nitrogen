@@ -4,6 +4,9 @@ import QtQuick.Layouts
 
 Item {
     id: root
+    Component.onCompleted: win.nowCover = big
+    Component.onDestruction: if (win.nowCover === big)
+        win.nowCover = null
     readonly property var upcoming: {
         const q = win.queue || [];
         const start = (win.playback.index ?? -1) + 1;

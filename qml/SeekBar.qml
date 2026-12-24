@@ -1,0 +1,106 @@
+import QtQuick
+import QtQuick.Controls
+
+// Seek slider that thickens on hover and shows a time bubble while hovering or dragging.
+Slider {
+    id: slider
+    property real reading: 0
+    property real hoverX: 0
+    readonly property bool lit: hovered || pressed || visualFocus
+    readonly property real hoverValue: from + (to - from) * Math.max(0, Math.min(1, (hoverX - leftPadding) / Math.max(1, availableWidth)))
+    readonly property real shownValue: pressed ? value : hovered ? hoverValue : reading
+    implicitHeight: Theme.s8
+    implicitWidth: 120
+    leftPadding: Theme.s2
+    rightPadding: Theme.s2
+    live: true
+    activeFocusOnTab: enabled
+    hoverEnabled: true
+    Accessible.name: "Seek"
+    Binding on value {
+        value: slider.reading
+        when: !slider.pressed
+        restoreMode: Binding.RestoreNone
+    }
+    onPressedChanged: if (!pressed)
+        win.send("seek", value)
+    onMoved: if (!pressed)
+        win.send("seek", value)
+    HoverHandler {
+        id: hover
+        onPointChanged: slider.hoverX = point.position.x
+    }
+    background: Item {
+        x: slider.leftPadding
+        width: slider.availableWidth
+        anchors.verticalCenter: parent.verticalCenter
+        height: parent.height
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width
+            height: slider.lit ? 8 : 4
+            radius: height / 2
+            color: Theme.track
+            Behavior on height {
+                NumberAnimation {
+                    duration: win.shortMs
+                    easing.type: Easing.OutCubic
+                }
+            }
+            Rectangle {
+                height: parent.height
+                radius: parent.radius
+                width: Math.max(parent.height, slider.visualPosition * parent.width)
+                visible: slider.visualPosition > 0
+                color: slider.lit || slider.pressed ? Theme.mint : Theme.ink
+                Behavior on color {
+                    ColorAnimation {
+                        duration: win.shortMs
+                    }
+                }
+            }
+        }
+    }
+    handle: Rectangle {
+        x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
+        anchors.verticalCenter: parent.verticalCenter
+        height: slider.pressed ? 16 : slider.lit ? 15 : 12
+        width: height
+        radius: width / 2
+        color: Theme.ink
+        border.width: slider.visualFocus ? 2 : 0
+        border.color: Theme.blueDeep
+        opacity: slider.lit || slider.pressed ? 1 : 0.85
+        Behavior on height {
+            NumberAnimation {
+                duration: win.shortMs
+                easing.type: Easing.OutCubic
+            }
+        }
+    }
+    Rectangle {
+        id: bubble
+        visible: slider.enabled && (slider.hovered || slider.pressed)
+        width: bubbleText.implicitWidth + Theme.s3 + 2
+        height: 26
+        radius: Theme.rPill
+        color: Theme.bubble
+        border.color: Theme.edgeStrong
+        border.width: 1
+        y: -Theme.s6
+        x: Math.max(-Theme.s1, Math.min(slider.width - width + Theme.s1, slider.leftPadding + slider.visualPosition * slider.availableWidth - width / 2))
+        z: 5
+        Text {
+            id: bubbleText
+            anchors.centerIn: parent
+            text: win.time(slider.shownValue)
+            color: Theme.ink
+            font.family: Theme.family
+            font.pixelSize: Theme.smallPx
+            font.bold: true
+            font.features: ({
+                    "tnum": 1
+                })
+        }
+    }
+}

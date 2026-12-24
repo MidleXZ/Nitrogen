@@ -105,9 +105,12 @@ Item {
                 if (win.library.likes[0])
                     win.send("play", win.library.likes[0]);
                 win.go("Now");
+                win.miniOpen = true;
             } else if (step === 27) {
                 if (win.library.likes[0] && win.now?.id !== win.library.likes[0].id)
                     return;
+                backend.grab(mini, "mini");
+                win.miniOpen = false;
                 win.shot("now");
                 win.width = 1000;
                 win.height = 700;

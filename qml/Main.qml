@@ -94,6 +94,38 @@ ApplicationWindow {
     property var foundAlbum: null
     property var album: library.albums.find(a => a.key === albumKey) || library.albums.find(a => has(a.songs, selectedSong)) || (foundAlbum && foundAlbum.songId === selectedSong ? foundAlbum.album : null)
     property bool typing: false
+    property bool miniOpen: false
+    property Item nowCover: null
+    property rect coverTo: Qt.rect(0, 0, 0, 0)
+    property bool coverFlying: false
+    function bringMain() {
+        if (visibility === Window.Minimized)
+            showNormal();
+        raise();
+        requestActivate();
+    }
+    function openNow(source) {
+        if (page === "Now")
+            return;
+        const from = source && moving ? source.mapToItem(contentItem, 0, 0) : null;
+        go("Now");
+        if (!from)
+            return;
+        flying.url = source.url;
+        flying.x = from.x;
+        flying.y = from.y;
+        flying.width = source.width;
+        coverFlying = true;
+        Qt.callLater(() => {
+            if (page !== "Now" || !nowCover) {
+                coverFlying = false;
+                return;
+            }
+            const to = nowCover.mapToItem(contentItem, 0, 0);
+            coverTo = Qt.rect(to.x, to.y, nowCover.width, nowCover.width);
+            coverFlight.restart();
+        });
+    }
     property color coverTone: Theme.mint
     property color coverDeep: Theme.blueDeep
     property var playlist: library.lists[listIndex] || null
@@ -221,7 +253,32 @@ ApplicationWindow {
         id: flying
         z: 100
         height: width
-        visible: flight.running
+        visible: flight.running || win.coverFlying
+        ParallelAnimation {
+            id: coverFlight
+            onFinished: win.coverFlying = false
+            NumberAnimation {
+                target: flying
+                property: "x"
+                to: win.coverTo.x
+                duration: 320
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                target: flying
+                property: "y"
+                to: win.coverTo.y
+                duration: 320
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                target: flying
+                property: "width"
+                to: win.coverTo.width
+                duration: 320
+                easing.type: Easing.OutCubic
+            }
+        }
         ParallelAnimation {
             id: flight
             NumberAnimation {
@@ -546,7 +603,8 @@ ApplicationWindow {
             id: transport
             anchors.top: header.bottom
             anchors.topMargin: win.gap
-            width: parent.width
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width - Theme.s12
         }
         Panel {
             id: rail
@@ -626,6 +684,9 @@ ApplicationWindow {
                 source: win.page === "Settings" ? "Appearance.qml" : win.page === "Lyrics" ? "Lyrics.qml" : win.page === "Now" ? "NowPlaying.qml" : win.page === "Home" || win.page === "Library" ? "Browse.qml" : "Tracks.qml"
             }
         }
+    }
+    MiniPlayer {
+        id: mini
     }
     Dialog {
         id: dialog

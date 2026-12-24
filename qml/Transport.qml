@@ -1,51 +1,86 @@
 import QtQuick
 import QtQuick.Layouts
 
+// Floating capsule with three aligned columns: now playing, transport and seek, actions and volume.
 Panel {
     id: bar
-    height: 88
+    height: 96
+    borderRadius: Theme.rCapsule
     property bool playing: win.playback.status === "Playing"
     property real savedVolume: 0.6
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 16
-        anchors.rightMargin: 16
+        anchors.leftMargin: Theme.s3
+        anchors.rightMargin: Theme.s4
         anchors.topMargin: 10
         anchors.bottomMargin: 10
-        spacing: 18
+        spacing: Theme.s4
         Row {
             id: songCol
-            Layout.preferredWidth: 252
-            Layout.minimumWidth: 200
-            Layout.maximumWidth: 280
+            Layout.preferredWidth: 288
+            Layout.minimumWidth: 224
+            Layout.maximumWidth: 320
             Layout.fillHeight: true
-            spacing: 12
-            Art {
-                id: art
-                width: 62
-                height: 62
+            spacing: Theme.s3
+            Item {
+                id: coverWrap
+                width: 64
+                height: 64
                 anchors.verticalCenter: parent.verticalCenter
-                url: win.now?.cover || ""
+                scale: coverHover.hovered && !coverTap.pressed ? 1.04 : coverTap.pressed ? 0.96 : 1
+                Behavior on scale {
+                    enabled: win.moving
+                    NumberAnimation {
+                        duration: win.shortMs
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                Art {
+                    id: art
+                    anchors.fill: parent
+                    url: win.now?.cover || ""
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: art.rounding
+                    color: Theme.scrim
+                    opacity: coverHover.hovered ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: win.shortMs
+                        }
+                    }
+                    Image {
+                        anchors.centerIn: parent
+                        width: 22
+                        height: 22
+                        sourceSize: Qt.size(44, 44)
+                        source: "qrc:/icons/maximize-2.svg"
+                    }
+                }
                 HoverHandler {
+                    id: coverHover
                     cursorShape: Qt.PointingHandCursor
                 }
                 TapHandler {
+                    id: coverTap
                     enabled: !!win.now
-                    onTapped: win.go("Now")
+                    onTapped: win.openNow(art)
                 }
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                width: songCol.width - art.width - 12
-                spacing: 3
+                width: songCol.width - coverWrap.width - Theme.s3
+                spacing: 2
                 Ink {
                     width: parent.width
                     font.bold: true
-                    font.pixelSize: 16
+                    font.pixelSize: Theme.cardPx
                     text: win.now?.title || "Nothing playing"
                     TapHandler {
                         enabled: !!win.now
-                        onTapped: win.go("Now")
+                        onTapped: win.openNow(art)
                     }
                     HoverHandler {
                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -54,30 +89,35 @@ Panel {
                 Ink {
                     width: parent.width
                     color: Theme.muted
-                    font.pixelSize: 13
-                    text: !win.now ? "Choose a song" : win.playback.status === "Failed" ? "Unavailable Â· Retry play" : win.playback.status === "Loading" ? "Bufferingâ€¦" : win.now.artist
+                    font.pixelSize: Theme.smallPx + 1
+                    text: !win.now ? "Choose a song" : win.playback.status === "Failed" ? "Unavailable - Retry play" : win.playback.status === "Loading" ? "Buffering..." : win.now.artist
                     TapHandler {
                         enabled: !!win.now
                         onTapped: win.artistPage(win.now.artist, win.now.artist)
                     }
+                    HoverHandler {
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    }
                 }
                 Item {
                     width: parent.width
-                    height: 28
+                    height: 24
                     Act {
                         visible: win.playback.status === "Failed"
                         glyph: "refresh-cw"
                         text: "Retry"
                         outlined: true
-                        implicitHeight: 26
+                        implicitHeight: 24
                         size: 14
                         hint: win.playback.error || "Retry play"
                         onClicked: win.send("toggle")
                     }
                     Row {
+                        objectName: "spectrum"
                         visible: !win.playback.embed && win.playback.status !== "Failed"
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 2
+                        height: 22
+                        spacing: 1.5
                         Repeater {
                             model: 32
                             Rectangle {
@@ -86,14 +126,14 @@ Panel {
                                 anchors.bottom: parent.bottom
                                 width: 3
                                 radius: 1.5
-                                color: win.accent
-                                opacity: playing || win.playback.status === "Paused" ? 1 : 0.5
+                                color: Theme.spectrum(index / 31)
+                                opacity: bar.playing || win.playback.status === "Paused" ? 1 : 0.5
                                 height: {
                                     const value = win.playback.spectrum ? (win.playback.spectrum[index] || 0) : 0;
                                     if (!win.moving || !bar.playing)
                                         return 2;
                                     const tilt = 0.85 + index * 0.085;
-                                    return 2 + Math.pow(Math.min(1, Math.max(0, value * tilt)), 0.58) * 21;
+                                    return 2 + Math.pow(Math.min(1, Math.max(0, value * tilt)), 0.58) * 20;
                                 }
                                 Behavior on height {
                                     NumberAnimation {
@@ -111,158 +151,190 @@ Panel {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 0
-            RowLayout {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: 1
-                spacing: 4
-                Act {
-                    glyph: "shuffle"
-                    hint: "Shuffle queue"
-                    enabled: win.queue.length > 1
-                    onClicked: win.send("shuffle")
-                }
-                Act {
-                    glyph: "skip-back"
-                    hint: "Previous"
-                    enabled: !!win.now
-                    onClicked: win.send("previous")
-                }
-                Act {
-                    property real transition: bar.playing ? 1 : 0
-                    Behavior on transition {
-                        NumberAnimation {
-                            duration: win.moving ? 190 : 0
-                            easing.type: Easing.OutCubic
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 44
+                Row {
+                    anchors.centerIn: parent
+                    spacing: Theme.s1
+                    Act {
+                        glyph: "shuffle"
+                        hint: "Shuffle queue"
+                        enabled: win.queue.length > 1
+                        onClicked: win.send("shuffle")
+                    }
+                    Act {
+                        glyph: "skip-back"
+                        hint: "Previous"
+                        enabled: !!win.now
+                        onClicked: win.send("previous")
+                    }
+                    Act {
+                        id: playButton
+                        property real transition: bar.playing ? 1 : 0
+                        Behavior on transition {
+                            NumberAnimation {
+                                duration: win.moving ? 190 : 0
+                                easing.type: Easing.OutCubic
+                            }
                         }
+                        Image {
+                            anchors.centerIn: parent
+                            source: "qrc:/icons/play.svg"
+                            width: 22
+                            height: 22
+                            sourceSize: Qt.size(44, 44)
+                            scale: 1 - playButton.transition * .4
+                            opacity: 1 - playButton.transition
+                            rotation: playButton.transition * 65
+                        }
+                        Image {
+                            anchors.centerIn: parent
+                            source: "qrc:/icons/pause.svg"
+                            width: 22
+                            height: 22
+                            sourceSize: Qt.size(44, 44)
+                            scale: .6 + playButton.transition * .4
+                            opacity: playButton.transition
+                            rotation: (playButton.transition - 1) * 65
+                        }
+                        primary: true
+                        circle: true
+                        implicitWidth: 42
+                        implicitHeight: 42
+                        size: 21
+                        enabled: !!win.now
+                        hint: win.playback.status === "Failed" ? "Retry play" : bar.playing ? "Pause (Space)" : "Play (Space)"
+                        onClicked: win.send("toggle")
                     }
-                    Image {
-                        anchors.centerIn: parent
-                        source: "qrc:/icons/play.svg"
-                        width: 22
-                        height: 22
-                        sourceSize: Qt.size(44, 44)
-                        scale: 1 - parent.transition * .4
-                        opacity: 1 - parent.transition
-                        rotation: parent.transition * 65
+                    Act {
+                        glyph: "skip-forward"
+                        hint: "Next"
+                        enabled: win.queue.length > 1
+                        onClicked: win.send("next")
                     }
-                    Image {
-                        anchors.centerIn: parent
-                        source: "qrc:/icons/pause.svg"
-                        width: 22
-                        height: 22
-                        sourceSize: Qt.size(44, 44)
-                        scale: .6 + parent.transition * .4
-                        opacity: parent.transition
-                        rotation: (parent.transition - 1) * 65
+                    Act {
+                        glyph: win.playback.repeat === "One" ? "repeat-1" : "repeat"
+                        chosen: ["One", "All"].includes(win.playback.repeat)
+                        hint: "Repeat - " + (win.playback.repeat || "Off")
+                        onClicked: win.send("repeat")
                     }
-                    primary: true
-                    circle: true
-                    implicitWidth: 42
-                    implicitHeight: 42
-                    size: 21
-                    enabled: !!win.now
-                    hint: win.playback.status === "Failed" ? "Retry play" : bar.playing ? "Pause" : "Play"
-                    onClicked: win.send("toggle")
-                }
-                Act {
-                    glyph: "skip-forward"
-                    hint: "Next"
-                    enabled: win.queue.length > 1
-                    onClicked: win.send("next")
-                }
-                Act {
-                    glyph: win.playback.repeat === "One" ? "repeat-1" : "repeat"
-                    chosen: ["One", "All"].includes(win.playback.repeat)
-                    hint: "Repeat Â· " + (win.playback.repeat || "Off")
-                    onClicked: win.send("repeat")
                 }
             }
-            RowLayout {
+            Item {
                 Layout.fillWidth: true
-                Layout.topMargin: 2
-                spacing: 6
-                Ink {
-                    text: win.time(seek.pressed ? seek.value : win.playback.position)
-                    font.pixelSize: 12
-                    color: Theme.muted
-                    Layout.preferredWidth: 34
-                    horizontalAlignment: Text.AlignRight
-                }
-                Bar {
-                    id: seek
-                    Layout.fillWidth: true
-                    Accessible.name: "Seek"
-                    enabled: !!win.playback.duration
-                    to: win.playback.duration || 1
-                    reading: win.playback.position || 0
-                    onMoved: win.send("seek", value)
-                }
-                Ink {
-                    text: win.time(win.playback.duration)
-                    font.pixelSize: 12
-                    color: Theme.muted
-                    Layout.preferredWidth: 34
+                Layout.preferredHeight: 32
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.s1
+                    anchors.rightMargin: Theme.s1
+                    spacing: Theme.s2
+                    Ink {
+                        text: win.time(seek.pressed ? seek.value : win.playback.position)
+                        numeric: true
+                        font.pixelSize: Theme.smallPx
+                        color: Theme.muted
+                        Layout.preferredWidth: 34
+                        horizontalAlignment: Text.AlignRight
+                    }
+                    SeekBar {
+                        id: seek
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        enabled: !!win.playback.duration
+                        to: win.playback.duration || 1
+                        reading: win.playback.position || 0
+                    }
+                    Ink {
+                        text: win.time(win.playback.duration)
+                        numeric: true
+                        font.pixelSize: Theme.smallPx
+                        color: Theme.muted
+                        Layout.preferredWidth: 34
+                        horizontalAlignment: Text.AlignLeft
+                    }
                 }
             }
         }
         ColumnLayout {
-            Layout.preferredWidth: 244
-            Layout.minimumWidth: 220
-            Layout.maximumWidth: 270
+            Layout.preferredWidth: 268
+            Layout.minimumWidth: 244
+            Layout.maximumWidth: 300
             Layout.fillHeight: true
             spacing: 0
-            RowLayout {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: 0
-                TrackActions {
-                    song: win.now
-                    enabled: !!win.now
-                    compact: true
-                }
-                Act {
-                    glyph: "mic-vocal"
-                    hint: "Lyrics"
-                    chosen: win.page === "Lyrics"
-                    onClicked: chosen ? win.back() : win.go("Lyrics")
-                }
-                Act {
-                    glyph: "list-music"
-                    hint: "Queue"
-                    chosen: win.page === "Queue"
-                    onClicked: chosen ? win.back() : win.go("Queue")
-                }
-                Act {
-                    glyph: "list-plus"
-                    hint: "Add to playlist"
-                    enabled: !!win.now
-                    onClicked: win.options(win.now)
-                }
-            }
-            RowLayout {
+            Item {
                 Layout.fillWidth: true
-                Layout.topMargin: -2
-                spacing: 2
-                Act {
-                    glyph: win.playback.volume ? "volume-2" : "volume-x"
-                    hint: "Mute or restore volume"
-                    onClicked: {
-                        if (win.playback.volume)
-                            bar.savedVolume = win.playback.volume;
-                        win.send("volume", win.playback.volume ? 0 : bar.savedVolume);
+                Layout.preferredHeight: 44
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: Theme.s1
+                    TrackActions {
+                        song: win.now
+                        enabled: !!win.now
+                        compact: true
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                    Act {
+                        glyph: "picture-in-picture-2"
+                        hint: "Mini player"
+                        chosen: win.miniOpen
+                        onClicked: win.miniOpen = !win.miniOpen
+                    }
+                    Act {
+                        glyph: "mic-vocal"
+                        hint: "Lyrics"
+                        chosen: win.page === "Lyrics"
+                        onClicked: chosen ? win.back() : win.go("Lyrics")
+                    }
+                    Act {
+                        glyph: "list-music"
+                        hint: "Queue"
+                        chosen: win.page === "Queue"
+                        onClicked: chosen ? win.back() : win.go("Queue")
+                    }
+                    Act {
+                        glyph: "list-plus"
+                        hint: "Add to playlist"
+                        enabled: !!win.now
+                        onClicked: win.options(win.now)
                     }
                 }
-                Bar {
-                    Layout.fillWidth: true
-                    reading: win.playback.volume || 0
-                    Accessible.name: "Volume"
-                    onMoved: win.send("volume", value)
-                }
-                Ink {
-                    Layout.preferredWidth: 34
-                    horizontalAlignment: Text.AlignRight
-                    font.pixelSize: 12
-                    color: Theme.muted
-                    text: Math.round((win.playback.volume || 0) * 100) + "%"
+            }
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 32
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: Theme.s1
+                    Act {
+                        implicitWidth: 32
+                        implicitHeight: 32
+                        size: 17
+                        glyph: win.playback.volume ? "volume-2" : "volume-x"
+                        hint: "Mute or restore volume"
+                        onClicked: {
+                            if (win.playback.volume)
+                                bar.savedVolume = win.playback.volume;
+                            win.send("volume", win.playback.volume ? 0 : bar.savedVolume);
+                        }
+                    }
+                    Bar {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        reading: win.playback.volume || 0
+                        Accessible.name: "Volume"
+                        onMoved: win.send("volume", value)
+                    }
+                    Ink {
+                        Layout.preferredWidth: 38
+                        horizontalAlignment: Text.AlignRight
+                        numeric: true
+                        font.pixelSize: Theme.smallPx
+                        color: Theme.muted
+                        text: Math.round((win.playback.volume || 0) * 100) + "%"
+                    }
                 }
             }
         }

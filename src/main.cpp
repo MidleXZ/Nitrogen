@@ -71,6 +71,10 @@ public:
             emit changed(doc.object().toVariantMap());
         }
     }
+    Q_INVOKABLE void grab(QObject *window, const QString &name) {
+        if (auto *w = qobject_cast<QQuickWindow *>(window))
+            w->grabWindow().save("captures/" + name + ".png");
+    }
 public slots:
     void snapshot(const QString &name) {
         if (auto *window = qobject_cast<QQuickWindow *>(sender()))
