@@ -15,6 +15,8 @@ Row {
             win.send("like", controls.song);
             if (liking && win.moving)
                 pop.restart();
+            if (liking)
+                win.toast("Added to Liked Songs", "like", controls.song);
         }
         SequentialAnimation {
             id: pop
@@ -39,7 +41,12 @@ Row {
         text: "Alb"
         chosen: win.albed(controls.song)
         hint: chosen ? "Un-Alb this song" : "Alb this song"
-        onClicked: win.send("alb", controls.song)
+        onClicked: {
+            const adding = !win.albed(controls.song);
+            win.send("alb", controls.song);
+            if (adding)
+                win.toast("Added to your Alb's", "alb", controls.song);
+        }
     }
     Act {
         glyph: "list-plus"

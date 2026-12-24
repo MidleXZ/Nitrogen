@@ -53,9 +53,9 @@ Panel {
                 }
                 Ink {
                     width: parent.width
-                    color: win.muted
+                    color: Theme.muted
                     font.pixelSize: 13
-                    text: !win.now ? "Choose a song" : win.playback.status === "Failed" ? "Unavailable · Retry play" : win.playback.status === "Loading" ? "Buffering…" : win.now.artist
+                    text: !win.now ? "Choose a song" : win.playback.status === "Failed" ? "Unavailable Â· Retry play" : win.playback.status === "Loading" ? "Bufferingâ€¦" : win.now.artist
                     TapHandler {
                         enabled: !!win.now
                         onTapped: win.artistPage(win.now.artist, win.now.artist)
@@ -173,7 +173,7 @@ Panel {
                 Act {
                     glyph: win.playback.repeat === "One" ? "repeat-1" : "repeat"
                     chosen: ["One", "All"].includes(win.playback.repeat)
-                    hint: "Repeat · " + (win.playback.repeat || "Off")
+                    hint: "Repeat Â· " + (win.playback.repeat || "Off")
                     onClicked: win.send("repeat")
                 }
             }
@@ -184,7 +184,7 @@ Panel {
                 Ink {
                     text: win.time(seek.pressed ? seek.value : win.playback.position)
                     font.pixelSize: 12
-                    color: win.muted
+                    color: Theme.muted
                     Layout.preferredWidth: 34
                     horizontalAlignment: Text.AlignRight
                 }
@@ -200,7 +200,7 @@ Panel {
                 Ink {
                     text: win.time(win.playback.duration)
                     font.pixelSize: 12
-                    color: win.muted
+                    color: Theme.muted
                     Layout.preferredWidth: 34
                 }
             }
@@ -261,7 +261,7 @@ Panel {
                     Layout.preferredWidth: 34
                     horizontalAlignment: Text.AlignRight
                     font.pixelSize: 12
-                    color: win.muted
+                    color: Theme.muted
                     text: Math.round((win.playback.volume || 0) * 100) + "%"
                 }
             }

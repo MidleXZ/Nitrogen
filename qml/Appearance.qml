@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Dialogs
 
@@ -7,7 +8,7 @@ Flickable {
     id: viewport
     clip: true
     contentWidth: width
-    contentHeight: stack.height + 32
+    contentHeight: stack.height + Theme.s8
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: VBar {}
     function hexOf(c) {
@@ -24,11 +25,11 @@ Flickable {
     }
     Column {
         id: stack
-        width: viewport.width - 10
-        spacing: 16
+        width: viewport.width - Theme.s3
+        spacing: Theme.s6
         RowLayout {
             width: parent.width
-            spacing: 8
+            spacing: Theme.s2
             Act {
                 glyph: "arrow-left"
                 hint: "Back"
@@ -37,37 +38,37 @@ Flickable {
             Ink {
                 text: "Settings"
                 font.bold: true
-                font.pixelSize: 24
+                font.pixelSize: Theme.titlePx
                 Layout.fillWidth: true
             }
             Ink {
                 text: "Reduce Motion"
-                color: win.muted
-                font.pixelSize: 13
+                color: Theme.muted
+                font.pixelSize: Theme.bodyPx
             }
             Rectangle {
                 id: motionSwitch
-                Layout.preferredWidth: 46
-                Layout.preferredHeight: 26
-                radius: 13
-                color: prefs.reduce ? win.mint : "#475f7c"
-                border.color: motionSwitch.activeFocus ? win.ice : win.edge
-                border.width: 1
+                Layout.preferredWidth: 48
+                Layout.preferredHeight: 28
+                radius: Theme.rPill
+                color: prefs.reduce ? Theme.jade : Theme.knobOff
+                border.width: motionSwitch.activeFocus ? 2 : 1
+                border.color: motionSwitch.activeFocus ? Theme.ink : Theme.edge
                 activeFocusOnTab: true
                 Accessible.role: Accessible.CheckBox
                 Accessible.name: "Reduce Motion"
                 Accessible.checked: prefs.reduce
                 Rectangle {
-                    width: 20
-                    height: 20
-                    radius: 10
+                    width: 22
+                    height: 22
+                    radius: Theme.rPill
                     anchors.verticalCenter: parent.verticalCenter
                     x: prefs.reduce ? parent.width - width - 3 : 3
-                    color: win.ice
+                    color: Theme.ink
                     Behavior on x {
                         enabled: win.moving
                         NumberAnimation {
-                            duration: 170
+                            duration: Theme.hoverMs + 20
                             easing.type: Easing.OutCubic
                         }
                     }
@@ -83,238 +84,284 @@ Flickable {
                 TapHandler {
                     onTapped: prefs.reduce = !prefs.reduce
                 }
+                Keys.onSpacePressed: prefs.reduce = !prefs.reduce
+                Keys.onReturnPressed: prefs.reduce = !prefs.reduce
             }
         }
-        RowLayout {
+        Column {
             width: parent.width
-            spacing: 10
-            Ink {
-                text: "Background"
-                color: win.muted
-                font.pixelSize: 13
-            }
-            Ink {
-                text: win.backgroundName
-                color: win.mint
-                font.bold: true
-                Layout.fillWidth: true
-            }
-            Ink {
-                text: "Color"
-                color: win.muted
-                font.pixelSize: 13
-            }
-            Repeater {
-                model: win.colors
-                Item {
-                    id: swatch
-                    required property string modelData
-                    property bool picked: viewport.hexOf(prefs.tint) === viewport.hexOf(modelData)
-                    Layout.preferredWidth: 34
-                    Layout.preferredHeight: 34
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 28
-                        height: 28
-                        radius: 14
-                        color: swatch.modelData
-                        border.color: "#33eaf4ff"
-                        border.width: 1
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 17
-                        color: win.clear
-                        border.color: swatch.picked ? win.ice : swatch.activeFocus ? win.mint : win.clear
-                        border.width: 2
-                    }
-                    Image {
-                        anchors.centerIn: parent
-                        visible: swatch.picked
-                        width: 16
-                        height: 16
-                        sourceSize: Qt.size(32, 32)
-                        source: "qrc:/icons/check.svg"
-                    }
-                    HoverHandler {
-                        cursorShape: Qt.PointingHandCursor
-                    }
-                    TapHandler {
-                        onTapped: prefs.tint = swatch.modelData
-                    }
+            spacing: Theme.s3
+            RowLayout {
+                width: parent.width
+                spacing: Theme.s2
+                Ink {
+                    text: "Background"
+                    color: Theme.muted
+                    font.pixelSize: Theme.bodyPx
                 }
-            }
-            Act {
-                glyph: "palette"
-                hint: "Choose a custom color"
-                onClicked: picker.open()
-            }
-            ColorDialog {
-                id: picker
-                title: "Choose background tint"
-                selectedColor: prefs.tint
-                onAccepted: prefs.tint = selectedColor
-            }
-        }
-        RowLayout {
-            width: parent.width
-            spacing: 10
-            Ink {
-                text: "Custom color"
-                color: win.muted
-                font.pixelSize: 13
-            }
-            Rectangle {
-                Layout.preferredWidth: 30
-                Layout.preferredHeight: 30
-                radius: 9
-                color: prefs.tint
-                border.color: win.edge
-                border.width: 1
-            }
-            TextField {
-                id: hex
-                property bool error: false
-                Layout.preferredWidth: 128
-                implicitHeight: 36
-                text: viewport.hexOf(prefs.tint)
-                color: win.ice
-                font.family: "Manrope"
-                font.pixelSize: 14
-                font.weight: Font.Bold
-                maximumLength: 7
-                selectByMouse: true
-                Accessible.name: "Hex color"
-                placeholderText: "#RRGGBB"
-                placeholderTextColor: win.muted
-                background: Rectangle {
-                    radius: 10
-                    color: win.inset
-                    border.color: hex.error ? "#e27087" : hex.activeFocus ? win.mint : win.edge
-                    border.width: 1
-                }
-                onEditingFinished: viewport.applyHex()
-                onAccepted: viewport.applyHex()
-                onActiveFocusChanged: if (visible)
-                    win.typing = activeFocus
-                onTextEdited: {
-                    hex.error = false;
-                    const raw = text.trim().replace(/^#/, "");
-                    if (/^[0-9a-fA-F]{6}$/.test(raw))
-                        prefs.tint = "#" + raw.toUpperCase();
-                }
-                Connections {
-                    target: prefs
-                    function onTintChanged() {
-                        if (!hex.activeFocus)
-                            hex.text = viewport.hexOf(prefs.tint);
-                    }
-                }
-            }
-            Act {
-                text: "Apply"
-                outlined: true
-                onClicked: viewport.applyHex()
-            }
-            Ink {
-                visible: hex.error
-                text: "Enter a hex color like #3B82F6"
-                color: "#f2a3b1"
-                font.pixelSize: 13
-            }
-            Item {
-                Layout.fillWidth: true
-            }
-        }
-        RowLayout {
-            width: parent.width
-            spacing: 20
-            Repeater {
-                model: ["Dot size", "Dither strength", "Animation speed"]
-                ColumnLayout {
+                Ink {
+                    text: win.backgroundName
+                    color: Theme.mint
+                    font.bold: true
                     Layout.fillWidth: true
-                    required property string modelData
-                    required property int index
-                    Ink {
-                        text: modelData
-                        color: win.muted
-                        font.pixelSize: 13
-                    }
-                    Bar {
-                        Layout.fillWidth: true
-                        Accessible.name: modelData
-                        from: index === 0 ? 2 : 0
-                        to: index === 0 ? 12 : index === 1 ? 1 : 3
-                        reading: index === 0 ? prefs.dots : index === 1 ? prefs.strength : prefs.speed
-                        onMoved: {
-                            if (index === 0)
-                                prefs.dots = value;
-                            else if (index === 1)
-                                prefs.strength = value;
-                            else
-                                prefs.speed = value;
-                        }
-                    }
                 }
-            }
-        }
-        Grid {
-            id: grid
-            width: parent.width
-            columns: 5
-            spacing: 12
-            Repeater {
-                model: win.names
-                Item {
-                    id: thumb
-                    required property int index
-                    required property string modelData
-                    property bool chosen: prefs.kind === thumb.index
-                    width: (grid.width - grid.spacing * 4) / 5
-                    height: Math.round(width * 0.56) + 32
-                    Field {
-                        anchors.fill: parent
-                        anchors.bottomMargin: 32
-                        kind: thumb.index
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.bottomMargin: 32
-                        radius: 6
-                        color: win.clear
-                        border.color: thumb.chosen || hover.hovered ? (thumb.chosen ? win.mint : win.ice) : win.clear
-                        border.width: 2
-                    }
-                    Rectangle {
-                        visible: thumb.chosen
-                        anchors.right: parent.right
-                        anchors.rightMargin: 7
-                        y: 7
-                        width: 22
-                        height: 22
-                        radius: 11
-                        color: win.mint
+                Ink {
+                    text: "Color"
+                    color: Theme.muted
+                    font.pixelSize: Theme.bodyPx
+                }
+                Repeater {
+                    model: Theme.swatches
+                    Item {
+                        id: swatch
+                        required property string modelData
+                        property bool picked: viewport.hexOf(prefs.tint) === viewport.hexOf(modelData)
+                        Layout.preferredWidth: 34
+                        Layout.preferredHeight: 34
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: "Background color " + modelData
+                        Accessible.checked: picked
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 28
+                            height: 28
+                            radius: Theme.rPill
+                            color: swatch.modelData
+                            border.color: Theme.edge
+                            border.width: 1
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.rPill
+                            color: Theme.clear
+                            border.width: swatch.picked || swatch.activeFocus ? 2 : 0
+                            border.color: swatch.activeFocus ? Theme.ink : Theme.ink
+                            scale: swatch.picked ? 1 : 0.92
+                            opacity: swatch.picked || swatch.activeFocus ? 1 : 0
+                            Behavior on opacity {
+                                NumberAnimation {
+                                    duration: win.shortMs
+                                }
+                            }
+                        }
                         Image {
                             anchors.centerIn: parent
-                            width: 13
-                            height: 13
-                            sourceSize: Qt.size(26, 26)
+                            visible: swatch.picked
+                            width: 16
+                            height: 16
+                            sourceSize: Qt.size(32, 32)
                             source: "qrc:/icons/check.svg"
                         }
+                        HoverHandler {
+                            cursorShape: Qt.PointingHandCursor
+                        }
+                        TapHandler {
+                            onTapped: prefs.tint = swatch.modelData
+                        }
+                        Keys.onSpacePressed: prefs.tint = swatch.modelData
+                        Keys.onReturnPressed: prefs.tint = swatch.modelData
                     }
-                    Ink {
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 5
-                        text: thumb.modelData
-                        font.bold: thumb.chosen
-                        color: thumb.chosen ? win.mint : win.ice
+                }
+                Act {
+                    glyph: "palette"
+                    hint: "Choose a custom color"
+                    onClicked: picker.open()
+                }
+                ColorDialog {
+                    id: picker
+                    title: "Choose background tint"
+                    selectedColor: prefs.tint
+                    onAccepted: prefs.tint = selectedColor
+                }
+            }
+            RowLayout {
+                width: parent.width
+                spacing: Theme.s3
+                Ink {
+                    text: "Custom color"
+                    color: Theme.muted
+                    font.pixelSize: Theme.bodyPx
+                }
+                Rectangle {
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    radius: Theme.rButton
+                    color: prefs.tint
+                    border.color: Theme.edge
+                    border.width: 1
+                }
+                TextField {
+                    id: hex
+                    property bool error: false
+                    Layout.preferredWidth: 132
+                    implicitHeight: 38
+                    text: viewport.hexOf(prefs.tint)
+                    color: Theme.ink
+                    font.family: Theme.family
+                    font.pixelSize: Theme.bodyPx
+                    font.weight: Font.Bold
+                    leftPadding: Theme.s3
+                    maximumLength: 7
+                    selectByMouse: true
+                    Accessible.name: "Hex color"
+                    placeholderText: "#RRGGBB"
+                    placeholderTextColor: Theme.muted
+                    background: Rectangle {
+                        radius: Theme.rButton
+                        color: Theme.inset
+                        border.width: hex.activeFocus ? 2 : 1
+                        border.color: hex.error ? Theme.rose : hex.activeFocus ? Theme.mint : Theme.edge
                     }
-                    HoverHandler {
-                        id: hover
-                        cursorShape: Qt.PointingHandCursor
+                    onEditingFinished: viewport.applyHex()
+                    onAccepted: viewport.applyHex()
+                    onActiveFocusChanged: if (visible)
+                        win.typing = activeFocus
+                    onTextEdited: {
+                        hex.error = false;
+                        const raw = text.trim().replace(/^#/, "");
+                        if (/^[0-9a-fA-F]{6}$/.test(raw))
+                            prefs.tint = "#" + raw.toUpperCase();
                     }
-                    TapHandler {
-                        onTapped: prefs.kind = thumb.index
+                    Connections {
+                        target: prefs
+                        function onTintChanged() {
+                            if (!hex.activeFocus)
+                                hex.text = viewport.hexOf(prefs.tint);
+                        }
+                    }
+                }
+                Act {
+                    text: "Apply"
+                    outlined: true
+                    onClicked: viewport.applyHex()
+                }
+                Ink {
+                    visible: hex.error
+                    text: "Enter a hex color like #3B82F6"
+                    color: Theme.rose
+                    font.pixelSize: Theme.smallPx
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+            }
+            RowLayout {
+                width: parent.width
+                spacing: Theme.s6
+                Repeater {
+                    model: ["Dot size", "Dither strength", "Animation speed"]
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        required property string modelData
+                        required property int index
+                        spacing: Theme.s1
+                        Ink {
+                            text: modelData
+                            color: Theme.muted
+                            font.pixelSize: Theme.bodyPx
+                        }
+                        Bar {
+                            Layout.fillWidth: true
+                            Accessible.name: modelData
+                            from: index === 0 ? 2 : 0
+                            to: index === 0 ? 12 : index === 1 ? 1 : 3
+                            reading: index === 0 ? prefs.dots : index === 1 ? prefs.strength : prefs.speed
+                            onMoved: {
+                                if (index === 0)
+                                    prefs.dots = value;
+                                else if (index === 1)
+                                    prefs.strength = value;
+                                else
+                                    prefs.speed = value;
+                            }
+                        }
+                    }
+                }
+            }
+            Grid {
+                id: grid
+                width: parent.width
+                columns: 5
+                columnSpacing: Theme.s3
+                rowSpacing: Theme.s2
+                Repeater {
+                    model: win.names
+                    Item {
+                        id: thumb
+                        required property int index
+                        required property string modelData
+                        property bool chosen: prefs.kind === thumb.index
+                        width: (grid.width - grid.columnSpacing * 4) / 5
+                        height: Math.round(width * 0.56) + 34
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: modelData + " background"
+                        Accessible.checked: chosen
+                        Item {
+                            id: preview
+                            anchors.fill: parent
+                            anchors.bottomMargin: 34
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                maskEnabled: true
+                                maskSource: cutout
+                                maskThresholdMin: 0.5
+                                maskSpreadAtMin: 1
+                            }
+                            Rectangle {
+                                id: cutout
+                                anchors.fill: parent
+                                radius: Theme.rCard
+                                visible: false
+                                layer.enabled: true
+                            }
+                            Field {
+                                anchors.fill: parent
+                                kind: thumb.index
+                            }
+                        }
+                        Rectangle {
+                            anchors.fill: preview
+                            radius: Theme.rCard
+                            color: Theme.clear
+                            border.width: thumb.chosen || thumb.activeFocus || hover.hovered ? 2 : 0
+                            border.color: thumb.chosen ? Theme.mint : Theme.ink
+                        }
+                        Rectangle {
+                            visible: thumb.chosen
+                            anchors.right: preview.right
+                            anchors.rightMargin: Theme.s2
+                            anchors.top: preview.top
+                            anchors.topMargin: Theme.s2
+                            width: 24
+                            height: 24
+                            radius: Theme.rPill
+                            color: Theme.mint
+                            Image {
+                                anchors.centerIn: parent
+                                width: 14
+                                height: 14
+                                sourceSize: Qt.size(28, 28)
+                                source: "qrc:/icons/check.svg"
+                            }
+                        }
+                        Ink {
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: Theme.s1
+                            text: thumb.modelData
+                            font.bold: thumb.chosen
+                            color: thumb.chosen ? Theme.mint : Theme.ink
+                        }
+                        HoverHandler {
+                            id: hover
+                            cursorShape: Qt.PointingHandCursor
+                        }
+                        TapHandler {
+                            onTapped: prefs.kind = thumb.index
+                        }
+                        Keys.onSpacePressed: prefs.kind = thumb.index
+                        Keys.onReturnPressed: prefs.kind = thumb.index
                     }
                 }
             }

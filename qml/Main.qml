@@ -11,7 +11,7 @@ ApplicationWindow {
     minimumHeight: 700
     visible: true
     title: "Nitrogen"
-    color: night
+    color: Theme.night
     flags: Qt.Window | Qt.FramelessWindowHint | Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint | Qt.WindowSystemMenuHint
     readonly property bool maximized: visibility === Window.Maximized
     function toggleMaximize() {
@@ -24,27 +24,12 @@ ApplicationWindow {
         listIndex = index;
         go("Playlist");
     }
-    readonly property color night: "#0B1B3A"
-    readonly property color panel: "#b30a1830"
-    readonly property color inset: "#7d1a304e"
-    readonly property color edge: "#26eaf4ff"
-    readonly property color shadow: "#36010b19"
-    readonly property color ice: "#EAF4FF"
-    readonly property color muted: "#b7cbe1"
-    readonly property color mint: "#5EEAD4"
-    readonly property color jade: "#00A86B"
-    readonly property color blue: "#2563cf"
-    readonly property color selected: "#804783de"
-    readonly property color hover: "#303b82f6"
-    readonly property color track: "#50637e"
-    readonly property color veil: "#6605142e"
-    readonly property color clear: "transparent"
-    readonly property var colors: ["#3B82F6", "#00A86B", "#5EEAD4", "#0B1B3A", "#9976dd", "#e27087", "#f39e54", "#edf5fc"]
-    readonly property int rounding: 18
-    readonly property int shortMs: prefs.reduce ? 0 : 145
+    readonly property int shortMs: prefs.reduce ? 0 : Theme.hoverMs
+    readonly property int pageMs: prefs.reduce ? 0 : Theme.pageMs
+    readonly property int slowMs: prefs.reduce ? 0 : Theme.slowMs
     readonly property bool moving: !prefs.reduce && visibility !== Window.Minimized && visible
-    readonly property int gap: width > 1400 ? 20 : 12
-    readonly property int pad: Math.max(18, gap)
+    readonly property int gap: width > 1400 ? Theme.s6 : Theme.s4
+    readonly property int pad: Theme.s4
     readonly property var names: ["Sunrise", "Horizon", "Beam", "Band", "Sun", "Aurora", "Tide", "Dunes", "Orbit", "Ripple", "Constellation", "Rain", "Ridgeline", "Nebula", "Bloom"]
     property var library: ({
             likes: [],
@@ -78,6 +63,24 @@ ApplicationWindow {
         source: "Capture.qml"
     }
     property string notice
+    property string undoAction
+    property var undoData
+    function toast(msg, action = "", data = null) {
+        win.notice = msg;
+        win.undoAction = action;
+        win.undoData = data;
+        toastTimer.restart();
+    }
+    function undo() {
+        if (!undoAction)
+            return;
+        const action = undoAction;
+        const data = undoData;
+        undoAction = "";
+        undoData = null;
+        win.send(action, data);
+        win.toast("Undone");
+    }
     property string page: "Home"
     readonly property string railPage: page === "Home" ? "Home" : ["Library", "Playlist", "Liked Songs", "Album"].includes(page) ? "Library" : ""
     property var history: []
@@ -91,15 +94,15 @@ ApplicationWindow {
     property var foundAlbum: null
     property var album: library.albums.find(a => a.key === albumKey) || library.albums.find(a => has(a.songs, selectedSong)) || (foundAlbum && foundAlbum.songId === selectedSong ? foundAlbum.album : null)
     property bool typing: false
-    property color coverTone: "#5EEAD4"
-    property color coverDeep: "#2563cf"
+    property color coverTone: Theme.mint
+    property color coverDeep: Theme.blueDeep
     property var playlist: library.lists[listIndex] || null
     property var selectedTrack: null
     property string mode
     property string backgroundName: names[prefs.kind]
     property real energy: playback.status === "Playing" && !playback.embed ? (playback.spectrum || []).reduce((a, b) => a + b, 0) / 32 : 0
     property real clock: 0
-    property color accent: !now ? mint : win.coverTone
+    property color accent: Theme.mint
     Behavior on accent {
         ColorAnimation {
             duration: win.moving ? 420 : 0
@@ -112,11 +115,11 @@ ApplicationWindow {
     }
     onNowChanged: {
         if (!now) {
-            coverTone = "#5EEAD4";
-            coverDeep = "#2563cf";
+            coverTone = Theme.mint;
+            coverDeep = Theme.blueDeep;
         } else if (!now.cover) {
-            coverTone = "#5EEAD4";
-            coverDeep = "#2563cf";
+            coverTone = Theme.mint;
+            coverDeep = Theme.blueDeep;
         } else {
             Qt.callLater(() => sampler.requestPaint());
         }
@@ -128,18 +131,15 @@ ApplicationWindow {
         id: prefs
         category: capturing ? "Capture" : "Appearance"
         property int kind: 5
-        property color tint: "#3B82F6"
+        property color tint: Theme.blue
         property real dots: 4
         property real strength: 0.55
         property real speed: 1
         property bool reduce: false
+        property string recent: "[]"
     }
     function send(action, data = null) {
         backend.send(action, JSON.stringify(data));
-    }
-    function toast(msg) {
-        win.notice = msg;
-        toastTimer.restart();
     }
     function albumFor(s) {
         selectedSong = s.id;
@@ -450,16 +450,16 @@ ApplicationWindow {
         RowLayout {
             id: header
             width: parent.width
-            height: 54
-            spacing: 12
+            height: 56
+            spacing: Theme.s3
             Row {
-                spacing: 10
-                Layout.rightMargin: win.gap
+                spacing: Theme.s3
+                Layout.rightMargin: win.gap - Theme.s3
                 Rectangle {
-                    width: 42
-                    height: 42
-                    radius: 14
-                    color: win.blue
+                    width: 44
+                    height: 44
+                    radius: Theme.rButton
+                    color: Theme.primary
                     Image {
                         anchors.centerIn: parent
                         width: 28
@@ -470,7 +470,7 @@ ApplicationWindow {
                 }
                 Ink {
                     text: "Nitrogen"
-                    font.pixelSize: 25
+                    font.pixelSize: Theme.sectionPx
                     font.bold: true
                     anchors.verticalCenter: parent.verticalCenter
                 }
@@ -478,12 +478,12 @@ ApplicationWindow {
             Panel {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                borderColor: search.activeFocus ? win.mint : win.edge
+                borderColor: search.activeFocus ? Theme.mint : Theme.clear
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 18
-                    anchors.rightMargin: 10
-                    spacing: 12
+                    anchors.leftMargin: Theme.s4
+                    anchors.rightMargin: Theme.s2
+                    spacing: Theme.s3
                     Image {
                         source: "qrc:/icons/search.svg"
                         sourceSize: Qt.size(40, 40)
@@ -494,10 +494,10 @@ ApplicationWindow {
                         id: search
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        font.family: "Manrope"
-                        font.pixelSize: 16
-                        color: win.ice
-                        placeholderTextColor: win.muted
+                        font.family: Theme.family
+                        font.pixelSize: Theme.cardPx
+                        color: Theme.ink
+                        placeholderTextColor: Theme.muted
                         placeholderText: "Search songs, artists or albums"
                         Accessible.name: placeholderText
                         background: null
@@ -530,12 +530,12 @@ ApplicationWindow {
                 }
             }
             Panel {
-                Layout.preferredWidth: 54
+                Layout.preferredWidth: 56
                 Layout.fillHeight: true
                 Act {
                     anchors.fill: parent
                     glyph: "settings-2"
-                    size: 23
+                    size: 22
                     hint: "Settings"
                     chosen: win.page === "Settings"
                     onClicked: chosen ? win.back() : win.go("Settings")
@@ -553,25 +553,25 @@ ApplicationWindow {
             anchors.right: parent.right
             anchors.top: transport.bottom
             anchors.topMargin: win.gap
-            width: 74
-            height: 152
+            width: 76
+            height: 156
             Rectangle {
                 id: indicator
                 Behavior on y {
                     enabled: win.moving
                     NumberAnimation {
-                        duration: 280
+                        duration: Theme.pageMs
                         easing.type: Easing.OutCubic
                     }
                 }
-                x: 7
+                x: 8
                 width: 60
                 height: 66
-                radius: 14
-                color: win.selected
+                radius: Theme.rCard
+                color: Theme.selected
                 visible: win.railPage !== ""
                 opacity: visible ? 1 : 0
-                y: win.railPage === "Library" ? 79 : 7
+                y: win.railPage === "Library" ? 81 : 9
                 Behavior on opacity {
                     NumberAnimation {
                         duration: win.shortMs
@@ -591,7 +591,7 @@ ApplicationWindow {
                         onClicked: win.go(modelData)
                         Column {
                             anchors.centerIn: parent
-                            spacing: 5
+                            spacing: Theme.s1 + 1
                             Image {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 source: "qrc:/icons/" + (modelData === "Home" ? "house" : "library") + ".svg"
@@ -601,7 +601,7 @@ ApplicationWindow {
                             }
                             Ink {
                                 text: modelData
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.smallPx
                                 font.bold: true
                             }
                         }
@@ -632,33 +632,38 @@ ApplicationWindow {
         modal: true
         focus: true
         anchors.centerIn: parent
-        width: 410
-        padding: 22
+        width: 420
+        padding: Theme.s6
         background: Panel {
-            color: "#d90b1b3a"
-            borderColor: win.track
-            blurAmount: 0.8
+            color: Theme.overlay
+            borderColor: Theme.edge
+            blurAmount: 0.55
         }
         contentItem: Column {
-            spacing: 14
+            spacing: Theme.s4
             Ink {
                 width: parent.width
                 font.bold: true
-                font.pixelSize: 20
-                text: win.mode === "add" ? win.selectedTrack?.title || "" : win.mode === "delete" ? "Delete “" + (win.playlist?.name || "") + "”?" : win.mode === "rename" ? "Rename playlist" : "New playlist"
+                font.pixelSize: Theme.sectionPx
+                text: win.mode === "add" ? win.selectedTrack?.title || "" : win.mode === "delete" ? "Delete \u201c" + (win.playlist?.name || "") + "\u201d?" : win.mode === "rename" ? "Rename playlist" : "New playlist"
             }
             TextField {
                 id: input
                 width: parent.width
+                height: 40
                 visible: !["add", "delete"].includes(win.mode)
                 placeholderText: "Playlist name"
-                placeholderTextColor: win.muted
-                color: win.ice
+                placeholderTextColor: Theme.muted
+                color: Theme.ink
+                font.family: Theme.family
+                font.pixelSize: Theme.bodyPx
+                leftPadding: Theme.s3
                 maximumLength: 100
                 background: Rectangle {
-                    radius: 10
-                    color: win.inset
-                    border.color: win.mint
+                    radius: Theme.rButton
+                    color: Theme.inset
+                    border.width: input.activeFocus ? 2 : 1
+                    border.color: input.activeFocus ? Theme.mint : Theme.edge
                 }
                 onAccepted: win.submit()
                 onActiveFocusChanged: if (visible)
@@ -699,7 +704,7 @@ ApplicationWindow {
                 }
             }
             Row {
-                spacing: 8
+                spacing: Theme.s2
                 Act {
                     text: "Cancel"
                     onClicked: dialog.close()
@@ -714,27 +719,48 @@ ApplicationWindow {
         }
     }
     Panel {
+        id: toastBar
         visible: win.notice !== ""
+        z: 950
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 32
-        width: Math.min(parent.width - 60, toast.implicitWidth + 36)
+        anchors.bottomMargin: Theme.s8
+        width: Math.min(parent.width - Theme.s12 - Theme.s4, toastRow.implicitWidth + Theme.s8)
         height: 52
-        color: "#e60b1b3a"
-        z: 950
-        SongMenu {
-            id: songMenu
-        }
-        Ink {
-            id: toast
+        color: Theme.overlay
+        blurAmount: 0.7
+        Row {
+            id: toastRow
             anchors.centerIn: parent
-            text: win.notice
+            spacing: Theme.s4
+            Ink {
+                id: toast
+                anchors.verticalCenter: parent.verticalCenter
+                text: win.notice
+            }
+            Act {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: win.undoAction !== ""
+                text: "Undo"
+                glyph: "rotate-ccw"
+                outlined: true
+                pill: true
+                implicitHeight: 32
+                onClicked: win.undo()
+            }
         }
         Timer {
             id: toastTimer
             interval: 5000
-            onTriggered: win.notice = ""
+            onTriggered: {
+                win.notice = "";
+                win.undoAction = "";
+                win.undoData = null;
+            }
         }
+    }
+    SongMenu {
+        id: songMenu
     }
     Item {
         id: resizeEdges

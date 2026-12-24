@@ -12,7 +12,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         anchors.margins: -win.pad + 3
-        radius: win.rounding
+        radius: Theme.rPanel
         gradient: Gradient {
             GradientStop {
                 position: 0
@@ -91,7 +91,7 @@ Item {
                     spacing: 10
                     Ink {
                         Layout.fillWidth: true
-                        color: win.muted
+                        color: Theme.muted
                         text: win.now ? win.now.artist : "Choose a song from Home or search."
                         TapHandler {
                             enabled: !!win.now
@@ -100,7 +100,7 @@ Item {
                     }
                     Ink {
                         visible: !!win.now?.album
-                        color: win.muted
+                        color: Theme.muted
                         font.pixelSize: 12
                         text: win.now?.album || ""
                     }
@@ -113,7 +113,7 @@ Item {
                 Ink {
                     text: win.time(seek.pressed ? seek.value : win.playback.position)
                     font.pixelSize: 12
-                    color: win.muted
+                    color: Theme.muted
                     Layout.preferredWidth: 32
                     horizontalAlignment: Text.AlignRight
                 }
@@ -129,7 +129,7 @@ Item {
                 Ink {
                     text: win.time(win.playback.duration)
                     font.pixelSize: 12
-                    color: win.muted
+                    color: Theme.muted
                     Layout.preferredWidth: 32
                 }
             }
@@ -148,7 +148,7 @@ Item {
                 }
                 Ink {
                     Layout.fillWidth: true
-                    color: win.muted
+                    color: Theme.muted
                     font.pixelSize: 12
                     text: win.now ? win.lyrics.credit || "" : ""
                 }
@@ -158,8 +158,8 @@ Item {
                 Layout.fillHeight: true
                 Layout.preferredHeight: 220
                 radius: 16
-                color: "#6606122a"
-                border.color: win.edge
+                color: Theme.inset
+                border.color: Theme.edge
                 LyricsView {
                     anchors.fill: parent
                     anchors.margins: 10
@@ -203,7 +203,7 @@ Item {
                     width: nextList.width - 9
                     height: 50
                     radius: 10
-                    color: qHover.hovered ? win.inset : win.clear
+                    color: qHover.hovered ? Theme.inset : Theme.clear
                     HoverHandler {
                         id: qHover
                     }
@@ -233,13 +233,13 @@ Item {
                             Ink {
                                 Layout.fillWidth: true
                                 text: qLine.modelData.artist
-                                color: win.muted
+                                color: Theme.muted
                                 font.pixelSize: 12
                             }
                         }
                         Ink {
                             text: qLine.modelData.duration ? win.time(qLine.modelData.duration / 1000) : ""
-                            color: win.muted
+                            color: Theme.muted
                             font.pixelSize: 12
                         }
                         Act {
@@ -262,7 +262,7 @@ Item {
                     anchors.centerIn: parent
                     visible: nextList.count === 0
                     Ink {
-                        color: win.muted
+                        color: Theme.muted
                         text: win.queue.length ? "Nothing else in the queue." : "The queue is empty."
                     }
                 }

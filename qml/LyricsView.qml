@@ -10,7 +10,7 @@ Item {
     property int activeLine: win.playback.line ?? -1
     property int current: lines.length ? Math.max(0, Math.min(lines.length - 1, activeLine)) : -1
     property bool hasPlain: (win.lyrics.plain || "").length > 0
-    property bool loading: !!win.now && win.lyrics.message === "Looking for lyrics…"
+    property bool loading: !!win.now && win.lyrics.message === "Looking for lyricsâ€¦"
     property bool instrumental: !!win.now && win.lyrics.message === "Instrumental"
     property bool unavailable: !!win.now && !loading && !lines.length && !hasPlain && !instrumental
     property real textSize: compact ? 19 : 24
@@ -87,8 +87,8 @@ Item {
                         elide: Text.ElideNone
                         font.pixelSize: view.textSize
                         font.bold: row.active
-                        text: row.modelData.text || "♪"
-                        color: row.active ? win.accent : row.past ? win.muted : win.ice
+                        text: row.modelData.text || "â™ª"
+                        color: row.active ? win.accent : row.past ? Theme.muted : Theme.ink
                         opacity: row.active ? 1 : row.past ? 0.4 : 0.72
                         Behavior on opacity {
                             NumberAnimation {
@@ -174,7 +174,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             font.pixelSize: view.compact ? 16 : 18
             lineHeight: 1.3
-            color: win.ice
+            color: Theme.ink
             text: win.lyrics.plain || ""
         }
     }
@@ -190,8 +190,8 @@ Item {
             wrapMode: Text.Wrap
             elide: Text.ElideNone
             font.pixelSize: view.compact ? 16 : 20
-            color: win.muted
-            text: !win.now ? "Play a song to follow its lyrics." : win.playback.status === "Failed" ? "Couldn't play this song. " + (win.playback.error || "Check your connection and retry.") : view.unavailable ? "Lyrics aren't available for this track. Check your connection and try again." : "Looking for lyrics…"
+            color: Theme.muted
+            text: !win.now ? "Play a song to follow its lyrics." : win.playback.status === "Failed" ? "Couldn't play this song. " + (win.playback.error || "Check your connection and retry.") : view.unavailable ? "Lyrics aren't available for this track. Check your connection and try again." : "Looking for lyricsâ€¦"
         }
         Act {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -215,7 +215,7 @@ Item {
         visible: view.instrumental && !view.loading && !view.lines.length
         font.pixelSize: view.compact ? 20 : 24
         font.bold: true
-        color: win.ice
+        color: Theme.ink
         text: "Instrumental"
     }
 }

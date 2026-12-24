@@ -20,7 +20,7 @@ elseif(APPLE)
 else()
   target_link_libraries(Nitrogen PRIVATE asound)
 endif()
-file(GLOB assets CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" qml/*.qml qml/*.ttf icons/*.svg)
+file(GLOB assets CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" qml/*.qml qml/*.ttf qml/qmldir icons/*.svg)
 qt_add_resources(Nitrogen resources PREFIX "/" FILES ${assets})
 qt_add_shaders(Nitrogen visuals PREFIX "/" FILES shaders/field.frag)
 

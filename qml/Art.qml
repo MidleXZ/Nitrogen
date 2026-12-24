@@ -4,7 +4,7 @@ import QtQuick.Effects
 Item {
     id: art
     property string url
-    property real rounding: Math.min(14, width / 5)
+    property real rounding: width >= 88 ? Theme.rCard : Theme.rButton
     property int pattern: 0
     property bool loaded: picture.status === Image.Ready
     layer.enabled: true
@@ -26,7 +26,7 @@ Item {
         visible: !art.loaded
         kind: (art.pattern + 4) % 15
         animated: false
-        tint: win.colors[art.pattern % win.colors.length]
+        tint: Theme.blueJade[art.pattern % Theme.blueJade.length][1]
     }
     Image {
         anchors.centerIn: parent
@@ -57,11 +57,11 @@ Item {
             property: "opacity"
             from: 0
             to: 1
-            duration: 320
+            duration: Theme.pageMs + 20
             onFinished: oldPicture.source = picture.source
         }
         onSourceChanged: if (source.toString() === "")
-            oldPicture.source = ""
+            oldPicture.source = "";
         anchors.fill: parent
         fillMode: Image.PreserveAspectCrop
         source: art.url

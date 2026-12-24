@@ -1,19 +1,27 @@
 import QtQuick
 import QtQuick.Effects
 
+// Level 2 surface: frosted glass with a soft blur, wide shadow and 1px light top edge.
 Item {
     id: panel
-    property color color: win.panel
-    property real borderRadius: win.rounding
-    property color borderColor: win.edge
+    property color color: Theme.glass
+    property real borderRadius: Theme.rPanel
+    property color borderColor: Theme.clear
     property bool blurred: true
-    property real blurAmount: 0.62
+    property real blurAmount: 0.55
+    property bool shadowed: true
+    property color shadowColor: Theme.shadow
+    property real shadowBlur: Theme.shadowBlur
+    property int shadowLift: Theme.shadowLift
+    property bool topEdge: true
+
     RectangularShadow {
+        visible: panel.shadowed
         anchors.fill: shape
         radius: panel.borderRadius
-        blur: 22
-        offset: Qt.vector2d(0, 5)
-        color: win.shadow
+        blur: panel.shadowBlur
+        offset: Qt.vector2d(0, panel.shadowLift)
+        color: panel.shadowColor
         z: -1
     }
     Rectangle {
@@ -40,7 +48,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: panel.borderRadius
-        color: win.night
+        color: Theme.night
         visible: !panel.blurred || !win.backdrop
     }
     MultiEffect {
@@ -60,7 +68,33 @@ Item {
         anchors.fill: parent
         radius: panel.borderRadius
         color: panel.color
+    }
+    Rectangle {
+        visible: panel.topEdge
+        x: panel.borderRadius
+        y: 1
+        width: Math.max(0, panel.width - panel.borderRadius * 2)
+        height: 1
+        gradient: Gradient {
+            GradientStop {
+                position: 0
+                color: Theme.clear
+            }
+            GradientStop {
+                position: 0.5
+                color: Theme.highlight
+            }
+            GradientStop {
+                position: 1
+                color: Theme.clear
+            }
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        radius: panel.borderRadius
+        color: Theme.clear
+        border.width: panel.borderColor.a > 0 ? 1 : 0
         border.color: panel.borderColor
-        border.width: 1
     }
 }

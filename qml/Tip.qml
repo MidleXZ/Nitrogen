@@ -11,20 +11,20 @@ Popup {
     focus: false
     padding: 0
     closePolicy: Popup.NoAutoClose
-    width: Math.min(360, labelText.implicitWidth + 22)
-    height: labelText.implicitHeight + 14
+    width: Math.min(360, labelText.implicitWidth + Theme.s4 + 6)
+    height: labelText.implicitHeight + Theme.s2 + 6
     background: Rectangle {
-        radius: 8
-        color: "#f00a1830"
-        border.color: win.edge
+        radius: Theme.rSmall
+        color: Theme.bubble
+        border.color: Theme.edge
         border.width: 1
     }
     contentItem: Text {
         id: labelText
         text: tip.label
-        color: win.ice
-        font.family: "Manrope"
-        font.pixelSize: 12
+        color: Theme.ink
+        font.family: Theme.family
+        font.pixelSize: Theme.smallPx
         font.weight: Font.Bold
         font.bold: true
         elide: Text.ElideNone
@@ -53,11 +53,11 @@ Popup {
         const layer = Overlay.overlay;
         if (!layer || !target)
             return;
-        const p = target.mapToItem(layer, target.width / 2, target.height + 8);
+        const p = target.mapToItem(layer, target.width / 2, target.height + Theme.s2);
         let px = p.x - width / 2;
         let py = p.y;
         if (py + height > layer.height - 6)
-            py = target.mapToItem(layer, 0, -height - 8).y;
+            py = target.mapToItem(layer, 0, -height - Theme.s2).y;
         tip.x = Math.max(6, Math.min(layer.width - width - 6, px));
         tip.y = Math.max(6, Math.min(layer.height - height - 6, py));
     }

@@ -24,7 +24,7 @@ ColumnLayout {
             Ink {
                 Layout.fillWidth: true
                 visible: !!win.now
-                color: win.muted
+                color: Theme.muted
                 font.pixelSize: 13
                 text: win.now?.artist || ""
             }
@@ -44,9 +44,9 @@ ColumnLayout {
     }
     Ink {
         Layout.alignment: Qt.AlignHCenter
-        color: win.muted
+        color: Theme.muted
         font.pixelSize: 12
-        text: (win.lyrics.credit || "") + (win.lyrics.plain && !(win.lyrics.lines || []).length ? "  ·  Scroll for the full lyrics" : "")
+        text: (win.lyrics.credit || "") + (win.lyrics.plain && !(win.lyrics.lines || []).length ? "  Â·  Scroll for the full lyrics" : "")
         visible: text.length > 0
     }
 }

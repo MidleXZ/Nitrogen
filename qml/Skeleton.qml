@@ -4,9 +4,9 @@ Rectangle {
     id: sk
     property real pulse: 0.5
     property bool active: true
-    radius: 10
-    color: "#4a6588"
-    opacity: active ? 0.25 + 0.5 * pulse : 0.4
+    radius: Theme.rSmall
+    color: Theme.track
+    opacity: active ? 0.25 + 0.45 * pulse : 0.4
     SequentialAnimation on pulse {
         running: sk.active && win.moving
         loops: Animation.Infinite

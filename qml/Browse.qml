@@ -93,11 +93,11 @@ Flickable {
                             gradient: Gradient {
                                 GradientStop {
                                     position: 0
-                                    color: "#1f4f9c"
+                                    color: Theme.blueDeep
                                 }
                                 GradientStop {
                                     position: 1
-                                    color: "#0c7a6b"
+                                    color: Theme.jade
                                 }
                             }
                             Image {
@@ -127,7 +127,7 @@ Flickable {
                         }
                         Ink {
                             width: parent.width
-                            color: win.muted
+                            color: Theme.muted
                             font.pixelSize: 13
                             text: card.modelData.count + (card.modelData.count === 1 ? (card.modelData.liked ? " song" : " track") : (card.modelData.liked ? " songs" : " tracks"))
                         }

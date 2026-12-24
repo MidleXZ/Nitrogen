@@ -1,38 +1,41 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 
 Button {
     id: b
     property string glyph
     property string hint: text
     property bool chosen: false
-    Accessible.checked: chosen
     property bool primary: false
     property bool outlined: false
+    property bool pill: false
     property bool alignLeft: false
     property real popScale: 1
     property int size: 19
     property bool circle: false
-    implicitWidth: Math.max(36, row.implicitWidth + (text ? 24 : 12))
+    property bool keyControl: true
+    Accessible.checked: chosen
+    implicitWidth: Math.max(36, row.implicitWidth + (text ? Theme.s6 : Theme.s3))
     implicitHeight: 36
     padding: 0
     hoverEnabled: true
-    scale: popScale * (!win.moving ? 1 : down ? 0.94 : hovered ? 1.025 : 1)
+    activeFocusOnTab: enabled
+    focusPolicy: Qt.StrongFocus
+    scale: popScale * (!win.moving ? 1 : down ? 0.95 : (hovered && enabled) ? 1.03 : 1)
     Behavior on scale {
         SpringAnimation {
-            spring: 4
-            damping: 0.35
+            spring: 4.5
+            damping: 0.34
             epsilon: 0.002
         }
     }
     Accessible.name: hint
-    opacity: enabled ? 1 : 0.45
+    opacity: enabled ? 1 : 0.42
     background: Rectangle {
-        radius: b.circle ? height / 2 : 11
-        color: b.primary ? (b.hovered ? "#2f74e6" : win.blue) : b.chosen ? win.selected : b.outlined ? (b.hovered ? win.hover : win.inset) : b.hovered ? win.hover : win.clear
-        border.color: b.visualFocus ? win.ice : b.outlined ? (b.chosen ? win.mint : win.edge) : b.chosen ? win.mint : win.clear
-        border.width: 1
+        radius: b.pill || b.circle ? height / 2 : Theme.rButton
+        color: !b.enabled ? Theme.inset : b.primary ? (b.down ? Theme.primaryDown : b.hovered ? Theme.primaryHover : Theme.primary) : b.chosen ? (b.hovered ? Qt.lighter(Theme.selected, 1.18) : Theme.selected) : b.outlined ? (b.down ? Theme.pressed : b.hovered ? Theme.hover : Theme.inset) : b.down ? Theme.pressed : b.hovered ? Theme.hover : Theme.clear
+        border.width: b.visualFocus ? 2 : b.outlined || b.chosen ? 1 : 0
+        border.color: b.visualFocus ? Theme.ink : b.chosen ? Theme.mint : b.outlined ? (b.hovered ? Theme.edgeStrong : Theme.edge) : Theme.clear
         Behavior on color {
             ColorAnimation {
                 duration: win.shortMs
@@ -42,10 +45,10 @@ Button {
     contentItem: Item {
         Row {
             id: row
-            spacing: 7
+            spacing: 6
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: b.alignLeft ? parent.left : undefined
-            anchors.leftMargin: b.alignLeft ? 12 : 0
+            anchors.leftMargin: b.alignLeft ? Theme.s3 : 0
             anchors.horizontalCenter: b.alignLeft ? undefined : parent.horizontalCenter
             Image {
                 visible: b.glyph !== ""
@@ -54,12 +57,14 @@ Button {
                 anchors.verticalCenter: parent.verticalCenter
                 source: visible ? "qrc:/icons/" + b.glyph + ".svg" : ""
                 sourceSize: Qt.size(width * 2, height * 2)
+                opacity: b.enabled ? 1 : 0.55
             }
             Ink {
                 visible: b.text !== ""
                 text: b.text
                 font.bold: true
                 anchors.verticalCenter: parent.verticalCenter
+                color: b.enabled ? Theme.ink : Theme.muted
             }
         }
     }

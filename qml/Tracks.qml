@@ -36,15 +36,15 @@ ColumnLayout {
                 Layout.fillWidth: true
                 font.bold: true
                 font.pixelSize: 24
-                text: tracks.collection ? win.album?.name || (tracks.albumMissing ? "Album unavailable" : "Checking the album…") : tracks.list ? win.playlist?.name || "" : tracks.searching ? "Results for “" + win.query + "”" : tracks.performer ? win.artistName : win.page
+                text: tracks.collection ? win.album?.name || (tracks.albumMissing ? "Album unavailable" : "Checking the albumâ€¦") : tracks.list ? win.playlist?.name || "" : tracks.searching ? "Results for â€œ" + win.query + "â€" : tracks.performer ? win.artistName : win.page
             }
             Ink {
                 Layout.fillWidth: true
                 visible: tracks.collection || tracks.loading
-                color: win.muted
+                color: Theme.muted
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
-                text: tracks.loading ? "Searching…" : !win.album ? (tracks.albumMissing ? "This song's album couldn't be identified, so nothing was guessed or saved." : "Looking up this song's album…") : win.album.all.length ? (win.album.songs[0]?.artist || win.album.all[0]?.artist || "") + "  ·  " + win.album.songs.length + " saved" + (win.expanded ? " of " + win.album.all.length : "") : win.pending.includes(win.album.songs[0]?.id || "") ? "Checking the album…" : "Show all songs is unavailable because the album could not be verified."
+                text: tracks.loading ? "Searchingâ€¦" : !win.album ? (tracks.albumMissing ? "This song's album couldn't be identified, so nothing was guessed or saved." : "Looking up this song's albumâ€¦") : win.album.all.length ? (win.album.songs[0]?.artist || win.album.all[0]?.artist || "") + "  Â·  " + win.album.songs.length + " saved" + (win.expanded ? " of " + win.album.all.length : "") : win.pending.includes(win.album.songs[0]?.id || "") ? "Checking the albumâ€¦" : "Show all songs is unavailable because the album could not be verified."
             }
         }
         Act {
@@ -88,7 +88,7 @@ ColumnLayout {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
-                color: win.muted
+                color: Theme.muted
                 text: tracks.failed ? "Couldn't load songs. Check your connection and try again." : tracks.searching || tracks.performer ? "No songs returned. Check your connection or try another name." : "No songs here yet."
             }
             Act {
@@ -128,7 +128,7 @@ ColumnLayout {
             height: 68
             radius: 12
             property bool current: tracks.queued ? win.playback.index === index : win.now?.id === modelData.id
-            color: current ? win.selected : mouse.hovered ? win.inset : win.clear
+            color: current ? Theme.selected : mouse.hovered ? Theme.inset : Theme.clear
             Behavior on color {
                 ColorAnimation {
                     duration: win.shortMs
@@ -173,7 +173,7 @@ ColumnLayout {
                             text: line.modelData.title
                             font.pixelSize: 16
                             font.bold: true
-                            color: line.current ? win.accent : win.ice
+                            color: line.current ? win.accent : Theme.ink
                             Behavior on color {
                                 ColorAnimation {
                                     duration: win.shortMs
@@ -188,7 +188,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         leftPadding: line.current ? 26 : 0
                         text: line.modelData.artist
-                        color: win.muted
+                        color: Theme.muted
                         TapHandler {
                             onTapped: win.artistPage(line.modelData.artist, line.modelData.artist)
                         }
@@ -198,18 +198,18 @@ ColumnLayout {
                     Layout.preferredWidth: Math.min(200, rows.width * 0.18)
                     visible: !tracks.list && !tracks.collection
                     text: line.modelData.album
-                    color: win.muted
+                    color: Theme.muted
                 }
                 Ink {
                     visible: tracks.collection && win.expanded && win.albed(line.modelData)
                     text: "In Alb's"
-                    color: win.mint
+                    color: Theme.mint
                     font.pixelSize: 12
                     font.bold: true
                 }
                 Ink {
                     text: line.modelData.duration ? win.time(line.modelData.duration / 1000) : ""
-                    color: win.muted
+                    color: Theme.muted
                 }
                 TrackActions {
                     song: line.modelData
@@ -271,7 +271,7 @@ ColumnLayout {
                 width: parent.width - 9
                 height: 68
                 radius: 12
-                color: win.inset
+                color: Theme.inset
                 Row {
                     anchors.fill: parent
                     anchors.margins: 8

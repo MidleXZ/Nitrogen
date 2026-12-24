@@ -6,16 +6,24 @@ AbstractButton {
     property string kind: "min"
     property bool danger: false
     property string title: kind === "min" ? "Minimize" : kind === "max" ? "Maximize" : kind === "restore" ? "Restore" : "Close"
+    property bool keyControl: true
     implicitWidth: 42
     implicitHeight: 28
     padding: 0
     hoverEnabled: true
+    activeFocusOnTab: true
+    focusPolicy: Qt.StrongFocus
     Accessible.name: title
     background: Rectangle {
-        radius: 7
-        color: b.hovered || b.down ? (b.danger ? "#c42b1c" : win.hover) : win.clear
-        border.color: b.visualFocus ? win.ice : win.clear
-        border.width: 1
+        radius: Theme.rSmall
+        color: b.down ? (b.danger ? Qt.darker(Theme.danger, 1.2) : Theme.pressed) : b.hovered ? (b.danger ? Theme.danger : Theme.hover) : Theme.clear
+        border.width: b.visualFocus ? 1 : 0
+        border.color: Theme.ink
+        Behavior on color {
+            ColorAnimation {
+                duration: win.shortMs
+            }
+        }
     }
     contentItem: Item {
         Rectangle {
@@ -24,7 +32,7 @@ AbstractButton {
             width: 11
             height: 1.5
             radius: 0.75
-            color: win.ice
+            color: Theme.ink
         }
         Rectangle {
             visible: b.kind === "max"
@@ -32,8 +40,8 @@ AbstractButton {
             width: 10
             height: 10
             radius: 2
-            color: win.clear
-            border.color: win.ice
+            color: Theme.clear
+            border.color: Theme.ink
             border.width: 1.3
         }
         Item {
@@ -47,8 +55,8 @@ AbstractButton {
                 width: 9
                 height: 9
                 radius: 1.5
-                color: win.clear
-                border.color: win.ice
+                color: Theme.clear
+                border.color: Theme.ink
                 border.width: 1.3
             }
             Rectangle {
@@ -57,8 +65,8 @@ AbstractButton {
                 width: 9
                 height: 9
                 radius: 1.5
-                color: win.night
-                border.color: win.ice
+                color: Theme.night
+                border.color: Theme.ink
                 border.width: 1.3
             }
         }

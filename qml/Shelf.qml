@@ -46,7 +46,7 @@ Column {
         width: parent.width
         height: 64
         radius: 14
-        color: win.inset
+        color: Theme.inset
         visible: !shelf.items.length && !shelf.loading
         RowLayout {
             anchors.fill: parent
@@ -61,7 +61,7 @@ Column {
             Ink {
                 Layout.fillWidth: true
                 text: shelf.failed && shelf.retry ? "Couldn't load recommendations. Check your connection and try again." : shelf.message
-                color: win.muted
+                color: Theme.muted
             }
             Act {
                 text: shelf.failed && shelf.retry ? "Retry" : shelf.retry ? "Try again" : "Search"
@@ -135,16 +135,16 @@ Column {
                 visible: card.genre
                 anchors.fill: parent
                 radius: 14
-                color: win.inset
+                color: Theme.inset
                 Field {
                     anchors.fill: parent
                     kind: card.index % 15
-                    tint: win.colors[card.index % win.colors.length]
+                    tint: Theme.swatches[card.index % Theme.swatches.length]
                     animated: false
                 }
                 Rectangle {
                     anchors.fill: parent
-                    color: win.veil
+                    color: Theme.scrim
                 }
                 Ink {
                     anchors.left: parent.left
@@ -169,7 +169,7 @@ Column {
                 }
                 Ink {
                     width: parent.width
-                    color: win.muted
+                    color: Theme.muted
                     text: card.song?.artist || ""
                 }
             }

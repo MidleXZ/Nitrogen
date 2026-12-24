@@ -8,10 +8,15 @@ ScrollBar {
     contentItem: Rectangle {
         implicitWidth: 6
         radius: 3
-        color: bar.pressed ? win.mint : "#70b7cbe1"
-        opacity: bar.active ? 1 : 0.45
+        color: bar.pressed ? Theme.mint : Theme.muted
+        opacity: bar.active ? 0.9 : 0.4
         Behavior on color {
             ColorAnimation {
+                duration: win.shortMs
+            }
+        }
+        Behavior on opacity {
+            NumberAnimation {
                 duration: win.shortMs
             }
         }

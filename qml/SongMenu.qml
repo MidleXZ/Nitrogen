@@ -7,13 +7,13 @@ Popup {
     parent: Overlay.overlay
     modal: false
     focus: true
-    padding: 6
-    width: 250
+    padding: Theme.s2
+    width: 264
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     background: Rectangle {
-        radius: 14
-        color: "#f20a1830"
-        border.color: win.edge
+        radius: Theme.rCard
+        color: Theme.overlay
+        border.color: Theme.edge
         border.width: 1
     }
     function openAt(s, sx, sy) {
@@ -26,18 +26,18 @@ Popup {
     contentItem: Column {
         spacing: 2
         Ink {
-            width: parent.width - 16
-            leftPadding: 10
-            height: 32
-            color: win.muted
-            font.pixelSize: 12
+            width: parent.width - Theme.s4
+            leftPadding: Theme.s2
+            height: Theme.s8
+            color: Theme.muted
+            font.pixelSize: Theme.smallPx
             font.bold: true
             text: menu.song ? menu.song.title + "  ·  " + menu.song.artist : ""
         }
         Rectangle {
             width: parent.width
             height: 1
-            color: win.edge
+            color: Theme.edge
         }
         Act {
             width: parent.width
@@ -56,7 +56,7 @@ Popup {
             text: "Add to queue"
             onClicked: {
                 win.send("enqueue", menu.song);
-                win.toast("Added to queue · " + menu.song.title);
+                win.toast("Added to queue · " + menu.song.title, "remove", win.queue.length);
                 menu.close();
             }
         }
@@ -73,7 +73,7 @@ Popup {
         Rectangle {
             width: parent.width
             height: 1
-            color: win.edge
+            color: Theme.edge
         }
         Act {
             width: parent.width
@@ -81,8 +81,11 @@ Popup {
             glyph: win.liked(menu.song) ? "check" : "heart"
             text: win.liked(menu.song) ? "Unlike" : "Like"
             onClicked: {
+                const adding = !!menu.song && !win.liked(menu.song);
                 win.send("like", menu.song);
                 menu.close();
+                if (adding)
+                    win.toast("Added to Liked Songs", "like", menu.song);
             }
         }
         Act {
@@ -91,14 +94,17 @@ Popup {
             text: win.albed(menu.song) ? "Remove from Alb's" : "Alb this song"
             glyph: win.albed(menu.song) ? "check" : "disc-3"
             onClicked: {
+                const adding = !!menu.song && !win.albed(menu.song);
                 win.send("alb", menu.song);
                 menu.close();
+                if (adding)
+                    win.toast("Added to your Alb's", "alb", menu.song);
             }
         }
         Rectangle {
             width: parent.width
             height: 1
-            color: win.edge
+            color: Theme.edge
         }
         Act {
             width: parent.width

@@ -7,8 +7,9 @@ Item {
     height: 32
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 12
-        spacing: 8
+        anchors.leftMargin: Theme.s3
+        anchors.rightMargin: Theme.s1
+        spacing: Theme.s2
         Image {
             Layout.preferredWidth: 15
             Layout.preferredHeight: 15
@@ -18,9 +19,9 @@ Item {
         }
         Ink {
             text: "Nitrogen"
-            font.pixelSize: 12
+            font.pixelSize: Theme.smallPx
             font.bold: true
-            color: win.muted
+            color: Theme.muted
         }
         Item {
             id: dragArea

@@ -4,38 +4,66 @@ import QtQuick.Controls
 Slider {
     id: slider
     property real reading: 0
-    implicitHeight: 34
+    property bool thick: false
+    property color tone: win.accent
+    readonly property bool lit: hovered || pressed || visualFocus
+    implicitHeight: 30
     implicitWidth: 100
-    leftPadding: 6
-    rightPadding: 6
+    leftPadding: Theme.s2
+    rightPadding: Theme.s2
     live: true
+    activeFocusOnTab: enabled
+    hoverEnabled: true
     Binding on value {
         value: slider.reading
         when: !slider.pressed
         restoreMode: Binding.RestoreNone
     }
-    background: Rectangle {
+    background: Item {
         x: slider.leftPadding
         width: slider.availableWidth
         anchors.verticalCenter: parent.verticalCenter
-        height: 5
-        radius: 3
-        color: win.track
+        height: Theme.s6
         Rectangle {
-            height: parent.height
-            radius: 3
-            width: slider.visualPosition * parent.width
-            color: win.accent
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width
+            height: slider.thick || slider.lit ? 6 : 4
+            radius: height / 2
+            color: Theme.track
+            Behavior on height {
+                NumberAnimation {
+                    duration: win.shortMs
+                    easing.type: Easing.OutCubic
+                }
+            }
+            Rectangle {
+                height: parent.height
+                radius: parent.radius
+                width: Math.max(parent.radius * 2, slider.visualPosition * parent.width)
+                visible: slider.visualPosition > 0
+                color: slider.tone
+                Behavior on color {
+                    ColorAnimation {
+                        duration: win.shortMs
+                    }
+                }
+            }
         }
     }
     handle: Rectangle {
         x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
         anchors.verticalCenter: parent.verticalCenter
-        height: slider.hovered || slider.pressed || slider.visualFocus ? 15 : 11
+        height: slider.pressed ? 16 : slider.lit ? 15 : 11
         width: height
         radius: width / 2
-        color: win.ice
-        border.color: slider.visualFocus ? win.blue : win.clear
-        border.width: 2
+        color: slider.enabled ? Theme.ink : Theme.muted
+        border.width: slider.visualFocus ? 2 : 0
+        border.color: Theme.blueDeep
+        Behavior on height {
+            NumberAnimation {
+                duration: win.shortMs
+                easing.type: Easing.OutCubic
+            }
+        }
     }
 }
