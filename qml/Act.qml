@@ -13,6 +13,7 @@ Button {
     property real popScale: 1
     property int size: 19
     property bool circle: false
+    property bool bare: false
     property bool keyControl: true
     Accessible.checked: chosen
     implicitWidth: Math.max(36, row.implicitWidth + (text ? Theme.s6 : Theme.s3))
@@ -33,8 +34,8 @@ Button {
     opacity: enabled ? 1 : 0.42
     background: Rectangle {
         radius: b.pill || b.circle ? height / 2 : Theme.rButton
-        color: !b.enabled ? Theme.inset : b.primary ? (b.down ? Theme.primaryDown : b.hovered ? Theme.primaryHover : Theme.primary) : b.chosen ? (b.hovered ? Qt.lighter(Theme.selected, 1.18) : Theme.selected) : b.outlined ? (b.down ? Theme.pressed : b.hovered ? Theme.hover : Theme.inset) : b.down ? Theme.pressed : b.hovered ? Theme.hover : Theme.clear
-        border.width: b.visualFocus ? 2 : b.outlined || b.chosen ? 1 : 0
+        color: b.bare ? (b.hovered ? Theme.hover : Theme.clear) : !b.enabled ? Theme.inset : b.primary ? (b.down ? Theme.primaryDown : b.hovered ? Theme.primaryHover : Theme.primary) : b.chosen ? (b.hovered ? Qt.lighter(Theme.selected, 1.18) : Theme.selected) : b.outlined ? (b.down ? Theme.pressed : b.hovered ? Theme.hover : Theme.inset) : b.down ? Theme.pressed : b.hovered ? Theme.hover : Theme.clear
+        border.width: b.bare ? 0 : b.visualFocus ? 2 : b.outlined || b.chosen ? 1 : 0
         border.color: b.visualFocus ? Theme.ink : b.chosen ? Theme.mint : b.outlined ? (b.hovered ? Theme.edgeStrong : Theme.edge) : Theme.clear
         Behavior on color {
             ColorAnimation {
@@ -64,7 +65,7 @@ Button {
                 text: b.text
                 font.bold: true
                 anchors.verticalCenter: parent.verticalCenter
-                color: b.enabled ? Theme.ink : Theme.muted
+                color: !b.enabled ? Theme.muted : b.bare ? (b.chosen ? Theme.ink : Theme.muted) : Theme.ink
             }
         }
     }

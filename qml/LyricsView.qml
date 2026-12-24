@@ -3,17 +3,21 @@ import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
 
+// Synced lyrics: large, left-aligned lines with the active line bright and scaled up, auto-centered; click a line to seek.
 Item {
     id: view
     property bool compact: false
+    property bool hero: false
     property var lines: win.lyrics.lines || []
     property int activeLine: win.playback.line ?? -1
     property int current: lines.length ? Math.max(0, Math.min(lines.length - 1, activeLine)) : -1
     property bool hasPlain: (win.lyrics.plain || "").length > 0
-    property bool loading: !!win.now && win.lyrics.message === "Looking for lyricsâ€¦"
+    property bool loading: !!win.now && win.lyrics.message === "Looking for lyrics..."
     property bool instrumental: !!win.now && win.lyrics.message === "Instrumental"
     property bool unavailable: !!win.now && !loading && !lines.length && !hasPlain && !instrumental
-    property real textSize: compact ? 19 : 24
+    property real textSize: view.hero ? 25 : view.compact ? 18 : 22
+    readonly property bool wide: !view.compact
+    readonly property real sidePad: view.wide ? Theme.s6 : Theme.s2
 
     function resync(animate) {
         if (!lines.length || !flick.height)
@@ -32,16 +36,17 @@ Item {
             flick.contentY = target;
         }
     }
-    onCurrentChanged: resync(true)
+    onCurrentChanged: Qt.callLater(() => resync(true))
     onLinesChanged: Qt.callLater(() => resync(false))
     onHeightChanged: Qt.callLater(() => resync(false))
+    onHeroChanged: Qt.callLater(() => resync(false))
     Component.onCompleted: Qt.callLater(() => resync(false))
 
     Flickable {
         id: flick
         anchors.fill: parent
         visible: view.lines.length > 0 && !view.loading
-        clip: false
+        clip: true
         contentWidth: width
         contentHeight: column.height
         boundsBehavior: Flickable.StopAtBounds
@@ -65,7 +70,7 @@ Item {
             width: flick.width
             Item {
                 width: 1
-                height: Math.max(0, flick.height / 2 - 28)
+                height: Math.max(0, flick.height / 2 - view.textSize)
             }
             Repeater {
                 model: view.lines
@@ -73,23 +78,35 @@ Item {
                     id: row
                     required property var modelData
                     required property int index
-                    property bool active: index === view.activeLine
-                    property bool past: view.activeLine >= 0 && index < view.activeLine
+                    property bool active: index === view.current
+                    property bool past: view.current >= 0 && index < view.current
                     width: column.width
-                    height: lineText.implicitHeight + (view.compact ? 12 : 20)
+                    height: lineText.implicitHeight + (view.hero ? 26 : view.compact ? 12 : 20)
                     Ink {
                         id: lineText
-                        width: parent.width - (view.compact ? 20 : 64)
-                        anchors.horizontalCenter: parent.horizontalCenter
+                        x: view.sidePad
+                        width: parent.width - view.sidePad * 2
                         anchors.verticalCenter: parent.verticalCenter
-                        horizontalAlignment: Text.AlignHCenter
+                        horizontalAlignment: view.wide ? Text.AlignLeft : Text.AlignHCenter
                         wrapMode: Text.Wrap
                         elide: Text.ElideNone
                         font.pixelSize: view.textSize
-                        font.bold: row.active
-                        text: row.modelData.text || "â™ª"
-                        color: row.active ? win.accent : row.past ? Theme.muted : Theme.ink
-                        opacity: row.active ? 1 : row.past ? 0.4 : 0.72
+                        font.weight: row.active ? Font.Bold : Font.Medium
+                        text: row.modelData.text || "♪"
+                        color: row.active ? Theme.ink : Theme.muted
+                        opacity: row.active ? 1 : row.past ? 0.34 : rowHover.hovered ? 0.75 : 0.5
+                        transform: Scale {
+                            origin.x: view.wide ? 0 : lineText.width / 2
+                            origin.y: lineText.height / 2
+                            xScale: row.active ? (view.hero ? 1.2 : 1.1) : 1
+                            Behavior on xScale {
+                                enabled: win.moving
+                                NumberAnimation {
+                                    duration: 240
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+                        }
                         Behavior on opacity {
                             NumberAnimation {
                                 duration: win.shortMs
@@ -102,6 +119,7 @@ Item {
                         }
                     }
                     HoverHandler {
+                        id: rowHover
                         cursorShape: row.modelData.text ? Qt.PointingHandCursor : Qt.ArrowCursor
                     }
                     TapHandler {
@@ -112,7 +130,7 @@ Item {
             }
             Item {
                 width: 1
-                height: Math.max(0, flick.height / 2 - 28)
+                height: Math.max(0, flick.height / 2 - view.textSize)
             }
         }
     }
@@ -127,11 +145,11 @@ Item {
                 color: "transparent"
             }
             GradientStop {
-                position: 0.16
+                position: 0.14
                 color: "#ff000000"
             }
             GradientStop {
-                position: 0.84
+                position: 0.86
                 color: "#ff000000"
             }
             GradientStop {
@@ -142,16 +160,16 @@ Item {
     }
     Column {
         anchors.centerIn: parent
-        spacing: 14
+        spacing: Theme.s3 + 2
         visible: view.loading && !view.lines.length
         Repeater {
             model: [0.72, 0.46, 0.84, 0.56]
             Skeleton {
                 required property real modelData
                 anchors.horizontalCenter: parent.horizontalCenter
-                height: view.compact ? 16 : 20
-                radius: 8
-                width: Math.max(80, Math.min(420, view.width - 60) * modelData)
+                height: view.hero ? 24 : 18
+                radius: 9
+                width: Math.max(80, Math.min(460, view.width - 60) * modelData)
             }
         }
     }
@@ -161,37 +179,37 @@ Item {
         visible: !view.loading && !view.lines.length && !view.instrumental && view.hasPlain
         clip: true
         contentWidth: width
-        contentHeight: plainText.implicitHeight + 32
+        contentHeight: plainText.implicitHeight + Theme.s8
         boundsBehavior: Flickable.StopAtBounds
-        VBar.vertical: VBar {}
+        ScrollBar.vertical: VBar {}
         Ink {
             id: plainText
-            x: 10
-            y: 8
-            width: plainView.width - 24
+            x: view.sidePad
+            y: Theme.s4
+            width: plainView.width - view.sidePad * 2
             wrapMode: Text.Wrap
             elide: Text.ElideNone
-            horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: view.compact ? 16 : 18
-            lineHeight: 1.3
+            horizontalAlignment: view.wide ? Text.AlignLeft : Text.AlignHCenter
+            font.pixelSize: view.hero ? 21 : view.compact ? 16 : 19
+            lineHeight: 1.35
             color: Theme.ink
             text: win.lyrics.plain || ""
         }
     }
     Column {
         anchors.centerIn: parent
-        spacing: 14
-        width: parent.width - 40
+        spacing: Theme.s3 + 2
+        width: parent.width - Theme.s12
         visible: !view.loading && !view.lines.length && !view.instrumental && !view.hasPlain
         Ink {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.min(parent.width, 420)
+            width: Math.min(parent.width, 440)
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             elide: Text.ElideNone
             font.pixelSize: view.compact ? 16 : 20
             color: Theme.muted
-            text: !win.now ? "Play a song to follow its lyrics." : win.playback.status === "Failed" ? "Couldn't play this song. " + (win.playback.error || "Check your connection and retry.") : view.unavailable ? "Lyrics aren't available for this track. Check your connection and try again." : "Looking for lyricsâ€¦"
+            text: !win.now ? "Play a song to follow its lyrics." : win.playback.status === "Failed" ? "Couldn't play this song. " + (win.playback.error || "Check your connection and retry.") : view.unavailable ? "Lyrics aren't available for this track. Check your connection and try again." : "Looking for lyrics..."
         }
         Act {
             anchors.horizontalCenter: parent.horizontalCenter

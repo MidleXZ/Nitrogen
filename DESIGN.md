@@ -34,6 +34,14 @@ Keep token values in `Theme.qml`. Give desktop controls a minimum 32 px target, 
 
 The player is a floating capsule with three aligned columns: cover, title, artist and a blue-to-jade spectrum on the left; transport, seek bar and time on the centre; like, Alb, mini player, lyrics, queue and volume on the right, with volume on the same line as the seek bar. The seek bar thickens on hover and shows a time bubble while hovering or dragging. Clicking the cover expands it into Now Playing. The mini player is a small always-on-top window mirroring playback.
 
+## Home
+
+Home opens with a time-of-day greeting and a large hero card for the top recommendation: big artwork with a dithered fade, the title, artist, album and a short reason line, plus Play, Alb and queue actions. Below it sit compact recently played tiles, three horizontal shelves (Songs you may like, Your Alb's, Liked Songs) with drag, wheel, trackpad and arrow scrolling and faded edges, a bento grid of music genres with their own blue and jade dot-pattern art, and larger Hidden Gems editorial cards with a short reason line drawn from real data. Like, Alb, add and play actions appear on hover or keyboard focus only so the resting view stays clean; the play control rises over the cover.
+
+## Now Playing
+
+Now Playing pairs a large rounded cover on the left, with the title, artist, album and track actions directly beneath it, and a Lyrics and Queue tab on the right. Lyrics are large, left-aligned and unbordered: the active line is bright and larger, the others are dimmed, the view follows playback and clicking a line seeks to it. The Queue tab lists the full queue with the playing row marked by animated bars and a pause control. There is a single seek bar in the player capsule and no separate Lyrics button.
+
 ## Content states
 
 Preserve search text through loading and errors. Give an empty queue or library a direct route back to search. Allow retry after a network failure. Keep library, likes and playlists distinct in both navigation and track actions. Keep the player available while browsing search results, recommendations and genres. Keep page headers fixed and fade the top and bottom scroll edges so content never looks cut off. Like, Alb and queue actions show a toast with Undo.

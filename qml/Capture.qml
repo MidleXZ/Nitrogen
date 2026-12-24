@@ -48,6 +48,8 @@ Item {
                 }
                 win.go("Home");
             } else if (step === 2) {
+                if (win.feed.busy && retries++ < 15)
+                    return;
                 win.shot("home");
                 win.go("Library");
                 frames.start();
@@ -112,9 +114,21 @@ Item {
                 backend.grab(mini, "mini");
                 win.miniOpen = false;
                 win.shot("now");
+                if (win.screenItem && win.screenItem.tab !== undefined) {
+                    win.screenItem.tab = 1;
+                    step = 27.5;
+                    return;
+                }
                 win.width = 1000;
                 win.height = 700;
                 win.go("Home");
+            } else if (step === 27.5) {
+                win.shot("now-queue");
+                win.screenItem.tab = 0;
+                win.width = 1000;
+                win.height = 700;
+                win.go("Home");
+                step = 27;
             } else if (step === 28) {
                 win.shot("minimum");
                 win.go("Settings");
@@ -150,9 +164,40 @@ Item {
                 win.go("Home");
                 win.width = 3840;
                 win.height = 2160;
-            } else {
+            } else if (step === 36) {
                 win.shot("large");
                 backend.report("toneA=" + win.coverTone + " toneB=" + win.coverDeep + " title=" + (win.now?.title || "") + " page=" + win.page + " album=" + (win.album ? win.album.name + " saved=" + win.album.songs.length + " all=" + win.album.all.length + " exp=" + win.expanded : "none"));
+                win.width = 1280;
+                win.height = 860;
+                win.go("Home");
+            } else if (step === 37) {
+                const home = win.screenItem.item;
+                const st = home ? home.contentItem.children[0] : null;
+                if (!st || st.children.length < 8)
+                    return;
+                home.contentY = st.children[3].y - 12;
+                win.shot("home-shelves");
+            } else if (step === 38) {
+                const home = win.screenItem.item;
+                const st = home.contentItem.children[0];
+                home.contentY = st.children[6].y - 12;
+                win.shot("home-genres");
+            } else if (step === 39) {
+                const home = win.screenItem.item;
+                const st = home.contentItem.children[0];
+                backend.report("home children=" + st.children.length + " shelf y=" + st.children[3].y + " genres y=" + st.children[6].y + " gems y=" + st.children[7].y + " ch=" + home.contentHeight);
+                home.contentY = st.children[7].y - 12;
+                win.shot("home-gems");
+            } else if (step === 40) {
+                win.go("Now");
+            } else if (step === 41) {
+                if (win.screenItem && win.screenItem.tab !== undefined)
+                    win.screenItem.tab = 1;
+            } else if (step === 42) {
+                win.shot("now-queue");
+            } else if (step === 43) {
+                if (win.screenItem && win.screenItem.tab !== undefined)
+                    win.screenItem.tab = 0;
                 Qt.quit();
             }
             console.log(step, win.page, win.playback.status, win.playback.position, win.results.songs.length, win.recommendations.length, win.lyrics.lines?.length, win.playback.error, win.energy);
