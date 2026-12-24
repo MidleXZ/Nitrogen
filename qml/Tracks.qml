@@ -44,6 +44,9 @@ ColumnLayout {
         Act {
             visible: tracks.collection && !!win.album?.all.length
             text: win.expanded ? "Saved songs" : "Show all songs"
+            glyph: win.expanded ? "heart" : "list-music"
+            outlined: true
+            chosen: win.expanded
             onClicked: win.expanded = !win.expanded
         }
         Act {
@@ -133,17 +136,29 @@ ColumnLayout {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 3
-                    Ink {
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: line.modelData.title
-                        font.pixelSize: 16
-                        font.bold: true
-                        TapHandler {
-                            onTapped: win.send("play", line.modelData)
+                        spacing: 8
+                        NowBars {
+                            Layout.preferredWidth: 18
+                            Layout.preferredHeight: 18
+                            active: line.current
+                            playing: win.playback.status === "Playing"
+                        }
+                        Ink {
+                            Layout.fillWidth: true
+                            text: line.modelData.title
+                            font.pixelSize: 16
+                            font.bold: true
+                            color: line.current ? win.accent : win.ice
+                            TapHandler {
+                                onTapped: win.send("play", line.modelData)
+                            }
                         }
                     }
                     Ink {
                         Layout.fillWidth: true
+                        leftPadding: line.current ? 26 : 0
                         text: line.modelData.artist
                         color: win.muted
                         TapHandler {
@@ -153,7 +168,7 @@ ColumnLayout {
                 }
                 Ink {
                     Layout.preferredWidth: Math.min(200, rows.width * 0.18)
-                    visible: !tracks.list
+                    visible: !tracks.list && !tracks.collection
                     text: line.modelData.album
                     color: win.muted
                 }

@@ -18,6 +18,8 @@ Item {
         property real step: 0
         property int retries: 0
         onTriggered: {
+            if (step > 0 && (win.screenOpacity < 0.999 || Math.abs(win.screenShift) > 0.01))
+                return;
             if (step === 0) {
                 prefs.kind = 5;
                 prefs.reduce = false;
@@ -89,6 +91,7 @@ Item {
                 win.shot("artist");
                 win.go("Settings");
             } else if (step === 10) {
+                backend.report("settings y=" + (win.screenItem ? win.screenItem.contentY : "?") + " ch=" + (win.screenItem ? win.screenItem.contentHeight : "?") + " spectrum0=" + JSON.stringify((win.playback.spectrum || []).slice(0, 6)));
                 win.shot("settings");
                 win.send("toggle");
                 win.go("Home");

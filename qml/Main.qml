@@ -25,8 +25,8 @@ ApplicationWindow {
         go("Playlist");
     }
     readonly property color night: "#0B1B3A"
-    readonly property color panel: "#df0a1830"
-    readonly property color inset: "#a81a304e"
+    readonly property color panel: "#b30a1830"
+    readonly property color inset: "#7d1a304e"
     readonly property color edge: "#26eaf4ff"
     readonly property color shadow: "#36010b19"
     readonly property color ice: "#EAF4FF"
@@ -67,6 +67,10 @@ ApplicationWindow {
     property var pending: []
     property var genres: []
     property var artist: ({})
+    property Item backdrop: field
+    readonly property Item screenItem: screen.item
+    readonly property real screenOpacity: screen.opacity
+    readonly property real screenShift: shift.x
     signal shot(string name)
     Loader {
         active: capturing
@@ -328,7 +332,7 @@ ApplicationWindow {
             Panel {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                border.color: search.activeFocus ? win.mint : win.edge
+                borderColor: search.activeFocus ? win.mint : win.edge
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 18
@@ -484,8 +488,9 @@ ApplicationWindow {
         width: 410
         padding: 22
         background: Panel {
-            color: win.night
-            border.color: win.track
+            color: "#d90b1b3a"
+            borderColor: win.track
+            blurAmount: 0.8
         }
         contentItem: Column {
             spacing: 14
