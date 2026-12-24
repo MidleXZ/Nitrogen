@@ -42,6 +42,10 @@ Home opens with a time-of-day greeting and a large hero card for the top recomme
 
 Now Playing pairs a large rounded cover on the left, with the title, artist, album and track actions directly beneath it, and a Lyrics and Queue tab on the right. Lyrics are large, left-aligned and unbordered: the active line is bright and larger, the others are dimmed, the view follows playback and clicking a line seeks to it. The Queue tab lists the full queue with the playing row marked by animated bars and a pause control. There is a single seek bar in the player capsule and no separate Lyrics button.
 
+## Search
+
+Ctrl+K or Ctrl+F focuses the search bar and opens a suggestion panel beneath it. The panel lists recent searches (kept across sessions, with a Clear action) and live suggestions grouped by kind — song, artist and album — derived from the current results. Up and Down move the highlight, Enter opens the highlighted item or runs the search, and Esc closes the panel. The results page keeps its header fixed and shows a top result card, then Songs, Artists and Albums sections. Loading shows a skeleton, a failed search offers Retry, and no matches offer Search again. The typed query is preserved through loading, empty and error states.
+
 ## Content states
 
 Preserve search text through loading and errors. Give an empty queue or library a direct route back to search. Allow retry after a network failure. Keep library, likes and playlists distinct in both navigation and track actions. Keep the player available while browsing search results, recommendations and genres. Keep page headers fixed and fade the top and bottom scroll edges so content never looks cut off. Like, Alb and queue actions show a toast with Undo.

@@ -85,6 +85,8 @@ ApplicationWindow {
     readonly property string railPage: page === "Home" ? "Home" : ["Library", "Playlist", "Liked Songs", "Album"].includes(page) ? "Library" : ""
     property var history: []
     property string query
+    property var recentSearches: []
+    property bool suggestOpen: false
     property string artistQuery
     property string artistName
     property string albumKey
@@ -159,6 +161,14 @@ ApplicationWindow {
     property var owned: [...library.likes, ...library.recent, ...library.albums.reduce((r, a) => r.concat(a.songs), []), ...library.lists.reduce((r, a) => r.concat(a.songs), [])]
     property var recommendations: feed.picks.filter(s => !has(owned, s.id))
     property var gems: feed.gems.filter(s => !has(owned, s.id))
+    Component.onCompleted: {
+        try {
+            const list = JSON.parse(prefs.recent || "[]");
+            recentSearches = Array.isArray(list) ? list.filter(x => typeof x === "string" && x.trim().length > 0).slice(0, 8) : [];
+        } catch (e) {
+            recentSearches = [];
+        }
+    }
     Settings {
         id: prefs
         category: capturing ? "Capture" : "Appearance"
@@ -227,13 +237,65 @@ ApplicationWindow {
     function focusSearch() {
         search.forceActiveFocus();
         search.selectAll();
+        suggestOpen = true;
+    }
+    function rememberSearch(q) {
+        q = (q || "").trim();
+        if (!q)
+            return;
+        recentSearches = [q, ...recentSearches.filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 8);
+        prefs.recent = JSON.stringify(recentSearches);
+    }
+    function clearRecent() {
+        recentSearches = [];
+        prefs.recent = "[]";
+    }
+    function previewSearch(q) {
+        search.text = q;
+        search.forceActiveFocus();
+        query = q;
+        suggestOpen = true;
+        send("search", q);
     }
     function runSearch() {
-        if (!search.text.trim())
+        const q = search.text.trim();
+        if (!q)
             return;
-        query = search.text.trim();
-        send("search", query);
+        rememberSearch(q);
+        suggestOpen = false;
+        if (q !== query || results.query !== q || results.failed) {
+            query = q;
+            send("search", q);
+        }
         go("Search");
+    }
+    function openSearchAlbum(song, name) {
+        const saved = library.albums.find(a => a.name === name) || library.albums.find(a => a.songs.some(s => s.id === song.id));
+        if (saved)
+            openAlbum(saved, null);
+        else
+            albumFor(song);
+    }
+    function pickSuggestion(item) {
+        if (!item)
+            return;
+        suggestOpen = false;
+        if (item.kind === "recent") {
+            search.text = item.title;
+            runSearch();
+        } else if (item.kind === "song") {
+            rememberSearch(search.text.trim());
+            send("play", item.song);
+            body.forceActiveFocus();
+        } else if (item.kind === "artist") {
+            search.text = item.title;
+            rememberSearch(item.title);
+            artistPage(item.title, item.title);
+        } else if (item.kind === "album") {
+            search.text = item.title;
+            rememberSearch(item.title);
+            openSearchAlbum(item.song, item.title);
+        }
     }
     function artistPage(key, title) {
         artistQuery = key;
@@ -393,6 +455,10 @@ ApplicationWindow {
         onActivated: win.focusSearch()
     }
     Shortcut {
+        sequence: "Ctrl+K"
+        onActivated: win.focusSearch()
+    }
+    Shortcut {
         sequence: "Space"
         enabled: !win.blocked
         onActivated: if (win.now)
@@ -431,7 +497,13 @@ ApplicationWindow {
     Shortcut {
         sequence: "Escape"
         enabled: !dialog.opened && !songMenu.opened
-        onActivated: win.page === "Home" ? body.forceActiveFocus() : win.back()
+        onActivated: {
+            if (win.suggestOpen) {
+                win.suggestOpen = false;
+                return;
+            }
+            win.page === "Home" ? body.forceActiveFocus() : win.back();
+        }
     }
     readonly property bool blocked: win.typing || dialog.opened || songMenu.opened
     FrameAnimation {
@@ -540,6 +612,7 @@ ApplicationWindow {
                 }
             }
             Panel {
+                id: searchPanel
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 borderColor: search.activeFocus ? Theme.mint : Theme.clear
@@ -566,18 +639,48 @@ ApplicationWindow {
                         Accessible.name: placeholderText
                         background: null
                         selectByMouse: true
-                        onAccepted: win.runSearch()
-                        onTextEdited: debounce.restart()
-                        onActiveFocusChanged: win.typing = activeFocus
+                        onAccepted: {
+                            if (suggestPop.visible && suggestPop.current >= 0) {
+                                suggestPop.activate(suggestPop.current);
+                                return;
+                            }
+                            win.runSearch();
+                        }
+                        onTextEdited: {
+                            win.suggestOpen = true;
+                            debounce.restart();
+                        }
+                        onActiveFocusChanged: {
+                            win.typing = activeFocus;
+                            if (activeFocus)
+                                win.suggestOpen = true;
+                        }
+                        Keys.onDownPressed: (event) => {
+                            if (suggestPop.visible) {
+                                suggestPop.move(1);
+                                event.accepted = true;
+                            }
+                        }
+                        Keys.onUpPressed: (event) => {
+                            if (suggestPop.visible) {
+                                suggestPop.move(-1);
+                                event.accepted = true;
+                            }
+                        }
+                        Keys.onEscapePressed: (event) => {
+                            if (win.suggestOpen) {
+                                win.suggestOpen = false;
+                                event.accepted = true;
+                            }
+                        }
                         Timer {
                             id: debounce
-                            interval: 450
-                            onTriggered: if (search.activeFocus && search.text.trim().length > 1) {
-                                win.query = search.text.trim();
-                                win.send("search", win.query);
-                                if (win.page !== "Search") {
-                                    win.go("Search");
-                                    search.forceActiveFocus();
+                            interval: 380
+                            onTriggered: if (search.activeFocus && search.text.trim().length > 0) {
+                                const q = search.text.trim();
+                                if (q !== win.query || win.results.query !== q) {
+                                    win.query = q;
+                                    win.send("search", q);
                                 }
                             }
                         }
@@ -588,6 +691,7 @@ ApplicationWindow {
                         hint: "Clear search"
                         onClicked: {
                             search.clear();
+                            win.suggestOpen = false;
                             win.go("Home");
                         }
                     }
@@ -688,7 +792,25 @@ ApplicationWindow {
                 }
                 anchors.fill: parent
                 anchors.margins: win.pad
-                source: win.page === "Settings" ? "Appearance.qml" : win.page === "Lyrics" ? "Lyrics.qml" : win.page === "Now" ? "NowPlaying.qml" : win.page === "Home" || win.page === "Library" ? "Browse.qml" : "Tracks.qml"
+                source: win.page === "Settings" ? "Appearance.qml" : win.page === "Lyrics" ? "Lyrics.qml" : win.page === "Now" ? "NowPlaying.qml" : win.page === "Search" ? "SearchPage.qml" : win.page === "Home" || win.page === "Library" ? "Browse.qml" : "Tracks.qml"
+            }
+        }
+        // Suggestions drop down under the search bar, above the player and pages.
+        SearchSuggest {
+            id: suggestPop
+            z: 70
+            x: searchPanel.x
+            y: header.height + 6
+            width: searchPanel.width
+            input: search.text
+            songs: win.results.songs || []
+            busy: !!win.results.busy
+            failed: !!win.results.failed
+            visible: win.suggestOpen && search.activeFocus
+            onActivated: (item) => win.pickSuggestion(item)
+            onSubmitted: {
+                win.suggestOpen = false;
+                win.runSearch();
             }
         }
     }

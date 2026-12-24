@@ -17,6 +17,7 @@ Item {
         interval: 900
         property real step: 0
         property int retries: 0
+        property int misses: 0
         onTriggered: {
             if (step > 0 && (win.screenOpacity < 0.999 || Math.abs(win.screenShift) > 0.01))
                 return;
@@ -198,6 +199,32 @@ Item {
             } else if (step === 43) {
                 if (win.screenItem && win.screenItem.tab !== undefined)
                     win.screenItem.tab = 0;
+                search.text = "daft punk";
+                win.query = "daft punk";
+                win.send("search", "daft punk");
+                win.focusSearch();
+            } else if (step === 44) {
+                if (win.results.query !== "daft punk" || win.results.busy || !win.results.songs.length)
+                    return;
+                win.shot("search-suggest");
+            } else if (step === 45) {
+                win.suggestOpen = false;
+                win.runSearch();
+            } else if (step === 46) {
+                if (misses++ > 20) {
+                    Qt.quit();
+                    return;
+                }
+                if (win.page !== "Search" || win.results.query !== "daft punk" || win.results.busy || !win.screenItem)
+                    return;
+                const page = win.screenItem;
+                if (!page.view || page.view.contentHeight <= page.view.height + 100)
+                    return;
+                page.view.contentY = Math.max(0, page.view.contentHeight - page.view.height);
+                backend.report("search ch=" + page.view.contentHeight + " h=" + page.view.height + " y=" + page.view.contentY);
+            } else if (step === 47) {
+                win.shot("search-sections");
+            } else if (step === 48) {
                 Qt.quit();
             }
             console.log(step, win.page, win.playback.status, win.playback.position, win.results.songs.length, win.recommendations.length, win.lyrics.lines?.length, win.playback.error, win.energy);
