@@ -186,6 +186,13 @@ ApplicationWindow {
             return;
         songMenu.openAt(s, x, y);
     }
+    function enqueue(song) {
+        if (!song)
+            return;
+        const index = (win.queue || []).length;
+        send("enqueue", song);
+        toast("Added to queue · " + song.title, "remove", index);
+    }
     function has(items, id) {
         return items.some(x => x.id === id);
     }
@@ -735,7 +742,7 @@ ApplicationWindow {
                 glyph: "list-end"
                 text: "Add to queue"
                 onClicked: {
-                    win.send("enqueue", win.selectedTrack);
+                    win.enqueue(win.selectedTrack);
                     dialog.close();
                 }
             }

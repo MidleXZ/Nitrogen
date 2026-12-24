@@ -55,8 +55,7 @@ Popup {
             glyph: "list-plus"
             text: "Add to queue"
             onClicked: {
-                win.send("enqueue", menu.song);
-                win.toast("Added to queue · " + menu.song.title, "remove", win.queue.length);
+                win.enqueue(menu.song);
                 menu.close();
             }
         }

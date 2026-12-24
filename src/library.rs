@@ -13,6 +13,8 @@ pub struct Song {
     pub duration: Option<u64>,
     pub isrc: Option<String>,
     pub sources: Vec<(String, String)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
 }
 pub fn cover(url: &str) -> String {
     if url.starts_with("https://") {
@@ -36,7 +38,17 @@ impl From<&Hit> for Song {
                 .iter()
                 .map(|s| (s.provider.clone(), s.track_id.clone()))
                 .collect(),
+            why: None,
         }
+    }
+}
+fn compact_fans(n: u64) -> String {
+    if n >= 1_000_000 {
+        format!("{:.1}m", n as f64 / 1_000_000.0)
+    } else if n >= 1_000 {
+        format!("{:.1}k", n as f64 / 1_000.0)
+    } else {
+        n.to_string()
     }
 }
 impl Song {
@@ -462,8 +474,14 @@ impl Store {
                     match lookup.wait() {
                         Ok(page) => {
                             let top = songs(&page.top_songs);
-                            if page.artist.fans.is_some_and(|n| n < 100_000) {
-                                gems.extend(top.iter().take(3).cloned())
+                            if let Some(fans) = page.artist.fans.filter(|n| *n < 100_000) {
+                                for mut gem in top.iter().take(3).cloned() {
+                                    gem.why = Some(format!(
+                                        "{} fans · top track from a smaller related artist",
+                                        compact_fans(fans)
+                                    ));
+                                    gems.push(gem)
+                                }
                             }
                             picks.extend(top.into_iter().take(2));
                             let _ = tx.send((

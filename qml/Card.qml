@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 
 // Level 3 surface: raised card with a soft gradient, wide shadow and 1px light top edge.
 Item {
