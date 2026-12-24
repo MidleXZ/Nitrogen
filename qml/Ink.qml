@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 
 Text {
+    id: ink
     color: win.ice
     font.family: "Manrope"
     font.pixelSize: 14
@@ -12,7 +13,9 @@ Text {
     HoverHandler {
         id: hover
     }
-    ToolTip.visible: truncated && hover.hovered
-    ToolTip.text: text
-    ToolTip.delay: 500
+    Tip {
+        target: ink
+        label: ink.text
+        wanted: ink.truncated && hover.hovered && ink.visible
+    }
 }

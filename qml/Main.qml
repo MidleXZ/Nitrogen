@@ -12,6 +12,18 @@ ApplicationWindow {
     visible: true
     title: "Nitrogen"
     color: night
+    flags: Qt.Window | Qt.FramelessWindowHint | Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint | Qt.WindowSystemMenuHint
+    readonly property bool maximized: visibility === Window.Maximized
+    function toggleMaximize() {
+        if (maximized)
+            showNormal();
+        else
+            showMaximized();
+    }
+    function openPlaylist(index) {
+        listIndex = index;
+        go("Playlist");
+    }
     readonly property color night: "#0B1B3A"
     readonly property color panel: "#df0a1830"
     readonly property color inset: "#a81a304e"
@@ -31,7 +43,8 @@ ApplicationWindow {
     readonly property int rounding: 18
     readonly property int shortMs: prefs.reduce ? 0 : 145
     readonly property bool moving: !prefs.reduce && visibility !== Window.Minimized && visible
-    readonly property int gap: width > 1400 ? 24 : 16
+    readonly property int gap: width > 1400 ? 20 : 12
+    readonly property int pad: Math.max(18, gap)
     readonly property var names: ["Sunrise", "Horizon", "Beam", "Band", "Sun", "Aurora", "Tide", "Dunes", "Orbit", "Ripple", "Constellation", "Rain", "Ridgeline", "Nebula", "Bloom"]
     property var library: ({
             likes: [],
@@ -61,6 +74,7 @@ ApplicationWindow {
     }
     property string notice
     property string page: "Home"
+    readonly property string railPage: page === "Home" ? "Home" : ["Library", "Playlist", "Liked Songs", "Album"].includes(page) ? "Library" : ""
     property var history: []
     property string query
     property string artistQuery
@@ -264,14 +278,25 @@ ApplicationWindow {
         onTriggered: win.clock += Math.min(frameTime, 0.05) * prefs.speed
     }
     Field {
+        id: field
         anchors.fill: parent
         kind: prefs.kind
     }
+    TitleBar {
+        id: titlebar
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        z: 60
+    }
     Item {
         id: frame
-        anchors.centerIn: parent
+        anchors.top: titlebar.bottom
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: win.gap
+        anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width - 2 * win.gap, 2048)
-        height: parent.height - 2 * win.gap
+        height: parent.height - titlebar.height - win.gap
         RowLayout {
             id: header
             width: parent.width
@@ -393,7 +418,14 @@ ApplicationWindow {
                 height: 66
                 radius: 14
                 color: win.selected
-                y: ["Library", "Playlist", "Liked Songs", "Album"].includes(win.page) ? 79 : 7
+                visible: win.railPage !== ""
+                opacity: visible ? 1 : 0
+                y: win.railPage === "Library" ? 79 : 7
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: win.shortMs
+                    }
+                }
             }
             Column {
                 anchors.centerIn: parent
@@ -439,7 +471,7 @@ ApplicationWindow {
                     id: shift
                 }
                 anchors.fill: parent
-                anchors.margins: Math.max(20, win.gap)
+                anchors.margins: win.pad
                 source: win.page === "Settings" ? "Appearance.qml" : win.page === "Lyrics" ? "Lyrics.qml" : win.page === "Home" || win.page === "Library" ? "Browse.qml" : "Tracks.qml"
             }
         }
@@ -544,6 +576,76 @@ ApplicationWindow {
             id: toastTimer
             interval: 5000
             onTriggered: win.notice = ""
+        }
+    }
+    Item {
+        id: resizeEdges
+        anchors.fill: parent
+        visible: !win.maximized
+        z: 900
+        MouseArea {
+            x: 0
+            y: 6
+            width: 4
+            height: parent.height - 12
+            cursorShape: Qt.SizeHorCursor
+            onPressed: backend.resize(win, Qt.LeftEdge)
+        }
+        MouseArea {
+            x: parent.width - 4
+            y: 6
+            width: 4
+            height: parent.height - 12
+            cursorShape: Qt.SizeHorCursor
+            onPressed: backend.resize(win, Qt.RightEdge)
+        }
+        MouseArea {
+            x: 6
+            y: parent.height - 4
+            width: parent.width - 12
+            height: 4
+            cursorShape: Qt.SizeVerCursor
+            onPressed: backend.resize(win, Qt.BottomEdge)
+        }
+        MouseArea {
+            x: 6
+            y: 0
+            width: parent.width - 12
+            height: 4
+            cursorShape: Qt.SizeVerCursor
+            onPressed: backend.resize(win, Qt.TopEdge)
+        }
+        MouseArea {
+            x: 0
+            y: 0
+            width: 10
+            height: 10
+            cursorShape: Qt.SizeFDiagCursor
+            onPressed: backend.resize(win, Qt.TopEdge | Qt.LeftEdge)
+        }
+        MouseArea {
+            x: parent.width - 10
+            y: 0
+            width: 10
+            height: 10
+            cursorShape: Qt.SizeBDiagCursor
+            onPressed: backend.resize(win, Qt.TopEdge | Qt.RightEdge)
+        }
+        MouseArea {
+            x: 0
+            y: parent.height - 10
+            width: 10
+            height: 10
+            cursorShape: Qt.SizeBDiagCursor
+            onPressed: backend.resize(win, Qt.BottomEdge | Qt.LeftEdge)
+        }
+        MouseArea {
+            x: parent.width - 10
+            y: parent.height - 10
+            width: 10
+            height: 10
+            cursorShape: Qt.SizeFDiagCursor
+            onPressed: backend.resize(win, Qt.BottomEdge | Qt.RightEdge)
         }
     }
 }

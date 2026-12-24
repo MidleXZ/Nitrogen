@@ -102,8 +102,9 @@ Panel {
                     implicitWidth: 46
                     implicitHeight: 46
                     size: 23
-                    hint: playing ? "Pause" : "Play"
-                    onClicked: win.now ? win.send("toggle") : win.recommendations.length ? win.send("play", win.recommendations[0]) : win.focusSearch()
+                    enabled: !!win.now
+                    hint: win.playback.status === "Failed" ? "Retry play" : playing ? "Pause" : "Play"
+                    onClicked: win.send("toggle")
                 }
                 Act {
                     glyph: "skip-forward"

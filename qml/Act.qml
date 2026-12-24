@@ -9,6 +9,7 @@ Button {
     property bool chosen: false
     Accessible.checked: chosen
     property bool primary: false
+    property bool outlined: false
     property int size: 19
     property bool circle: false
     implicitWidth: Math.max(36, row.implicitWidth + (text ? 24 : 12))
@@ -24,14 +25,12 @@ Button {
         }
     }
     Accessible.name: hint
-    ToolTip.visible: hovered && hint.length && !down
-    ToolTip.delay: 550
-    ToolTip.text: hint
     opacity: enabled ? 1 : 0.45
     background: Rectangle {
         radius: b.circle ? height / 2 : 11
-        color: b.primary ? win.blue : b.chosen ? win.selected : b.hovered ? win.hover : win.clear
-        border.color: b.visualFocus ? win.ice : b.chosen ? win.mint : win.clear
+        color: b.primary ? (b.hovered ? "#2f74e6" : win.blue) : b.chosen ? win.selected : b.outlined ? (b.hovered ? win.hover : win.inset) : b.hovered ? win.hover : win.clear
+        border.color: b.visualFocus ? win.ice : b.outlined ? (b.chosen ? win.mint : win.edge) : b.chosen ? win.mint : win.clear
+        border.width: 1
         Behavior on color {
             ColorAnimation {
                 duration: win.shortMs
@@ -58,5 +57,10 @@ Button {
                 anchors.verticalCenter: parent.verticalCenter
             }
         }
+    }
+    Tip {
+        target: b
+        label: b.hint
+        wanted: b.hovered && !b.down && b.hint.length > 0 && b.enabled
     }
 }

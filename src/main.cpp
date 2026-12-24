@@ -1,44 +1,112 @@
 #include "core.h"
-#include <QGuiApplication>
+#include <QAbstractNativeEventFilter>
+#include <QDir>
 #include <QFontDatabase>
-#include <QQmlApplicationEngine>
-#include <QQmlContext>
-#include <QQuickWindow>
-#include <QQuickStyle>
-#include <QStandardPaths>
+#include <QGuiApplication>
+#include <QFile>
+#include <QIcon>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QTimer>
-#include <QIcon>
-#include <QDir>
 #include <QLockFile>
+#include <QMutex>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QStandardPaths>
+#include <QTimer>
+#include <functional>
+#ifdef Q_OS_WIN
+#include <QtCore/qt_windows.h>
+#endif
+
+static QFile *logFile = nullptr;
+static QMutex logLock;
+static void logHandler(QtMsgType type, const QMessageLogContext &, const QString &msg) {
+    QMutexLocker lock(&logLock);
+    if (!logFile)
+        return;
+    const char *kind = type == QtDebugMsg ? "debug" : type == QtInfoMsg ? "info"
+        : type == QtWarningMsg ? "warning" : type == QtCriticalMsg ? "critical" : "fatal";
+    logFile->write(QByteArray(kind) + ": " + msg.toUtf8() + "\n");
+    logFile->flush();
+}
 
 class Backend final : public QObject {
     Q_OBJECT
     rust::Box<Core> core;
     bool attached = false;
+    bool verbose = false;
 public:
     explicit Backend(const QString &path) : core(start(path.toStdString())) {}
+    void setVerbose(bool on) { verbose = on; }
     Q_INVOKABLE void send(const QString &name, const QString &data) {
         core->dispatch(name.toStdString(), data.toStdString());
     }
+    Q_INVOKABLE bool startMove(QObject *window) {
+        if (auto *w = qobject_cast<QQuickWindow *>(window))
+            return w->startSystemMove();
+        return false;
+    }
+    Q_INVOKABLE bool startResize(QObject *window, int edges) {
+        if (auto *w = qobject_cast<QQuickWindow *>(window))
+            return w->startSystemResize(Qt::Edges(edges));
+        return false;
+    }
+    Q_INVOKABLE void report(const QString &line) {
+        if (!verbose)
+            return;
+        QFile file("captures/report.txt");
+        if (file.open(QIODevice::Append | QIODevice::Text)) {
+            file.write(line.toUtf8() + "\n");
+        }
+    }
+    void emitMedia(const QString &action) { emit media(action); }
     void tick(QQuickWindow *window) {
         if (!attached) attached = core->attach(window->winId());
         core->pump();
         auto data = core->poll();
         if (!data.empty()) {
-            auto doc = QJsonDocument::fromJson(QByteArray(data.data(),data.size()));
+            auto doc = QJsonDocument::fromJson(QByteArray(data.data(), data.size()));
             emit changed(doc.object().toVariantMap());
         }
     }
 public slots:
     void snapshot(const QString &name) {
-        if (auto *window = qobject_cast<QQuickWindow*>(sender()))
+        if (auto *window = qobject_cast<QQuickWindow *>(sender()))
             window->grabWindow().save("captures/" + name + ".png");
     }
 signals:
     void changed(const QVariantMap &patch);
+    void media(const QString &action);
 };
+
+#ifdef Q_OS_WIN
+class MediaKeys final : public QAbstractNativeEventFilter {
+    std::function<void(const QString &)> callback;
+public:
+    explicit MediaKeys(std::function<void(const QString &)> cb) : callback(std::move(cb)) {}
+    bool nativeEventFilter(const QByteArray &type, void *message, qintptr *) override {
+        if (type != "windows_generic_MSG" && type != "windows_dispatcher_MSG")
+            return false;
+        auto *msg = static_cast<MSG *>(message);
+        if (msg->message != WM_APPCOMMAND)
+            return false;
+        const char *name = nullptr;
+        switch (GET_APPCOMMAND_LPARAM(msg->lParam)) {
+        case APPCOMMAND_MEDIA_PLAY_PAUSE: name = "playpause"; break;
+        case APPCOMMAND_MEDIA_NEXTTRACK: name = "next"; break;
+        case APPCOMMAND_MEDIA_PREVIOUSTRACK: name = "previous"; break;
+        case APPCOMMAND_MEDIA_STOP: name = "stop"; break;
+        default: break;
+        }
+        if (!name)
+            return false;
+        callback(QString::fromLatin1(name));
+        return true;
+    }
+};
+#endif
 
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
@@ -51,6 +119,11 @@ int main(int argc, char **argv) {
     if (capture) {
         QStandardPaths::setTestModeEnabled(true);
         app.setApplicationName("NitrogenPreview");
+        QDir().mkpath("captures");
+        QFile::remove("captures/report.txt");
+        logFile = new QFile("captures/qml.log");
+        logFile->open(QIODevice::WriteOnly | QIODevice::Truncate);
+        qInstallMessageHandler(logHandler);
     }
     auto folder = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(folder);
@@ -60,17 +133,22 @@ int main(int argc, char **argv) {
         return 2;
     }
     Backend backend(folder + "/library.json");
+    backend.setVerbose(capture);
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("capturing", capture);
     engine.load(QUrl("qrc:/qml/Main.qml"));
-    if(engine.rootObjects().isEmpty()) return 1;
-    auto window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    if (engine.rootObjects().isEmpty())
+        return 1;
+    auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+#ifdef Q_OS_WIN
+    MediaKeys keys([&backend](const QString &action) { backend.emitMedia(action); });
+    app.installNativeEventFilter(&keys);
+#endif
     QTimer timer;
     QObject::connect(&timer, &QTimer::timeout, window, [&] { backend.tick(window); });
     timer.start(16);
     if (capture) {
-        QDir().mkpath("captures");
         QObject::connect(window, SIGNAL(shot(QString)), &backend, SLOT(snapshot(QString)));
     }
     return app.exec();

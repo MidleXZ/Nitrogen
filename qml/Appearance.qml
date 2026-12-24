@@ -7,10 +7,9 @@ Flickable {
     id: viewport
     clip: true
     contentWidth: width
-    contentHeight: stack.height
-    ScrollBar.vertical: ScrollBar {
-        width: 6
-    }
+    contentHeight: stack.height + 28
+    boundsBehavior: Flickable.StopAtBounds
+    ScrollBar.vertical: VBar {}
     Column {
         id: stack
         width: viewport.width - 10
@@ -113,7 +112,7 @@ Flickable {
                     required property int index
                     required property string modelData
                     width: (grid.width - grid.spacing * 4) / 5
-                    height: Math.min(145, width * 0.52, Math.max(54, (viewport.height - 188) / 3 - 32)) + 32
+                    height: Math.round(width * 0.56) + 32
                     Field {
                         anchors.fill: parent
                         anchors.bottomMargin: 32

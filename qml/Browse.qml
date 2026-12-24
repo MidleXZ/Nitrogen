@@ -6,29 +6,44 @@ Flickable {
     id: scroll
     clip: true
     contentWidth: width
-    contentHeight: stack.height
+    contentHeight: stack.height + 28
     boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.vertical: ScrollBar {
-        width: 6
-    }
+    ScrollBar.vertical: VBar {}
     property bool home: win.page === "Home"
+    property var cards: {
+        const liked = [{
+                liked: true,
+                index: -1,
+                name: "Liked Songs",
+                cover: (win.library.likes[0] || {}).cover || "",
+                count: win.library.likes.length
+            }];
+        return liked.concat(win.library.lists.map((l, i) => ({
+                liked: false,
+                index: i,
+                name: l.name,
+                cover: (l.songs[0] || {}).cover || "",
+                count: l.songs.length
+            })));
+    }
     onHomeChanged: contentY = 0
     Column {
         id: stack
-        width: scroll.width - 10
+        width: scroll.width - 12
         spacing: 26
         Shelf {
             visible: scroll.home
             title: "Songs you may like"
             items: win.recommendations
             loading: win.feed.busy
+            failed: !!win.feed.failed
             retry: true
             message: "No new suggestions yet. Try a genre below or refresh."
         }
         Column {
             width: parent.width
             visible: !scroll.home
-            spacing: 10
+            spacing: 12
             RowLayout {
                 width: parent.width
                 Ink {
@@ -44,79 +59,109 @@ Flickable {
                     onClicked: win.edit("create")
                 }
             }
-            Ink {
-                visible: !win.library.lists.length
-                text: "Create your first playlist, then add songs with the list button."
-                color: win.muted
-            }
-            Repeater {
-                model: win.library.lists
-                Rectangle {
-                    required property int index
+            ListView {
+                id: strips
+                orientation: ListView.Horizontal
+                width: parent.width
+                property int cols: Math.max(3, Math.floor((width + 16) / 198))
+                property real tile: (width - (cols - 1) * 16) / cols
+                height: tile + 96
+                spacing: 16
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: scroll.cards
+                delegate: Item {
+                    id: card
                     required property var modelData
-                    width: parent.width
-                    height: 64
-                    radius: 12
-                    color: win.inset
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 8
+                    required property int index
+                    width: strips.tile
+                    height: strips.height
+                    Item {
+                        id: cover
+                        width: parent.width
+                        height: width
                         Art {
-                            url: modelData.songs[0]?.cover || ""
-                            pattern: index
-                            Layout.preferredWidth: 48
-                            Layout.preferredHeight: 48
+                            anchors.fill: parent
+                            visible: !card.modelData.liked
+                            url: card.modelData.cover || ""
+                            pattern: card.index
                         }
+                        Rectangle {
+                            anchors.fill: parent
+                            visible: card.modelData.liked
+                            radius: 14
+                            gradient: Gradient {
+                                GradientStop {
+                                    position: 0
+                                    color: "#1f4f9c"
+                                }
+                                GradientStop {
+                                    position: 1
+                                    color: "#0c7a6b"
+                                }
+                            }
+                            Image {
+                                anchors.centerIn: parent
+                                width: parent.width * 0.4
+                                height: width
+                                sourceSize: Qt.size(128, 128)
+                                source: "qrc:/icons/heart.svg"
+                            }
+                        }
+                        HoverHandler {
+                            cursorShape: Qt.PointingHandCursor
+                        }
+                        TapHandler {
+                            onTapped: card.modelData.liked ? win.go("Liked Songs") : win.openPlaylist(card.modelData.index)
+                        }
+                    }
+                    Column {
+                        y: cover.height + 8
+                        width: parent.width
+                        spacing: 0
                         Ink {
-                            Layout.fillWidth: true
-                            text: modelData.name
+                            width: parent.width
+                            text: card.modelData.name
+                            font.pixelSize: 16
                             font.bold: true
                         }
                         Ink {
-                            text: modelData.songs.length + (modelData.songs.length === 1 ? " track" : " tracks")
+                            width: parent.width
                             color: win.muted
+                            font.pixelSize: 13
+                            text: card.modelData.count + (card.modelData.count === 1 ? (card.modelData.liked ? " song" : " track") : (card.modelData.liked ? " songs" : " tracks"))
                         }
-                        Act {
-                            glyph: "arrow-up"
-                            hint: "Move up"
-                            enabled: index > 0
-                            onClicked: win.send("move", {
-                                index: index,
-                                to: index - 1
-                            })
-                        }
-                        Act {
-                            glyph: "arrow-down"
-                            hint: "Move down"
-                            enabled: index + 1 < win.library.lists.length
-                            onClicked: win.send("move", {
-                                index: index,
-                                to: index + 1
-                            })
-                        }
-                        Act {
-                            glyph: "pencil"
-                            hint: "Rename playlist"
-                            onClicked: win.edit("rename", index)
-                        }
-                        Act {
-                            glyph: "trash-2"
-                            hint: "Delete playlist"
-                            onClicked: win.edit("delete", index)
-                        }
-                        Act {
-                            glyph: "chevron-right"
-                            hint: "Open playlist"
-                            onClicked: {
-                                win.listIndex = index;
-                                win.go("Playlist");
+                        Row {
+                            visible: !card.modelData.liked
+                            spacing: 0
+                            Act {
+                                glyph: "arrow-up"
+                                hint: "Move up"
+                                enabled: card.modelData.index > 0
+                                onClicked: win.send("move", {
+                                    index: card.modelData.index,
+                                    to: card.modelData.index - 1
+                                })
                             }
-                        }
-                    }
-                    TapHandler {
-                        onTapped: {
-                            win.listIndex = index;
-                            win.go("Playlist");
+                            Act {
+                                glyph: "arrow-down"
+                                hint: "Move down"
+                                enabled: card.modelData.index + 1 < win.library.lists.length
+                                onClicked: win.send("move", {
+                                    index: card.modelData.index,
+                                    to: card.modelData.index + 1
+                                })
+                            }
+                            Act {
+                                glyph: "pencil"
+                                hint: "Rename playlist"
+                                onClicked: win.edit("rename", card.modelData.index)
+                            }
+                            Act {
+                                glyph: "trash-2"
+                                hint: "Delete playlist"
+                                onClicked: win.edit("delete", card.modelData.index)
+                            }
                         }
                     }
                 }
@@ -135,13 +180,6 @@ Flickable {
             symbol: "heart"
             message: "Tap the heart on a song to keep it here."
         }
-        Act {
-            visible: !scroll.home
-            glyph: "heart"
-            text: "Liked Songs   ·   " + win.library.likes.length
-            chosen: true
-            onClicked: win.go("Liked Songs")
-        }
         Shelf {
             visible: scroll.home
             title: "Music genres"
@@ -153,6 +191,7 @@ Flickable {
             title: "Hidden Gems"
             items: win.gems
             loading: win.feed.busy
+            failed: !!win.feed.failed
             retry: true
             message: "No smaller related artists found yet. Try another song."
         }

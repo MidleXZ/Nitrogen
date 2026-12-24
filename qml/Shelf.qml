@@ -10,6 +10,7 @@ Column {
     property string symbol: "disc-3"
     property bool loading: false
     property bool retry: false
+    property bool failed: false
     spacing: 12
     width: parent.width
     RowLayout {
@@ -46,25 +47,53 @@ Column {
         height: 64
         radius: 14
         color: win.inset
-        visible: !shelf.items.length
+        visible: !shelf.items.length && !shelf.loading
         RowLayout {
             anchors.fill: parent
             anchors.margins: 12
             spacing: 12
             Image {
                 source: "qrc:/icons/" + shelf.symbol + ".svg"
+                sourceSize: Qt.size(44, 44)
                 Layout.preferredWidth: 22
                 Layout.preferredHeight: 22
             }
             Ink {
                 Layout.fillWidth: true
-                text: shelf.loading ? "Finding music…" : shelf.message
+                text: shelf.failed && shelf.retry ? "Couldn't load recommendations. Check your connection and try again." : shelf.message
                 color: win.muted
             }
             Act {
-                visible: !shelf.loading
-                text: shelf.retry ? "Try again" : "Search"
+                text: shelf.failed && shelf.retry ? "Retry" : shelf.retry ? "Try again" : "Search"
+                outlined: shelf.failed || shelf.retry
                 onClicked: shelf.retry ? win.send("discover") : win.focusSearch()
+            }
+        }
+    }
+    Row {
+        visible: shelf.loading && !shelf.items.length
+        spacing: 16
+        Repeater {
+            model: 4
+            Column {
+                required property int index
+                spacing: 9
+                width: Math.max(120, (shelf.width - 48) / 4)
+                Skeleton {
+                    width: parent.width
+                    height: width
+                    radius: 14
+                }
+                Skeleton {
+                    width: parent.width * 0.72
+                    height: 15
+                    radius: 7
+                }
+                Skeleton {
+                    width: parent.width * 0.46
+                    height: 12
+                    radius: 6
+                }
             }
         }
     }

@@ -3,65 +3,50 @@ import QtQuick.Layouts
 import QtQuick.Controls
 
 ColumnLayout {
+    spacing: 10
     RowLayout {
+        Layout.fillWidth: true
+        spacing: 10
         Act {
             glyph: "arrow-left"
             hint: "Back"
             onClicked: win.back()
         }
-        Ink {
+        ColumnLayout {
             Layout.fillWidth: true
-            font.pixelSize: 22
-            font.bold: true
-            text: win.now?.title || "Lyrics"
-        }
-    }
-    ListView {
-        id: lines
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        clip: true
-        spacing: 14
-        visible: count > 0
-        model: win.lyrics.lines || []
-        currentIndex: win.playback.line ?? -1
-        preferredHighlightBegin: height * 0.38
-        preferredHighlightEnd: height * 0.55
-        highlightRangeMode: ListView.ApplyRange
-        highlightMoveDuration: win.moving ? 300 : 0
-        highlightMoveVelocity: -1
-        delegate: Ink {
-            required property var modelData
-            width: lines.width
-            wrapMode: Text.Wrap
-            horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: 26
-            font.bold: true
-            text: modelData.text || "♪"
-            color: ListView.isCurrentItem ? win.mint : win.muted
-            TapHandler {
-                onTapped: win.send("seek", modelData.time)
+            spacing: 0
+            Ink {
+                Layout.fillWidth: true
+                font.pixelSize: 22
+                font.bold: true
+                text: win.now?.title || "Lyrics"
+            }
+            Ink {
+                Layout.fillWidth: true
+                visible: !!win.now
+                color: win.muted
+                font.pixelSize: 13
+                text: win.now?.artist || ""
             }
         }
-    }
-    Flickable {
-        visible: !lines.count
-        Layout.fillHeight: true
-        Layout.fillWidth: true
-        clip: true
-        contentHeight: plain.height
-        Ink {
-            id: plain
-            width: parent.width
-            wrapMode: Text.Wrap
-            horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: 20
-            text: win.now ? (win.lyrics.plain || win.lyrics.message || "Looking for lyrics…") : "Play a song to follow its lyrics."
+        Act {
+            visible: !!win.now
+            glyph: "list-music"
+            text: "Now Playing"
+            outlined: true
+            hint: "Open the Now Playing view"
+            onClicked: win.go("Now")
         }
+    }
+    LyricsView {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
     }
     Ink {
         Layout.alignment: Qt.AlignHCenter
         color: win.muted
-        text: win.lyrics.credit || ""
+        font.pixelSize: 12
+        text: (win.lyrics.credit || "") + (win.lyrics.plain && !(win.lyrics.lines || []).length ? "  ·  Scroll for the full lyrics" : "")
+        visible: text.length > 0
     }
 }

@@ -62,9 +62,11 @@ ColumnLayout {
         model: tracks.items
         spacing: 5
         boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar {
-            width: 6
+        footer: Item {
+            width: 1
+            height: 12
         }
+        ScrollBar.vertical: VBar {}
         Column {
             anchors.centerIn: parent
             spacing: 12
