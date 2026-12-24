@@ -94,7 +94,9 @@ fn start(path: &str) -> Box<Core> {
                         "play" | "enqueue" => {
                             if let Ok(s) = serde_json::from_value::<Song>(v) {
                                 if action == "play" {
-                                    player.play(s.hit())
+                                    let hits = songs(&player.state().search.hits);
+                                    let items = db.queue_for(&s, &hits);
+                                    player.play_queue(items.iter().map(Song::hit));
                                 } else {
                                     player.enqueue(s.hit())
                                 }

@@ -73,12 +73,22 @@ ColumnLayout {
             onClicked: win.send("queue", tracks.items)
         }
     }
-    ListView {
-        id: rows
+    Item {
+        id: rowsWrap
         Layout.fillWidth: true
         Layout.fillHeight: true
-        clip: true
-        visible: !tracks.loading || tracks.items.length > 0
+        ListView {
+            id: rows
+            anchors.fill: parent
+            clip: true
+            visible: !tracks.loading || tracks.items.length > 0
+            layer.enabled: visible && contentHeight > height + 1
+            layer.effect: MultiEffect {
+                maskEnabled: true
+                maskSource: rowsMask
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1
+            }
         model: tracks.items
         spacing: 4
         boundsBehavior: Flickable.StopAtBounds
@@ -371,11 +381,34 @@ ColumnLayout {
                 }
             }
         }
-    }
-    // Loading skeleton
-    Column {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
+        }
+        Rectangle {
+            id: rowsMask
+            anchors.fill: parent
+            visible: false
+            layer.enabled: true
+            gradient: Gradient {
+                GradientStop {
+                    position: 0
+                    color: rows.atYBeginning ? "#ffffff" : "transparent"
+                }
+                GradientStop {
+                    position: 0.04
+                    color: "#ffffff"
+                }
+                GradientStop {
+                    position: 0.94
+                    color: "#ffffff"
+                }
+                GradientStop {
+                    position: 1
+                    color: rows.atYEnd ? "#ffffff" : "transparent"
+                }
+            }
+        }
+        // Loading skeleton
+        Column {
+            anchors.fill: parent
         visible: tracks.loading && tracks.items.length === 0
         spacing: Theme.s2
         Repeater {
@@ -412,5 +445,6 @@ ColumnLayout {
                 }
             }
         }
+    }
     }
 }

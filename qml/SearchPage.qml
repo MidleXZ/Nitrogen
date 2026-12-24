@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 
 // Search results: top result, then Songs, Artists and Albums, with skeleton, empty and error states.
@@ -312,6 +313,13 @@ Item {
                 anchors.fill: parent
                 visible: root.matched && root.songs.length > 0
                 clip: true
+                layer.enabled: visible && contentHeight > height + 1
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: searchMask
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1
+                }
                 contentWidth: width
                 contentHeight: col.implicitHeight + Theme.s8
                 boundsBehavior: Flickable.StopAtBounds
@@ -749,6 +757,30 @@ Item {
                                 }
                             }
                         }
+                    }
+                }
+            }
+            Rectangle {
+                id: searchMask
+                anchors.fill: parent
+                visible: false
+                layer.enabled: true
+                gradient: Gradient {
+                    GradientStop {
+                        position: 0
+                        color: scroller.atYBeginning ? "#ffffff" : "transparent"
+                    }
+                    GradientStop {
+                        position: 0.04
+                        color: "#ffffff"
+                    }
+                    GradientStop {
+                        position: 0.94
+                        color: "#ffffff"
+                    }
+                    GradientStop {
+                        position: 1
+                        color: scroller.atYEnd ? "#ffffff" : "transparent"
                     }
                 }
             }

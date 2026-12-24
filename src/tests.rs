@@ -90,6 +90,19 @@ fn session_roundtrip_and_empty_rejection() {
     assert_eq!(restored.volume, 0.35);
 }
 #[test]
+fn single_song_play_fills_the_queue() {
+    let mut lib = Library::default();
+    let (a, b, c, d) = (song("First"), song("Second"), song("Third"), song("Fourth"));
+    lib.likes.push(b.clone());
+    lib.recent.push(c.clone());
+    let q = lib.queue_for(&a, &[a.clone(), d.clone()]);
+    assert_eq!(q[0].id, a.id);
+    assert_eq!(q.iter().filter(|s| s.id == a.id).count(), 1);
+    assert!(q.iter().any(|s| s.id == b.id));
+    assert!(q.iter().any(|s| s.id == c.id));
+    assert!(q.iter().any(|s| s.id == d.id));
+}
+#[test]
 fn playlists_persist_order_and_deletion() {
     let dir = tempfile::tempdir().unwrap();
     let (tx, _) = mpsc::channel();

@@ -54,6 +54,7 @@ Item {
             } else if (step === 2) {
                 if (win.feed.busy && retries++ < 15)
                     return;
+                backend.report("queue after single play=" + win.queue.length + " now=" + (win.now ? win.now.title : "none"));
                 win.shot("home");
                 win.go("Library");
                 frames.start();
@@ -210,21 +211,22 @@ Item {
                 win.go("Home");
             } else if (step === 37) {
                 const home = win.screenItem.item;
-                const st = home ? home.contentItem.children[0] : null;
+                const view = home && home.view ? home.view : null;
+                const st = view ? view.contentItem.children[0] : null;
                 if (!st || st.children.length < 8)
                     return;
-                home.contentY = st.children[3].y - 12;
+                view.contentY = st.children[3].y - 12;
                 win.shot("home-shelves");
             } else if (step === 38) {
                 const home = win.screenItem.item;
-                const st = home.contentItem.children[0];
-                home.contentY = st.children[6].y - 12;
+                const st = home.view.contentItem.children[0];
+                home.view.contentY = st.children[6].y - 12;
                 win.shot("home-genres");
             } else if (step === 39) {
                 const home = win.screenItem.item;
-                const st = home.contentItem.children[0];
-                backend.report("home children=" + st.children.length + " shelf y=" + st.children[3].y + " genres y=" + st.children[6].y + " gems y=" + st.children[7].y + " ch=" + home.contentHeight);
-                home.contentY = st.children[7].y - 12;
+                const st = home.view.contentItem.children[0];
+                backend.report("home children=" + st.children.length + " shelf y=" + st.children[3].y + " genres y=" + st.children[6].y + " gems y=" + st.children[7].y + " ch=" + home.view.contentHeight);
+                home.view.contentY = st.children[7].y - 12;
                 win.shot("home-gems");
             } else if (step === 40) {
                 win.go("Now");
@@ -275,10 +277,13 @@ Item {
                 win.notice = "";
                 win.undoAction = "";
                 win.undoData = null;
+                backend.report("next before=" + win.playback.index + " " + (win.now ? win.now.title : "none"));
+                win.send("next");
                 win.go("Home");
                 step = 48.75;
                 return;
             } else if (step === 48.75) {
+                backend.report("next after=" + win.playback.index + " " + (win.now ? win.now.title : "none"));
                 win.go("Library");
                 step = 48.9;
                 return;

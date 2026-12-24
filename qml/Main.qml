@@ -563,8 +563,12 @@ ApplicationWindow {
                 const top = avg(0, 12);
                 const bottom = avg(12, 24);
                 if (top && bottom) {
-                    win.coverTone = Qt.rgba(Math.min(1, top[0] * 1.15 + 0.03), Math.min(1, top[1] * 1.15 + 0.03), Math.min(1, top[2] * 1.15 + 0.03), 1);
-                    win.coverDeep = Qt.rgba(bottom[0] * 0.8, bottom[1] * 0.8, bottom[2] * 0.8, 1);
+                    // Cover art only guides a blue-to-jade tint; it never bleeds orange or mud into the interface.
+                    const luma = top[0] * 0.3 + top[1] * 0.59 + top[2] * 0.11;
+                    const warmth = Math.max(0, top[0] - top[2]);
+                    const t = Math.max(0, Math.min(1, 0.2 + luma * 0.5 + warmth * 0.25));
+                    win.coverTone = Theme.spectrum(0.22 + t * 0.5);
+                    win.coverDeep = Qt.darker(Theme.mix(Theme.blueDeep, Qt.rgba(0.02, 0.38, 0.31, 1), t * 0.75), 1.35);
                 }
             } catch (e) {
                 // keep the previous palette when the cover cannot be sampled

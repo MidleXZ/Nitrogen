@@ -26,55 +26,57 @@ void main(){
     float x=p.x,y=p.y,r=length(p),a=atan(y,x);
     float k=0.;
     if(kind==0){
-        // Sunrise: layered sky, sun rising over water with reflection column and soft rays
+        // Sunrise: bold sky, large sun rising over water with a bright reflection column and rays
         float hz=.08+.012*sin(t*.5);
         if(y>hz){
             float sky=(y-hz)/(.5-hz);
-            k+=.12+.22*sky;
-            float sx=-.06+.03*sin(t*.3),sy=hz+.10+.02*sin(t*.4);
+            k+=.16+.28*sky;
+            float sx=-.06+.03*sin(t*.3),sy=hz+.12+.02*sin(t*.4);
             float d=length(vec2(x-sx,y-sy));
-            k+=.72*glow(d-.085,13.)+.55*(1.-smoothstep(.082,.09,d));
-            float ray=pow(max(0.,sin(a*22.+t*.6)*.5+.5),3.)*smoothstep(.1,.22,d)*(1.-smoothstep(.22,.5,d));
-            k+=.28*ray*(y>sy?1.:.4);
-            k+=.32*glow(y-hz,16.)*(.8+.2*cos(x*6.-t));
+            float R=.115;
+            k+=.95*(1.-smoothstep(R-.012,R+.006,d));
+            k+=.88*glow(d-R,11.)+.62*glow(d-R-.075,20.)+.30*glow(d-R-.15,26.);
+            float ray=pow(max(0.,sin(a*18.+t*.6)*.5+.5),2.)*smoothstep(R*1.02,R*1.3,d)*(1.-smoothstep(R*2.2,R*3.6,d));
+            k+=.46*ray*(y>sy?1.:.45);
+            k+=.44*glow(y-hz,14.)*(.78+.22*cos(x*6.-t));
         }else{
             float dp=hz-y;
-            k+=.34*glow(y-hz,10.)*(.8+.2*cos(x*6.-t));
-            float col=glow(x+.06-.03*sin(t*.3),10.+dp*22.);
-            k+=col*(.18+.2*pow(.5+.5*sin(dp*150.-t*4.+sin(x*30.)*2.),2.))*(1.-smoothstep(.05,.32,dp));
-            k+=.05*sin(y*90.+x*12.+t*1.5)*(1.-smoothstep(.02,.4,dp));
+            k+=.46*glow(y-hz,9.)*(.78+.22*cos(x*6.-t));
+            float col=glow(x+.06-.03*sin(t*.3),8.+dp*18.);
+            k+=col*(.32+.32*pow(.5+.5*sin(dp*140.-t*4.+sin(x*30.)*2.),2.))*(1.-smoothstep(.06,.4,dp));
+            k+=.07*sin(y*80.+x*12.+t*1.5)*(1.-smoothstep(.02,.4,dp));
         }
     }else if(kind==1){
-        // Horizon: hazy horizon line, cloud bands above, perspective water shimmer below
+        // Horizon: bright horizon line, bold cloud bands above, strong perspective water shimmer below
         float hz=.02+.006*sin(t*.5+x*2.);
         if(y>hz){
             float d=y-hz;
-            float persp=d/(.06+d*2.2);
-            float cloud=.22*glow(y-.28-.03*sin(x*3.+t*.4),26.)+.18*glow(y-.15-.02*sin(x*5.-t*.3),34.);
-            k+=cloud+.28*glow(d,26.)*(.75+.25*cos(x*3.5-t*.8))+.16*glow(d-.09,42.);
-            k+=.1+.12*smoothstep(hz,.5,y);
+            float cloud=.40*glow(y-.30-.03*sin(x*3.+t*.4),24.)+.32*glow(y-.16-.02*sin(x*5.-t*.3),30.);
+            k+=cloud+.50*glow(d,22.)*(.72+.28*cos(x*3.5-t*.8))+.28*glow(d-.10,36.);
+            k+=.15+.20*smoothstep(hz,.5,y);
         }else{
             float d=hz-y;
             float persp=.5/(d+.035);
             float waves=sin(persp*2.4+sin(x*6.+t)*.8+t*1.6);
             float wave2=sin(persp*5.1-x*9.-t*2.2);
-            float fade=1.-smoothstep(.03,.46,d);
-            k+=.30*glow(y-hz,16.)*(.75+.25*cos(x*3.5-t*.8));
-            k+=fade*(.16+.2*pow(.5+.5*waves,3.)+.12*pow(.5+.5*wave2,4.));
-            k+=.24*glow(x-.12*sin(t*.25),12.)*fade*(.4+.6*pow(.5+.5*sin(persp*3.-t*2.),2.));
+            float fade=1.-smoothstep(.04,.50,d);
+            k+=.44*glow(y-hz,14.)*(.72+.28*cos(x*3.5-t*.8));
+            k+=fade*(.26+.32*pow(.5+.5*waves,3.)+.22*pow(.5+.5*wave2,4.));
+            k+=.36*glow(x-.12*sin(t*.25),10.)*fade*(.4+.6*pow(.5+.5*sin(persp*3.-t*2.),2.));
         }
     }else if(kind==2){
         float u=x+.55*y+.5*sin(t*.7);
         k=glow(u,5.)+.4*glow(u-.18,40.)+.3*glow(u+.23,15.);
     }else if(kind==3){
-        // Band: bold diagonal ribbon with woven inner stripes and a thin companion ribbon
-        float u=x*.84+y*.54;
-        float w=sin(t*.5)*.05;
-        float d=abs(u-.06-w);
-        float ribbon=(1.-smoothstep(.085,.1,d))*(.62+.2*sin((x*.54-y*.84)*95.+t*4.));
-        k+=ribbon+.42*glow(d-.095,40.)+.28*glow(d,7.);
-        float u2=x*.84+y*.54+.36*sin(t*.4);
-        k+=.42*glow(abs(u2),44.)+.18*glow(u2+.14,11.);
+        // Band: wide horizontal ribbon with woven vertical stripes and a thin companion line
+        float u=y+.035*sin(x*2.2+t*.5)+.015*sin(x*5.3-t*.4);
+        float w=.02*sin(t*.35);
+        float halfW=.13+.014*sin(x*1.6-t*.3);
+        float d=abs(u-w);
+        float ribbon=(1.-smoothstep(halfW-.012,halfW,d))*(.66+.18*sin(x*64.+t*3.2));
+        k+=ribbon+.36*glow(d-halfW,26.)+.22*glow(d,6.);
+        float u2=y+.29+.03*sin(x*1.4+t*.45);
+        k+=.40*glow(abs(u2),40.)+.16*glow(abs(u2),10.);
     }else if(kind==4){
         // Sun: large pulsing disc with corona rings and radial rays
         vec2 c=vec2(.16*cos(t*.5),.08*sin(t*.6));

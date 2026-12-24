@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 
 // Now Playing: large cover with title and artist below on the left; Lyrics and Queue tabs on the right.
@@ -222,11 +223,45 @@ Item {
                         onClicked: win.go("Queue")
                     }
                 }
+                Rectangle {
+                    id: queueMask
+                    x: nextList.x
+                    y: nextList.y
+                    width: nextList.width
+                    height: nextList.height
+                    visible: false
+                    layer.enabled: true
+                    gradient: Gradient {
+                        GradientStop {
+                            position: 0
+                            color: nextList.atYBeginning ? "#ffffff" : "transparent"
+                        }
+                        GradientStop {
+                            position: 0.04
+                            color: "#ffffff"
+                        }
+                        GradientStop {
+                            position: 0.94
+                            color: "#ffffff"
+                        }
+                        GradientStop {
+                            position: 1
+                            color: nextList.atYEnd ? "#ffffff" : "transparent"
+                        }
+                    }
+                }
                 ListView {
                     id: nextList
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
+                    layer.enabled: contentHeight > height + 1
+                    layer.effect: MultiEffect {
+                        maskEnabled: true
+                        maskSource: queueMask
+                        maskThresholdMin: 0.5
+                        maskSpreadAtMin: 1
+                    }
                     spacing: Theme.s1
                     model: root.queue
                     boundsBehavior: Flickable.StopAtBounds

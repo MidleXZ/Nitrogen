@@ -4,9 +4,20 @@ import QtQuick.Effects
 import QtQuick.Layouts
 
 // Home: greeting, hero recommendation, recent quick tiles, shelves, genre bento grid and editorial gems.
-Flickable {
+Item {
+    id: homeRoot
+    property alias view: scroll
+    Flickable {
     id: scroll
+    anchors.fill: parent
     clip: true
+    layer.enabled: contentHeight > height + 1
+    layer.effect: MultiEffect {
+        maskEnabled: true
+        maskSource: homeMask
+        maskThresholdMin: 0.5
+        maskSpreadAtMin: 1
+    }
     contentWidth: width
     contentHeight: stack.height + Theme.s8
     boundsBehavior: Flickable.StopAtBounds
@@ -816,6 +827,31 @@ Flickable {
                         }
                     }
                 }
+            }
+        }
+    }
+    }
+    Rectangle {
+        id: homeMask
+        anchors.fill: parent
+        visible: false
+        layer.enabled: true
+        gradient: Gradient {
+            GradientStop {
+                position: 0
+                color: scroll.atYBeginning ? "#ffffff" : "transparent"
+            }
+            GradientStop {
+                position: 0.04
+                color: "#ffffff"
+            }
+            GradientStop {
+                position: 0.94
+                color: "#ffffff"
+            }
+            GradientStop {
+                position: 1
+                color: scroll.atYEnd ? "#ffffff" : "transparent"
             }
         }
     }

@@ -123,6 +123,45 @@ fn toggle(list: &mut Vec<Song>, s: Song) {
     }
 }
 impl Library {
+    /// Queue for a single started song: the song first, then tracks from the same
+    /// saved album, likes, other saved albums, recent songs and current search results.
+    pub fn queue_for(&self, seed: &Song, search: &[Song]) -> Vec<Song> {
+        let mut out = vec![seed.clone()];
+        let mut seen = std::collections::HashSet::new();
+        seen.insert(seed.id.clone());
+        let mut add = |list: &mut Vec<Song>, item: &Song| {
+            if list.len() < 30 && seen.insert(item.id.clone()) {
+                list.push(item.clone());
+            }
+        };
+        for album in self.albums.iter().filter(|a| {
+            a.songs.iter().any(|s| s.id == seed.id) || a.all.iter().any(|s| s.id == seed.id)
+        }) {
+            let tracks = if album.all.is_empty() {
+                &album.songs
+            } else {
+                &album.all
+            };
+            for s in tracks {
+                add(&mut out, s);
+            }
+        }
+        for s in &self.likes {
+            add(&mut out, s);
+        }
+        for album in self.albums.iter().rev() {
+            for s in &album.songs {
+                add(&mut out, s);
+            }
+        }
+        for s in &self.recent {
+            add(&mut out, s);
+        }
+        for s in search {
+            add(&mut out, s);
+        }
+        out
+    }
     fn read(file: &Path) -> io::Result<Self> {
         match fs::read(file) {
             Ok(data) => {
@@ -309,6 +348,10 @@ impl Store {
         db.recent.insert(0, s);
         db.recent.truncate(100);
         self.commit(db)
+    }
+    /// Starting one song still leaves Next and Shuffle material in the queue.
+    pub fn queue_for(&self, seed: &Song, search: &[Song]) -> Vec<Song> {
+        self.db.queue_for(seed, search)
     }
     pub fn command(&mut self, p: &Player, action: &str, v: Value) {
         if action == "discover" {

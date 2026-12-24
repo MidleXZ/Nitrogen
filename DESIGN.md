@@ -32,7 +32,9 @@ Keep token values in `Theme.qml`. Give desktop controls a minimum 32 px target, 
 
 ## Player
 
-The player is a floating capsule with three aligned columns: cover, title, artist and a blue-to-jade spectrum on the left; transport, seek bar and time on the centre; like, Alb, mini player, lyrics, queue and volume on the right, with volume on the same line as the seek bar. The seek bar thickens on hover and shows a time bubble while hovering or dragging. Clicking the cover expands it into Now Playing. The mini player is a small always-on-top window mirroring playback.
+The player is a floating capsule with three aligned columns: cover, title, artist and a blue-to-jade spectrum on the left; transport, seek bar and time on the centre; like, Alb, mini player, lyrics, queue and volume on the right, with volume on the same line as the seek bar. The seek bar thickens on hover and shows a time bubble while hovering or dragging. Clicking the cover expands it into Now Playing. The mini player is a small always-on-top window mirroring playback. Starting a single song fills the queue from its saved album, likes, other saved albums, recents and current search results so Next and Shuffle keep going; the playing queue row shows Pause.
+
+Backgrounds keep their own character: Band is a wide horizontal ribbon with woven vertical stripes and a companion line, while Sunrise and Horizon use a bold sun, sky and reflection, or cloud bands and bright water shimmer.
 
 ## Home
 
