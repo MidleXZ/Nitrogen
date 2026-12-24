@@ -13,6 +13,7 @@ ColumnLayout {
     property bool loading: searching ? (win.results.query !== win.query || win.results.busy) : performer ? win.artist.query !== win.artistQuery : false
     property bool busy: loading
     property bool failed: searching && !loading && win.results.failed && win.results.query === win.query
+    property bool albumMissing: collection && !win.album && !!win.foundAlbum && win.foundAlbum.songId === win.selectedSong && win.foundAlbum.album === null
     property var items: collection ? (win.expanded ? win.album?.all : win.album?.songs) || [] : list ? win.playlist?.songs || [] : queued ? win.queue : searching ? (win.results.query === win.query ? win.results.songs : []) : performer ? win.artist.songs || [] : win.library.likes
     RowLayout {
         Layout.fillWidth: true
@@ -35,7 +36,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 font.bold: true
                 font.pixelSize: 24
-                text: tracks.collection ? win.album?.name || "Album removed" : tracks.list ? win.playlist?.name || "" : tracks.searching ? "Results for “" + win.query + "”" : tracks.performer ? win.artistName : win.page
+                text: tracks.collection ? win.album?.name || (tracks.albumMissing ? "Album unavailable" : "Checking the album…") : tracks.list ? win.playlist?.name || "" : tracks.searching ? "Results for “" + win.query + "”" : tracks.performer ? win.artistName : win.page
             }
             Ink {
                 Layout.fillWidth: true
@@ -43,7 +44,7 @@ ColumnLayout {
                 color: win.muted
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
-                text: tracks.loading ? "Searching…" : !win.album ? "" : win.album.all.length ? (win.album.songs[0]?.artist || win.album.all[0]?.artist || "") + "  ·  " + win.album.songs.length + " saved" + (win.expanded ? " of " + win.album.all.length : "") : win.pending.includes(win.album.songs[0]?.id || "") ? "Checking the album…" : "Show all songs is unavailable because the album could not be verified."
+                text: tracks.loading ? "Searching…" : !win.album ? (tracks.albumMissing ? "This song's album couldn't be identified, so nothing was guessed or saved." : "Looking up this song's album…") : win.album.all.length ? (win.album.songs[0]?.artist || win.album.all[0]?.artist || "") + "  ·  " + win.album.songs.length + " saved" + (win.expanded ? " of " + win.album.all.length : "") : win.pending.includes(win.album.songs[0]?.id || "") ? "Checking the album…" : "Show all songs is unavailable because the album could not be verified."
             }
         }
         Act {

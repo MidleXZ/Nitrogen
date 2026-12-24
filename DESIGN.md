@@ -5,9 +5,9 @@
 | Feel | Search results, the queue and transport controls are easy to scan while music plays. |
 | Surface | Float dark translucent panels above a blue-jade background. Keep primary text over stable fills. |
 | Shape | Use an 18 px radius on panels and round the play control and slider thumbs. |
-| Colour | Use ice for text, blue for navigation and interaction, and jade for playback and spectrum accents. |
+| Colour | Use ice for text, blue for navigation and interaction, jade for playback and spectrum accents, and the sampled cover colours for the accent and Now Playing wash. |
 | Type | Use the platform sans-serif at 12, 14, 16, 20 and 28 px. Use tabular digits for times. |
-| Motion | Slide panels for 300 ms with ease-out. Reduced motion uses short fades and a static background. |
+| Motion | Slide and fade pages for 300 ms with ease-out. Springy buttons, a sliding rail highlight, an expanding cover, a heart pop on like and smooth cover-colour crossfades between songs. Reduced motion removes all of it and keeps a static background. |
 | Signature | A live 32-band spectrum and a choice of 15 live dither backgrounds. |
 | Never | Keep active dither behind the panels and retain a visible keyboard focus ring on every control. |
 

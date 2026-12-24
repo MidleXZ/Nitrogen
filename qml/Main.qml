@@ -227,21 +227,21 @@ ApplicationWindow {
             NumberAnimation {
                 target: flying
                 property: "x"
-                to: frame.x + body.x + screen.x + 42
+                to: frame.x + body.x + screen.x + win.pad + 40
                 duration: 310
                 easing.type: Easing.OutCubic
             }
             NumberAnimation {
                 target: flying
                 property: "y"
-                to: frame.y + body.y + screen.y
+                to: frame.y + body.y + screen.y + win.pad
                 duration: 310
                 easing.type: Easing.OutCubic
             }
             NumberAnimation {
                 target: flying
                 property: "width"
-                to: 116
+                to: 112
                 duration: 310
                 easing.type: Easing.OutCubic
             }
@@ -303,7 +303,7 @@ ApplicationWindow {
                 } else if (k === "foundAlbum") {
                     win.foundAlbum = patch[k];
                     if (win.page === "Album")
-                        win.expanded = true;
+                        win.expanded = !!patch[k].album;
                 } else if (k !== "artist" || patch[k].query === win.artistQuery)
                     win[k] = patch[k];
             }

@@ -11,13 +11,14 @@ Button {
     property bool primary: false
     property bool outlined: false
     property bool alignLeft: false
+    property real popScale: 1
     property int size: 19
     property bool circle: false
     implicitWidth: Math.max(36, row.implicitWidth + (text ? 24 : 12))
     implicitHeight: 36
     padding: 0
     hoverEnabled: true
-    scale: !win.moving ? 1 : down ? 0.94 : hovered ? 1.025 : 1
+    scale: popScale * (!win.moving ? 1 : down ? 0.94 : hovered ? 1.025 : 1)
     Behavior on scale {
         SpringAnimation {
             spring: 4

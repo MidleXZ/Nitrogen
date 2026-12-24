@@ -17,10 +17,20 @@ Item {
             GradientStop {
                 position: 0
                 color: Qt.rgba(win.coverTone.r * 0.26, win.coverTone.g * 0.26, win.coverTone.b * 0.26 + 0.05, 0.88)
+                Behavior on color {
+                    ColorAnimation {
+                        duration: win.moving ? 420 : 0
+                    }
+                }
             }
             GradientStop {
                 position: 1
                 color: Qt.rgba(win.coverDeep.r * 0.3 + 0.03, win.coverDeep.g * 0.3 + 0.04, win.coverDeep.b * 0.3 + 0.09, 0.88)
+                Behavior on color {
+                    ColorAnimation {
+                        duration: win.moving ? 420 : 0
+                    }
+                }
             }
         }
     }

@@ -322,6 +322,10 @@ impl Store {
                     }
                     None => {
                         let _ = tx.send((
+                            "foundAlbum".into(),
+                            json!({"songId": song.id, "album": null}),
+                        ));
+                        let _ = tx.send((
                             "notice".into(),
                             Value::String("Couldn't identify this song's album.".into()),
                         ));

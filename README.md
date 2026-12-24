@@ -7,6 +7,10 @@ Nitrogen is a Qt desktop music player for Windows, macOS and Linux. It uses Glyp
 - Save selected songs to your library. Songs are grouped when their album identity is verified.
 - Manage likes and playlists independently. Browse related recommendations and genres.
 - Choose from 15 live dither backgrounds or enable reduced motion for a static background.
+- Open Now Playing from the song title or cover for a large cover, synced lyrics, the queue and a palette taken from the cover art.
+- Right-click any song for play next, add to queue, playlist, like, Alb, artist and album actions.
+- Shortcuts: Space plays or pauses, Left/Right seeks 5 seconds, Shift+Left/Right changes track, Up/Down adjusts volume, Ctrl+F searches, Esc goes back. Media keys work on Windows.
+- The last queue, track, paused position, volume and background are restored when you reopen the app.
 
 ## Build and run
 
@@ -28,4 +32,4 @@ cmake --build build --target Nitrogen
 
 On Linux, launch `./build/Nitrogen`. On macOS, launch `open build/Nitrogen.app` if built as an app bundle, or run `./build/Nitrogen` for a standalone executable.
 
-Your library is stored as `library.json` in Qt’s per-user application data directory.
+Your library is stored as `library.json` in Qt’s per-user application data directory. The playback session is kept beside it as `session.json`. Both are written atomically.

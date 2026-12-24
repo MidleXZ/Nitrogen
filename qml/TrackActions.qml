@@ -6,10 +6,34 @@ Row {
     property bool compact: false
     spacing: 2
     Act {
+        id: heart
         glyph: "heart"
         chosen: win.liked(controls.song)
         hint: chosen ? "Unlike" : "Like"
-        onClicked: win.send("like", controls.song)
+        onClicked: {
+            const liking = !win.liked(controls.song);
+            win.send("like", controls.song);
+            if (liking && win.moving)
+                pop.restart();
+        }
+        SequentialAnimation {
+            id: pop
+            NumberAnimation {
+                target: heart
+                property: "popScale"
+                from: 1
+                to: 1.38
+                duration: 130
+                easing.type: Easing.OutQuad
+            }
+            NumberAnimation {
+                target: heart
+                property: "popScale"
+                to: 1
+                duration: 300
+                easing.type: Easing.OutBack
+            }
+        }
     }
     Act {
         text: "Alb"
