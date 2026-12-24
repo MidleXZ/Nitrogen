@@ -62,7 +62,8 @@ ApplicationWindow {
     property var feed: ({
             busy: true,
             picks: [],
-            gems: []
+            gems: [],
+            failed: false
         })
     property var pending: []
     property var genres: []
@@ -87,17 +88,37 @@ ApplicationWindow {
     property string selectedSong
     property int listIndex: -1
     property bool expanded: false
-    property var album: library.albums.find(a => a.key === albumKey) || library.albums.find(a => has(a.songs, selectedSong)) || null
+    property var foundAlbum: null
+    property var album: library.albums.find(a => a.key === albumKey) || library.albums.find(a => has(a.songs, selectedSong)) || (foundAlbum && foundAlbum.songId === selectedSong ? foundAlbum.album : null)
+    property bool typing: false
+    property color coverTone: "#5EEAD4"
+    property color coverDeep: "#2563cf"
     property var playlist: library.lists[listIndex] || null
     property var selectedTrack: null
     property string mode
     property string backgroundName: names[prefs.kind]
     property real energy: playback.status === "Playing" && !playback.embed ? (playback.spectrum || []).reduce((a, b) => a + b, 0) / 32 : 0
     property real clock: 0
-    property color accent: !now ? mint : Qt.tint(mint, Qt.rgba(0.2, 0.52, 0.96, (now.title.length % 7) / 10))
+    property color accent: !now ? mint : win.coverTone
     Behavior on accent {
         ColorAnimation {
-            duration: win.moving ? 350 : 0
+            duration: win.moving ? 420 : 0
+        }
+    }
+    Behavior on coverTone {
+        ColorAnimation {
+            duration: win.moving ? 480 : 0
+        }
+    }
+    onNowChanged: {
+        if (!now) {
+            coverTone = "#5EEAD4";
+            coverDeep = "#2563cf";
+        } else if (!now.cover) {
+            coverTone = "#5EEAD4";
+            coverDeep = "#2563cf";
+        } else {
+            Qt.callLater(() => sampler.requestPaint());
         }
     }
     property var owned: [...library.likes, ...library.recent, ...library.albums.reduce((r, a) => r.concat(a.songs), []), ...library.lists.reduce((r, a) => r.concat(a.songs), [])]
@@ -115,6 +136,23 @@ ApplicationWindow {
     }
     function send(action, data = null) {
         backend.send(action, JSON.stringify(data));
+    }
+    function toast(msg) {
+        win.notice = msg;
+        toastTimer.restart();
+    }
+    function albumFor(s) {
+        selectedSong = s.id;
+        albumKey = "";
+        expanded = false;
+        foundAlbum = null;
+        send("albumFor", s);
+        go("Album");
+    }
+    function showSongMenu(s, x, y) {
+        if (!s)
+            return;
+        songMenu.openAt(s, x, y);
     }
     function has(items, id) {
         return items.some(x => x.id === id);
@@ -261,10 +299,28 @@ ApplicationWindow {
                 if (k === "state")
                     win.playback = patch[k];
                 else if (k === "notice") {
-                    win.notice = patch[k];
-                    toastTimer.restart();
+                    win.toast(patch[k]);
+                } else if (k === "foundAlbum") {
+                    win.foundAlbum = patch[k];
+                    if (win.page === "Album")
+                        win.expanded = true;
                 } else if (k !== "artist" || patch[k].query === win.artistQuery)
                     win[k] = patch[k];
+            }
+        }
+        function onMedia(action) {
+            if (action === "playpause") {
+                if (win.now)
+                    win.send("toggle");
+            } else if (action === "next") {
+                if (win.queue.length > 1)
+                    win.send("next");
+            } else if (action === "previous") {
+                if (win.now)
+                    win.send("previous");
+            } else if (action === "stop") {
+                if (win.playback.status === "Playing")
+                    win.send("toggle");
             }
         }
     }
@@ -273,10 +329,47 @@ ApplicationWindow {
         onActivated: win.focusSearch()
     }
     Shortcut {
+        sequence: "Space"
+        enabled: !win.blocked
+        onActivated: if (win.now)
+            win.send("toggle");
+    }
+    Shortcut {
+        sequence: "Right"
+        enabled: !win.blocked && !!win.now && win.playback.duration > 0
+        onActivated: win.send("seek", Math.min(win.playback.duration, (win.playback.position || 0) + 5))
+    }
+    Shortcut {
+        sequence: "Left"
+        enabled: !win.blocked && !!win.now && win.playback.duration > 0
+        onActivated: win.send("seek", Math.max(0, (win.playback.position || 0) - 5))
+    }
+    Shortcut {
+        sequence: "Shift+Right"
+        enabled: !win.blocked && win.queue.length > 1
+        onActivated: win.send("next")
+    }
+    Shortcut {
+        sequence: "Shift+Left"
+        enabled: !win.blocked && !!win.now
+        onActivated: win.send("previous")
+    }
+    Shortcut {
+        sequence: "Up"
+        enabled: !win.blocked
+        onActivated: win.send("volume", Math.min(1, (win.playback.volume || 0) + 0.05))
+    }
+    Shortcut {
+        sequence: "Down"
+        enabled: !win.blocked
+        onActivated: win.send("volume", Math.max(0, (win.playback.volume || 0) - 0.05))
+    }
+    Shortcut {
         sequence: "Escape"
-        enabled: !dialog.opened
+        enabled: !dialog.opened && !songMenu.opened
         onActivated: win.page === "Home" ? body.forceActiveFocus() : win.back()
     }
+    readonly property bool blocked: win.typing || dialog.opened || songMenu.opened
     FrameAnimation {
         running: win.moving
         onTriggered: win.clock += Math.min(frameTime, 0.05) * prefs.speed
@@ -285,6 +378,59 @@ ApplicationWindow {
         id: field
         anchors.fill: parent
         kind: prefs.kind
+        tint: win.page === "Now" ? Qt.darker(win.coverTone, 1.7) : prefs.tint
+    }
+    Image {
+        id: toneArt
+        visible: false
+        source: win.now?.cover || ""
+        asynchronous: true
+        cache: true
+        sourceSize: Qt.size(64, 64)
+        onStatusChanged: if (status === Image.Ready)
+            sampler.requestPaint();
+    }
+    Canvas {
+        id: sampler
+        width: 24
+        height: 24
+        opacity: 0.001
+        onPaint: {
+            if (toneArt.status !== Image.Ready)
+                return;
+            const ctx = getContext("2d");
+            try {
+                ctx.clearRect(0, 0, 24, 24);
+                ctx.drawImage(toneArt, 0, 0, 24, 24);
+                const d = ctx.getImageData(0, 0, 24, 24).data;
+                const avg = (startRow, endRow) => {
+                    let r = 0, g = 0, b = 0, wsum = 0;
+                    for (let y = startRow; y < endRow; y++) {
+                        for (let x = 0; x < 24; x++) {
+                            const i = (y * 24 + x) * 4;
+                            if (d[i + 3] < 128)
+                                continue;
+                            const rr = d[i] / 255, gg = d[i + 1] / 255, bb = d[i + 2] / 255;
+                            const mx = Math.max(rr, gg, bb), mn = Math.min(rr, gg, bb);
+                            const weight = 0.08 + (mx - mn) * 1.6 + mx * 0.2;
+                            r += rr * weight;
+                            g += gg * weight;
+                            b += bb * weight;
+                            wsum += weight;
+                        }
+                    }
+                    return wsum < 0.001 ? null : [r / wsum, g / wsum, b / wsum];
+                };
+                const top = avg(0, 12);
+                const bottom = avg(12, 24);
+                if (top && bottom) {
+                    win.coverTone = Qt.rgba(Math.min(1, top[0] * 1.15 + 0.03), Math.min(1, top[1] * 1.15 + 0.03), Math.min(1, top[2] * 1.15 + 0.03), 1);
+                    win.coverDeep = Qt.rgba(bottom[0] * 0.8, bottom[1] * 0.8, bottom[2] * 0.8, 1);
+                }
+            } catch (e) {
+                // keep the previous palette when the cover cannot be sampled
+            }
+        }
     }
     TitleBar {
         id: titlebar
@@ -358,6 +504,7 @@ ApplicationWindow {
                         selectByMouse: true
                         onAccepted: win.runSearch()
                         onTextEdited: debounce.restart()
+                        onActiveFocusChanged: win.typing = activeFocus
                         Timer {
                             id: debounce
                             interval: 450
@@ -476,7 +623,7 @@ ApplicationWindow {
                 }
                 anchors.fill: parent
                 anchors.margins: win.pad
-                source: win.page === "Settings" ? "Appearance.qml" : win.page === "Lyrics" ? "Lyrics.qml" : win.page === "Home" || win.page === "Library" ? "Browse.qml" : "Tracks.qml"
+                source: win.page === "Settings" ? "Appearance.qml" : win.page === "Lyrics" ? "Lyrics.qml" : win.page === "Now" ? "NowPlaying.qml" : win.page === "Home" || win.page === "Library" ? "Browse.qml" : "Tracks.qml"
             }
         }
     }
@@ -514,6 +661,8 @@ ApplicationWindow {
                     border.color: win.mint
                 }
                 onAccepted: win.submit()
+                onActiveFocusChanged: if (visible)
+                    win.typing = activeFocus
             }
             Act {
                 visible: win.mode === "add"
@@ -571,7 +720,11 @@ ApplicationWindow {
         anchors.bottomMargin: 32
         width: Math.min(parent.width - 60, toast.implicitWidth + 36)
         height: 52
-        color: win.night
+        color: "#e60b1b3a"
+        z: 950
+        SongMenu {
+            id: songMenu
+        }
         Ink {
             id: toast
             anchors.centerIn: parent

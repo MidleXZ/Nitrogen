@@ -195,6 +195,8 @@ Flickable {
                 }
                 onEditingFinished: viewport.applyHex()
                 onAccepted: viewport.applyHex()
+                onActiveFocusChanged: if (visible)
+                    win.typing = activeFocus
                 onTextEdited: {
                     hex.error = false;
                     const raw = text.trim().replace(/^#/, "");

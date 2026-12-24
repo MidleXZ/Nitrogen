@@ -38,6 +38,7 @@ fn start(path: &str) -> Box<Core> {
     let shared = core.player.clone();
     let file = PathBuf::from(path);
     thread::spawn(move || {
+        let session_file = file.with_file_name("session.json");
         let mut db = Store::open(file, tx.clone());
         let player = match Player::builder()
             .online()
@@ -55,6 +56,16 @@ fn start(path: &str) -> Box<Core> {
         };
         let _ = shared.set(player.clone());
         player.set_embed_bounds(20., 180., 360., 220.);
+        let mut last_saved = Session::default();
+        let mut last_save = std::time::Instant::now();
+        if let Some(session) = Session::load(&session_file) {
+            player.play_queue(session.queue.iter().map(Song::hit));
+            player.play_at(session.index.min(session.queue.len() - 1));
+            player.pause();
+            player.seek(Duration::from_secs_f64(session.position.max(0.0)));
+            player.set_volume(session.volume);
+            last_saved = session;
+        }
         db.discover(&player);
         let mut last_search = None;
         let mut last_queue = None;
@@ -71,6 +82,15 @@ fn start(path: &str) -> Box<Core> {
                     let number = v.as_f64().unwrap_or_default();
                     match action.as_str() {
                         "search" => player.search(v.as_str().unwrap_or_default()),
+                        "lyricsRetry" => {
+                            player.set_lyrics(false);
+                            player.set_lyrics(true);
+                        }
+                        "playNext" => {
+                            if let Ok(s) = serde_json::from_value::<Song>(v) {
+                                player.play_next(s.hit())
+                            }
+                        }
                         "play" | "enqueue" => {
                             if let Ok(s) = serde_json::from_value::<Song>(v) {
                                 if action == "play" {
@@ -128,6 +148,35 @@ fn start(path: &str) -> Box<Core> {
                     "queue".into(),
                     json!(s.queue.iter().filter_map(track).collect::<Vec<_>>()),
                 ));
+            }
+            let queue_songs = s.queue.iter().filter_map(track).collect::<Vec<_>>();
+            if !queue_songs.is_empty() {
+                let current_index = s.index.unwrap_or(0);
+                let changed = queue_songs.len() != last_saved.queue.len()
+                    || current_index != last_saved.index
+                    || (s.volume - last_saved.volume).abs() > 0.001
+                    || queue_songs
+                        .iter()
+                        .zip(&last_saved.queue)
+                        .any(|(a, b)| a.id != b.id);
+                let position = s.position.as_secs_f64();
+                let moved = (position - last_saved.position).abs() > 0.25;
+                let paused_moved = s.status != Status::Playing && moved;
+                if changed
+                    || paused_moved
+                    || (moved && last_save.elapsed() >= Duration::from_secs(2))
+                {
+                    let session = Session {
+                        queue: queue_songs,
+                        index: current_index,
+                        position,
+                        volume: s.volume,
+                    };
+                    if session.save(&session_file).is_ok() {
+                        last_saved = session;
+                        last_save = std::time::Instant::now();
+                    }
+                }
             }
             let mut now = s.current().and_then(track);
             if let Some(song) = &mut now {

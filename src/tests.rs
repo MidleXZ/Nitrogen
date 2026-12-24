@@ -70,6 +70,26 @@ fn atomic_roundtrip_and_interrupted_write() {
     }
 }
 #[test]
+fn session_roundtrip_and_empty_rejection() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("session.json");
+    let empty = Session::default();
+    empty.save(&file).unwrap();
+    assert!(Session::load(&file).is_none());
+    let session = Session {
+        queue: vec![song("First"), song("Second")],
+        index: 1,
+        position: 42.5,
+        volume: 0.35,
+    };
+    session.save(&file).unwrap();
+    let restored = Session::load(&file).unwrap();
+    assert_eq!(restored.queue.len(), 2);
+    assert_eq!(restored.index, 1);
+    assert_eq!(restored.position, 42.5);
+    assert_eq!(restored.volume, 0.35);
+}
+#[test]
 fn playlists_persist_order_and_deletion() {
     let dir = tempfile::tempdir().unwrap();
     let (tx, _) = mpsc::channel();

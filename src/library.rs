@@ -62,6 +62,31 @@ impl Song {
 pub fn songs(h: &[Hit]) -> Vec<Song> {
     h.iter().map(Song::from).collect()
 }
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Session {
+    pub queue: Vec<Song>,
+    pub index: usize,
+    pub position: f64,
+    pub volume: f32,
+}
+impl Session {
+    pub fn load(file: &Path) -> Option<Self> {
+        let data = fs::read(file).ok()?;
+        let session: Self = serde_json::from_slice(&data).ok()?;
+        (!session.queue.is_empty()).then_some(session)
+    }
+    pub fn save(&self, file: &Path) -> io::Result<()> {
+        let dir = file
+            .parent()
+            .ok_or_else(|| io::Error::other("Missing directory"))?;
+        fs::create_dir_all(dir)?;
+        let mut temp = tempfile::NamedTempFile::new_in(dir)?;
+        serde_json::to_writer(&mut temp, self)?;
+        temp.as_file().sync_all()?;
+        temp.persist(file).map_err(|e| e.error)?;
+        Ok(())
+    }
+}
 #[derive(Clone, Serialize, Deserialize, Default)]
 struct Collection {
     key: String,
@@ -277,6 +302,34 @@ impl Store {
         if action == "discover" {
             return self.discover(p);
         }
+        if action == "albumFor" {
+            let Ok(song) = serde_json::from_value::<Song>(v) else {
+                return;
+            };
+            let (p, tx) = (p.clone(), self.tx.clone());
+            thread::spawn(move || {
+                let found = verify(&p, &song).map(|mut album| {
+                    album.key = format!("found:{}", song.id);
+                    album.songs.clear();
+                    album
+                });
+                match found {
+                    Some(album) => {
+                        let _ = tx.send((
+                            "foundAlbum".into(),
+                            json!({"songId": song.id, "album": album}),
+                        ));
+                    }
+                    None => {
+                        let _ = tx.send((
+                            "notice".into(),
+                            Value::String("Couldn't identify this song's album.".into()),
+                        ));
+                    }
+                }
+            });
+            return;
+        }
         let mut db = self.db.clone();
         let idx = v["index"].as_u64().unwrap_or(u64::MAX) as usize;
         let name = v["name"].as_str().unwrap_or("").trim();
@@ -380,6 +433,7 @@ impl Store {
         thread::spawn(move || {
             let mut picks = vec![];
             let mut gems = vec![];
+            let mut errors = 0;
             let mut used = std::collections::HashSet::new();
             for seed in seeds {
                 if generation.load(Relaxed) != token {
@@ -401,22 +455,25 @@ impl Store {
                     if generation.load(Relaxed) != token {
                         return;
                     }
-                    if let Ok(page) = lookup.wait() {
-                        let top = songs(&page.top_songs);
-                        if page.artist.fans.is_some_and(|n| n < 100_000) {
-                            gems.extend(top.iter().take(3).cloned())
+                    match lookup.wait() {
+                        Ok(page) => {
+                            let top = songs(&page.top_songs);
+                            if page.artist.fans.is_some_and(|n| n < 100_000) {
+                                gems.extend(top.iter().take(3).cloned())
+                            }
+                            picks.extend(top.into_iter().take(2));
+                            let _ = tx.send((
+                                "feed".into(),
+                                json!({"picks":picks,"gems":gems,"busy":true,"failed":false}),
+                            ));
                         }
-                        picks.extend(top.into_iter().take(2));
-                        let _ = tx.send((
-                            "feed".into(),
-                            json!({"picks":picks,"gems":gems,"busy":true}),
-                        ));
+                        Err(_) => errors += 1,
                     }
                 }
             }
             let _ = tx.send((
                 "feed".into(),
-                json!({"picks":picks,"gems":gems,"busy":false}),
+                json!({"picks":picks,"gems":gems,"busy":false,"failed":errors > 0}),
             ));
         });
     }

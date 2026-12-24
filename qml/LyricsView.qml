@@ -191,15 +191,23 @@ Item {
             elide: Text.ElideNone
             font.pixelSize: view.compact ? 16 : 20
             color: win.muted
-            text: !win.now ? "Play a song to follow its lyrics." : view.unavailable ? "Lyrics aren't available for this track. Check your connection and try again." : "Looking for lyrics…"
+            text: !win.now ? "Play a song to follow its lyrics." : win.playback.status === "Failed" ? "Couldn't play this song. " + (win.playback.error || "Check your connection and retry.") : view.unavailable ? "Lyrics aren't available for this track. Check your connection and try again." : "Looking for lyrics…"
         }
         Act {
             anchors.horizontalCenter: parent.horizontalCenter
-            visible: view.unavailable
-            text: "Try again"
+            visible: view.unavailable && win.playback.status !== "Failed"
+            text: "Retry"
             glyph: "refresh-cw"
             outlined: true
             onClicked: win.send("lyricsRetry")
+        }
+        Act {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: !!win.now && win.playback.status === "Failed"
+            text: "Retry play"
+            glyph: "refresh-cw"
+            outlined: true
+            onClicked: win.send("toggle")
         }
     }
     Ink {

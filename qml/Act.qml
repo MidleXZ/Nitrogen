@@ -10,6 +10,7 @@ Button {
     Accessible.checked: chosen
     property bool primary: false
     property bool outlined: false
+    property bool alignLeft: false
     property int size: 19
     property bool circle: false
     implicitWidth: Math.max(36, row.implicitWidth + (text ? 24 : 12))
@@ -41,7 +42,10 @@ Button {
         Row {
             id: row
             spacing: 7
-            anchors.centerIn: parent
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: b.alignLeft ? parent.left : undefined
+            anchors.leftMargin: b.alignLeft ? 12 : 0
+            anchors.horizontalCenter: b.alignLeft ? undefined : parent.horizontalCenter
             Image {
                 visible: b.glyph !== ""
                 width: b.size

@@ -26,6 +26,13 @@ Panel {
                 height: 62
                 anchors.verticalCenter: parent.verticalCenter
                 url: win.now?.cover || ""
+                HoverHandler {
+                    cursorShape: Qt.PointingHandCursor
+                }
+                TapHandler {
+                    enabled: !!win.now
+                    onTapped: win.go("Now")
+                }
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
@@ -36,6 +43,13 @@ Panel {
                     font.bold: true
                     font.pixelSize: 16
                     text: win.now?.title || "Nothing playing"
+                    TapHandler {
+                        enabled: !!win.now
+                        onTapped: win.go("Now")
+                    }
+                    HoverHandler {
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    }
                 }
                 Ink {
                     width: parent.width
@@ -49,9 +63,19 @@ Panel {
                 }
                 Item {
                     width: parent.width
-                    height: 22
-                    visible: !win.playback.embed
+                    height: 28
+                    Act {
+                        visible: win.playback.status === "Failed"
+                        glyph: "refresh-cw"
+                        text: "Retry"
+                        outlined: true
+                        implicitHeight: 26
+                        size: 14
+                        hint: win.playback.error || "Retry play"
+                        onClicked: win.send("toggle")
+                    }
                     Row {
+                        visible: !win.playback.embed && win.playback.status !== "Failed"
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 2
                         Repeater {

@@ -10,10 +10,13 @@ ColumnLayout {
     property bool queued: win.page === "Queue"
     property bool searching: win.page === "Search"
     property bool performer: win.page === "Artist"
-    property bool busy: searching ? (win.results.query !== win.query || win.results.busy) : performer && win.artist.query !== win.artistQuery
+    property bool loading: searching ? (win.results.query !== win.query || win.results.busy) : performer ? win.artist.query !== win.artistQuery : false
+    property bool busy: loading
+    property bool failed: searching && !loading && win.results.failed && win.results.query === win.query
     property var items: collection ? (win.expanded ? win.album?.all : win.album?.songs) || [] : list ? win.playlist?.songs || [] : queued ? win.queue : searching ? (win.results.query === win.query ? win.results.songs : []) : performer ? win.artist.songs || [] : win.library.likes
     RowLayout {
         Layout.fillWidth: true
+        spacing: 12
         Act {
             glyph: "arrow-left"
             hint: "Back"
@@ -21,12 +24,13 @@ ColumnLayout {
         }
         Art {
             visible: tracks.collection
-            Layout.preferredWidth: 116
-            Layout.preferredHeight: 116
-            url: win.album?.songs[0]?.cover || ""
+            Layout.preferredWidth: 112
+            Layout.preferredHeight: 112
+            url: win.album?.songs[0]?.cover || win.album?.all[0]?.cover || ""
         }
         ColumnLayout {
             Layout.fillWidth: true
+            spacing: 4
             Ink {
                 Layout.fillWidth: true
                 font.bold: true
@@ -35,10 +39,11 @@ ColumnLayout {
             }
             Ink {
                 Layout.fillWidth: true
-                visible: tracks.collection || tracks.busy
+                visible: tracks.collection || tracks.loading
                 color: win.muted
                 wrapMode: Text.Wrap
-                text: tracks.busy ? "Searching…" : !win.album ? "" : win.album.all.length ? win.album.songs[0].artist + "  ·  " + win.album.songs.length + " saved" : win.pending.includes(win.album.songs[0].id) ? "Checking the album…" : "Show all songs is unavailable because the album could not be verified."
+                elide: Text.ElideNone
+                text: tracks.loading ? "Searching…" : !win.album ? "" : win.album.all.length ? (win.album.songs[0]?.artist || win.album.all[0]?.artist || "") + "  ·  " + win.album.songs.length + " saved" + (win.expanded ? " of " + win.album.all.length : "") : win.pending.includes(win.album.songs[0]?.id || "") ? "Checking the album…" : "Show all songs is unavailable because the album could not be verified."
             }
         }
         Act {
@@ -62,6 +67,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
+        visible: !tracks.loading || tracks.items.length > 0
         model: tracks.items
         spacing: 5
         boundsBehavior: Flickable.StopAtBounds
@@ -72,17 +78,24 @@ ColumnLayout {
         ScrollBar.vertical: VBar {}
         Column {
             anchors.centerIn: parent
+            width: Math.min(parent.width - 40, 520)
             spacing: 12
             visible: rows.count === 0
             Ink {
                 anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
                 color: win.muted
-                text: tracks.busy ? "Finding songs…" : tracks.searching || tracks.performer ? "No songs returned. Check your connection or try another name." : "No songs here yet."
+                text: tracks.failed ? "Couldn't load songs. Check your connection and try again." : tracks.searching || tracks.performer ? "No songs returned. Check your connection or try another name." : "No songs here yet."
             }
             Act {
                 anchors.horizontalCenter: parent.horizontalCenter
-                visible: !tracks.busy
-                text: tracks.searching || tracks.performer ? "Try again" : "Search"
+                visible: !tracks.loading
+                text: tracks.searching || tracks.performer ? "Retry" : "Search"
+                glyph: tracks.searching || tracks.performer ? "refresh-cw" : "search"
+                outlined: tracks.searching || tracks.performer
                 onClicked: tracks.searching ? win.send("search", win.query) : tracks.performer ? win.artistPage(win.artistQuery, win.artistName) : win.focusSearch()
             }
         }
@@ -115,8 +128,17 @@ ColumnLayout {
             radius: 12
             property bool current: tracks.queued ? win.playback.index === index : win.now?.id === modelData.id
             color: current ? win.selected : mouse.hovered ? win.inset : win.clear
+            Behavior on color {
+                ColorAnimation {
+                    duration: win.shortMs
+                }
+            }
             HoverHandler {
                 id: mouse
+            }
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                onTapped: (eventPoint) => win.showSongMenu(line.modelData, eventPoint.scenePosition.x, eventPoint.scenePosition.y)
             }
             RowLayout {
                 anchors.fill: parent
@@ -151,6 +173,11 @@ ColumnLayout {
                             font.pixelSize: 16
                             font.bold: true
                             color: line.current ? win.accent : win.ice
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: win.shortMs
+                                }
+                            }
                             TapHandler {
                                 onTapped: win.send("play", line.modelData)
                             }
@@ -173,11 +200,28 @@ ColumnLayout {
                     color: win.muted
                 }
                 Ink {
+                    visible: tracks.collection && win.expanded && win.albed(line.modelData)
+                    text: "In Alb's"
+                    color: win.mint
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+                Ink {
                     text: line.modelData.duration ? win.time(line.modelData.duration / 1000) : ""
                     color: win.muted
                 }
                 TrackActions {
                     song: line.modelData
+                }
+                Act {
+                    id: more
+                    visible: !tracks.list
+                    glyph: "ellipsis"
+                    hint: "More actions"
+                    onClicked: {
+                        const p = more.mapToItem(Overlay.overlay, more.width, more.height);
+                        win.showSongMenu(line.modelData, p.x, p.y);
+                    }
                 }
                 Act {
                     visible: tracks.list
@@ -209,6 +253,47 @@ ColumnLayout {
                         index: win.listIndex,
                         song: line.modelData
                     })
+                }
+            }
+        }
+    }
+    Column {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        visible: tracks.loading && tracks.items.length === 0
+        topPadding: 4
+        spacing: 5
+        Repeater {
+            model: 5
+            Rectangle {
+                required property int index
+                width: parent.width - 9
+                height: 68
+                radius: 12
+                color: win.inset
+                Row {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 10
+                    Skeleton {
+                        width: 52
+                        height: 52
+                        radius: 10
+                    }
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
+                        Skeleton {
+                            width: Math.min(340, parent.parent.width * 0.42)
+                            height: 15
+                            radius: 7
+                        }
+                        Skeleton {
+                            width: Math.min(220, parent.parent.width * 0.3)
+                            height: 12
+                            radius: 6
+                        }
+                    }
                 }
             }
         }

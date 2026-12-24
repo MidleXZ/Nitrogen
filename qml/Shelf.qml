@@ -118,6 +118,11 @@ Column {
             property var song: album ? modelData.songs[0] : modelData
             width: strip.tile
             height: strip.height
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                enabled: !card.genre && !card.album && !!card.song
+                onTapped: (eventPoint) => win.showSongMenu(card.song, eventPoint.scenePosition.x, eventPoint.scenePosition.y)
+            }
             Art {
                 id: cover
                 width: parent.width

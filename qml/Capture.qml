@@ -102,29 +102,54 @@ Item {
                 win.shot(win.names[step - 11]);
                 prefs.kind = step === 25 ? 5 : step - 10;
             } else if (step === 26) {
+                if (win.library.likes[0])
+                    win.send("play", win.library.likes[0]);
+                win.go("Now");
+            } else if (step === 27) {
+                if (win.library.likes[0] && win.now?.id !== win.library.likes[0].id)
+                    return;
+                win.shot("now");
                 win.width = 1000;
                 win.height = 700;
-            } else if (step === 27) {
+                win.go("Home");
+            } else if (step === 28) {
                 win.shot("minimum");
                 win.go("Settings");
-            } else if (step === 28) {
-                win.shot("minimum-settings");
-                win.go("Lyrics");
             } else if (step === 29) {
-                win.shot("lyrics-late");
-                win.send("toggle");
-                win.go("Library");
+                win.shot("minimum-settings");
+                win.go("Now");
             } else if (step === 30) {
+                win.shot("now-small");
+                win.showSongMenu(win.now || win.queue[0], 430, 300);
+            } else if (step === 31) {
+                win.shot("menu");
+                songMenu.close();
+                win.go("Library");
+            } else if (step === 32) {
                 win.shot("library-late");
                 win.edit("create");
-            } else if (step === 31) {
+            } else if (step === 33) {
                 win.shot("dialog");
                 dialog.close();
+                win.width = 1280;
+                win.height = 860;
+                win.artistPage("Daft Punk", "Daft Punk");
+            } else if (step === 34) {
+                if (!win.artist.songs || !win.artist.songs.length)
+                    return;
+                const stray = win.artist.songs.find(x => x.album && !win.albed(x));
+                if (stray)
+                    win.albumFor(stray);
+                else
+                    win.go("Home");
+            } else if (step === 35) {
+                win.shot("album-unsaved");
                 win.go("Home");
                 win.width = 3840;
                 win.height = 2160;
             } else {
                 win.shot("large");
+                backend.report("toneA=" + win.coverTone + " toneB=" + win.coverDeep + " title=" + (win.now?.title || "") + " page=" + win.page + " album=" + (win.album ? win.album.name + " saved=" + win.album.songs.length + " all=" + win.album.all.length + " exp=" + win.expanded : "none"));
                 Qt.quit();
             }
             console.log(step, win.page, win.playback.status, win.playback.position, win.results.songs.length, win.recommendations.length, win.lyrics.lines?.length, win.playback.error, win.energy);
