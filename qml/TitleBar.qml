@@ -1,57 +1,68 @@
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 
 Item {
     id: bar
-    height: 32
-    RowLayout {
+    height: 40
+    readonly property int searchHeight: 30
+    readonly property int settingsSize: 30
+    readonly property int controlGap: Theme.s2
+    readonly property real brandRight: brand.x + brand.width
+    readonly property real buttonsLeft: buttons.x
+    readonly property real maxSearchWidth: Math.max(0, Math.min(420, 2 * (width / 2 - brandRight - Theme.s2), 2 * (buttonsLeft - Theme.s2 - controlGap - settingsSize - width / 2)))
+
+    // Empty title bar space drags the window, double-clicks to maximize and keeps native snap on Windows.
+    Item {
+        id: dragArea
         anchors.fill: parent
+        DragHandler {
+            id: drag
+            onActiveChanged: if (active)
+                backend.startMove(win)
+        }
+        TapHandler {
+            onDoubleTapped: win.toggleMaximize()
+        }
+    }
+    Row {
+        id: brand
+        anchors.left: parent.left
         anchors.leftMargin: Theme.s3
-        anchors.rightMargin: Theme.s1
+        anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.s2
         Image {
-            Layout.preferredWidth: 15
-            Layout.preferredHeight: 15
+            anchors.verticalCenter: parent.verticalCenter
+            width: 15
+            height: 15
             source: "qrc:/icons/audio-lines.svg"
             sourceSize: Qt.size(30, 30)
             opacity: 0.9
         }
         Ink {
+            anchors.verticalCenter: parent.verticalCenter
             text: "Nitrogen"
             font.pixelSize: Theme.smallPx
             font.bold: true
             color: Theme.muted
         }
-        Item {
-            id: dragArea
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            DragHandler {
-                id: drag
-                onActiveChanged: if (active)
-                    backend.startMove(win)
-            }
-            TapHandler {
-                onDoubleTapped: win.toggleMaximize()
-            }
+    }
+    Row {
+        id: buttons
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.s1
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 2
+        WinButton {
+            kind: "min"
+            onClicked: win.showMinimized()
         }
-        Row {
-            Layout.fillHeight: true
-            spacing: 2
-            WinButton {
-                kind: "min"
-                onClicked: win.showMinimized()
-            }
-            WinButton {
-                kind: win.maximized ? "restore" : "max"
-                onClicked: win.toggleMaximize()
-            }
-            WinButton {
-                kind: "close"
-                danger: true
-                onClicked: win.close()
-            }
+        WinButton {
+            kind: win.maximized ? "restore" : "max"
+            onClicked: win.toggleMaximize()
+        }
+        WinButton {
+            kind: "close"
+            danger: true
+            onClicked: win.close()
         }
     }
 }

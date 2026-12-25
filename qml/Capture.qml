@@ -137,7 +137,7 @@ Item {
             } else if (step === 10) {
                 const sv = win.screenItem && win.screenItem.view ? win.screenItem.view : win.screenItem;
                 backend.report("settings y=" + (sv ? sv.contentY : "?") + " ch=" + (sv ? sv.contentHeight : "?") + " spectrum0=" + JSON.stringify((win.playback.spectrum || []).slice(0, 6)));
-                backend.report("layout header=" + header.height + " search=" + searchPanel.width + "x" + searchPanel.height + " sx=" + searchPanel.mapToItem(win.contentItem, 0, 0).x + " settings=" + settingsPanel.width + "x" + settingsPanel.height + " transport=" + transport.width + "x" + transport.height + " tx=" + transport.x + " body=" + body.width + "x" + body.height + " bodyY=" + body.mapToItem(win.contentItem, 0, 0).y + " shade=" + shade.width + "x" + shade.height);
+                backend.report("layout title=" + titlebar.height + " search=" + searchPanel.width + "x" + searchPanel.height + " sx=" + searchPanel.mapToItem(win.contentItem, 0, 0).x + " sy=" + searchPanel.mapToItem(win.contentItem, 0, 0).y + " center=" + (searchPanel.mapToItem(win.contentItem, 0, 0).x + searchPanel.width / 2) + " winW=" + win.width + " brandRight=" + titlebar.brandRight + " buttonsLeft=" + titlebar.buttonsLeft + " settings=" + settingsPanel.width + "x" + settingsPanel.height + " settingsX=" + settingsPanel.mapToItem(win.contentItem, 0, 0).x + " transport=" + transport.width + "x" + transport.height + " tx=" + transport.x + " ty=" + transport.mapToItem(win.contentItem, 0, 0).y + " body=" + body.width + "x" + body.height + " bodyY=" + body.mapToItem(win.contentItem, 0, 0).y + " suggest=" + suggestPop.mapToItem(win.contentItem, 0, 0).x + "," + suggestPop.mapToItem(win.contentItem, 0, 0).y + "," + suggestPop.width + " shade=" + shade.width + "x" + shade.height);
                 win.shot("settings");
                 win.send("toggle");
                 win.go("Home");
@@ -174,6 +174,7 @@ Item {
                 win.go("Home");
                 step = 27;
             } else if (step === 28) {
+                backend.report("min layout w=" + win.width + " h=" + win.height + " title=" + titlebar.height + " search=" + searchPanel.width + "x" + searchPanel.height + " sx=" + searchPanel.mapToItem(win.contentItem, 0, 0).x + " sy=" + searchPanel.mapToItem(win.contentItem, 0, 0).y + " center=" + (searchPanel.mapToItem(win.contentItem, 0, 0).x + searchPanel.width / 2) + " brandRight=" + titlebar.brandRight + " buttonsLeft=" + titlebar.buttonsLeft + " settingsX=" + settingsPanel.mapToItem(win.contentItem, 0, 0).x + " transportY=" + transport.mapToItem(win.contentItem, 0, 0).y + " bodyY=" + body.mapToItem(win.contentItem, 0, 0).y);
                 win.shot("minimum");
                 win.go("Settings");
             } else if (step === 29) {
@@ -210,6 +211,7 @@ Item {
                 win.height = 2160;
             } else if (step === 36) {
                 win.shot("large");
+                backend.report("large layout w=" + win.width + " h=" + win.height + " title=" + titlebar.height + " search=" + searchPanel.width + "x" + searchPanel.height + " sx=" + searchPanel.mapToItem(win.contentItem, 0, 0).x + " center=" + (searchPanel.mapToItem(win.contentItem, 0, 0).x + searchPanel.width / 2) + " brandRight=" + titlebar.brandRight + " buttonsLeft=" + titlebar.buttonsLeft + " transportY=" + transport.mapToItem(win.contentItem, 0, 0).y + " bodyY=" + body.mapToItem(win.contentItem, 0, 0).y);
                 backend.report("toneA=" + win.coverTone + " toneB=" + win.coverDeep + " title=" + (win.now?.title || "") + " page=" + win.page + " album=" + (win.album ? win.album.name + " saved=" + win.album.songs.length + " all=" + win.album.all.length + " exp=" + win.expanded : "none"));
                 win.width = 1280;
                 win.height = 860;
