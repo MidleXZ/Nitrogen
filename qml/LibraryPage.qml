@@ -12,7 +12,7 @@ Item {
     readonly property bool gridMode: prefs.libView === "grid"
     readonly property bool showPlaylists: filter === "all" || filter === "playlists"
     readonly property bool showAlbs: filter === "all" || filter === "albs"
-    readonly property bool showLiked: filter === "all" || filter === "liked"
+    readonly property bool showLiked: filter === "liked"
     readonly property var lists: sortedLists()
     readonly property var albums: sortedAlbums()
     readonly property var liked: sortedLiked()
@@ -79,6 +79,12 @@ Item {
             arr.sort((a, b) => a.title.localeCompare(b.title));
         else if (sort === "songs")
             arr.sort((a, b) => b.count - a.count);
+        const likes = win.library.likes;
+        arr.unshift({
+            kind: "liked", title: "Liked Songs", index: 0,
+            sub: likes.length + (likes.length === 1 ? " track" : " tracks"),
+            cover: likes[0]?.cover || "", count: likes.length
+        });
         return arr;
     }
     function sortedAlbums() {
@@ -90,7 +96,7 @@ Item {
             return {
                 kind: "album",
                 title: a.name,
-                sub: (artist ? artist + " · " : "") + n + (n === 1 ? " track" : " tracks"),
+                sub: win.savedCount(a),
                 cover: first.cover || (rest[0] || {}).cover || "",
                 index: i,
                 count: n,
@@ -126,7 +132,9 @@ Item {
     function openEntry(e, cover) {
         if (!e)
             return;
-        if (e.kind === "playlist")
+        if (e.kind === "liked")
+            win.go("Liked Songs");
+        else if (e.kind === "playlist")
             win.openPlaylist(e.index);
         else if (e.kind === "album")
             win.openAlbum(e.data, cover && cover.loaded ? cover : null);
@@ -134,7 +142,7 @@ Item {
             win.send("play", e.data);
     }
     function kindLabel(kind) {
-        return kind === "playlist" ? "Playlist" : kind === "album" ? "Album" : "Song";
+        return kind === "playlist" || kind === "liked" ? "Playlist" : kind === "album" ? "Album" : "Song";
     }
     function entrySong(e) {
         if (!e)
@@ -223,6 +231,22 @@ Item {
                 anchors.fill: parent
                 url: tile.entry.cover || ""
                 pattern: tile.entry.index + 1
+            }
+            Rectangle {
+                visible: tile.entry.kind === "liked"
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.margins: Theme.s3
+                width: Theme.s8
+                height: width
+                radius: width / 2
+                color: Theme.primary
+                Image {
+                    anchors.centerIn: parent
+                    width: Theme.s4
+                    height: width
+                    source: "qrc:/icons/heart.svg"
+                }
             }
             Rectangle {
                 anchors.fill: parent
@@ -505,7 +529,7 @@ Item {
                 }
                 Ink {
                     Layout.fillWidth: true
-                    text: win.library.lists.length + (win.library.lists.length === 1 ? " playlist" : " playlists") + " · " + win.library.albums.length + (win.library.albums.length === 1 ? " saved album" : " saved albums") + " · " + win.library.likes.length + " liked"
+                    text: root.lists.length + (root.lists.length === 1 ? " playlist" : " playlists") + " · " + win.library.albums.length + (win.library.albums.length === 1 ? " saved album" : " saved albums") + " · " + win.library.likes.length + " liked"
                     color: Theme.muted
                     font.pixelSize: Theme.smallPx
                 }
@@ -653,13 +677,6 @@ Item {
                                 }
                             }
                         }
-                        EmptyCard {
-                            visible: root.lists.length === 0
-                            message: "No playlists yet. Group songs into a playlist you can rename and reorder."
-                            buttonText: "New playlist"
-                            buttonGlyph: "plus"
-                            onAction: win.edit("create")
-                        }
                     }
                     // Your Alb's
                     Column {
@@ -721,7 +738,7 @@ Item {
                             onAction: win.focusSearch()
                         }
                     }
-                    // Liked Songs
+                    // Only the Liked filter shows individual tracks.
                     Column {
                         width: parent.width
                         spacing: Theme.s3
@@ -806,7 +823,7 @@ Item {
                             color: "#ffffff"
                         }
                         GradientStop {
-                            position: 0.92
+                            position: 1 - Math.min(0.5, Theme.s6 / Math.max(1, fadeMask.height))
                             color: "#ffffff"
                         }
                         GradientStop {

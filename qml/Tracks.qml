@@ -18,9 +18,9 @@ ColumnLayout {
     readonly property real collapse: collection ? Math.max(0, Math.min(1, rows.contentY / 150)) : 0
     readonly property string pageTitle: collection ? (win.album?.name || (albumMissing ? "Album unavailable" : "Checking the album…")) : list ? (win.playlist?.name || "") : performer ? win.artistName : win.page
     readonly property string albumArtist: win.album ? (win.album.songs[0]?.artist || win.album.all?.[0]?.artist || "") : ""
-    readonly property string albumNote: !win.album ? (albumMissing ? "This song's album couldn't be identified, so nothing was guessed or saved." : "Looking up this song's album…") : win.album.all.length > 1 ? win.album.songs.length + " saved" + (win.expanded ? " of " + win.album.all.length : "") : win.pending.includes(win.album.songs[0]?.id || "") ? "Checking the album…" : "Show all songs is unavailable because the album could not be verified."
+    readonly property string albumNote: !win.album ? (albumMissing ? "This song's album couldn't be identified, so nothing was guessed or saved." : "Looking up this song's album…") : win.album.all.length ? win.savedCount(win.album) : win.pending.includes(win.album.songs[0]?.id || "") ? "Checking the album…" : "Show all songs is unavailable because the album could not be verified."
 
-    // Fixed page header: back, title (and a compact title that fades in on Album once the big header scrolls away), Play all and the clear Show all songs toggle.
+    // Keep navigation visible while the album header scrolls away.
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.s3
@@ -56,15 +56,6 @@ ColumnLayout {
             font.bold: true
         }
         Act {
-            visible: tracks.collection && !!win.album?.all.length
-            text: win.expanded ? "Saved songs" : "Show all songs"
-            glyph: win.expanded ? "heart" : "list-music"
-            outlined: true
-            chosen: win.expanded
-            hint: win.expanded ? "Show only saved songs" : "Show every song on this album"
-            onClicked: win.expanded = !win.expanded
-        }
-        Act {
             visible: tracks.queued && tracks.items.length > 0
             text: "Clear queue"
             glyph: "trash-2"
@@ -73,7 +64,7 @@ ColumnLayout {
             onClicked: win.clearQueue()
         }
         Act {
-            visible: !tracks.queued && tracks.items.length > 0
+            visible: !tracks.collection && !tracks.queued && tracks.items.length > 0
             text: "Play all"
             glyph: "play"
             primary: true
@@ -112,7 +103,7 @@ ColumnLayout {
                     Item {
                         id: albumHead
                         width: rows.width - 9
-                        height: Math.max(176, headText.height) + Theme.s2
+                        height: Math.max(artBox.height, headText.height) + Theme.s6
                     // The large album cover shrinks and fades as the list scrolls up.
                     Item {
                         id: artBox
@@ -134,7 +125,7 @@ ColumnLayout {
                         anchors.left: artBox.right
                         anchors.leftMargin: Theme.s6
                         anchors.right: parent.right
-                        anchors.verticalCenter: artBox.verticalCenter
+                        y: Math.max(0, (artBox.height - height) / 2)
                         spacing: Theme.s2
                         Row {
                             spacing: Theme.s2
@@ -177,6 +168,25 @@ ColumnLayout {
                             font.pixelSize: Theme.smallPx
                             wrapMode: Text.Wrap
                             elide: Text.ElideNone
+                        }
+                        Row {
+                            spacing: Theme.s3
+                            Act {
+                                visible: tracks.collection && !!win.album?.all.length
+                                text: win.expanded ? "Saved songs" : "Show all songs"
+                                glyph: win.expanded ? "heart" : "list-music"
+                                outlined: true
+                                chosen: win.expanded
+                                hint: win.expanded ? "Show only saved songs" : "Show every song on this album"
+                                onClicked: win.expanded = !win.expanded
+                            }
+                            Act {
+                                visible: tracks.items.length > 0
+                                text: "Play all"
+                                glyph: "play"
+                                primary: true
+                                onClicked: win.send("queue", tracks.items)
+                            }
                         }
                     }
                 }
@@ -404,7 +414,7 @@ ColumnLayout {
                     color: "#ffffff"
                 }
                 GradientStop {
-                    position: 0.92
+                    position: 1 - Math.min(0.5, Theme.s6 / Math.max(1, rowsMask.height))
                     color: "#ffffff"
                 }
                 GradientStop {

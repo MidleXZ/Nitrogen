@@ -9,7 +9,8 @@ Nitrogen is a Qt desktop music player for Windows, macOS and Linux. It uses Glyp
 - Choose from 15 live dither backgrounds or enable reduced motion for a static background.
 - Open Now Playing from the song title or cover for a large cover, large synced lyrics and a queue tab, tinted in blue and jade.
 - Press Ctrl+K or Ctrl+F for live search suggestions and recent searches; the results page shows a top result, then songs, artists and albums.
-- Filter the Library by Playlists, Alb's or Liked, sort it, and switch between grid and list views. Album pages have a large header that shrinks on scroll and a Show all songs button.
+- Liked Songs stays first under Playlists. Use the Liked filter to browse individual songs. Verified albums show how many tracks you saved. Open the album to find Show all songs and Play all beneath the artist.
+- Lyrics and Now Playing keep the current synced line centered in bright jade. Select a line to seek to it.
 - Right-click any song for play next, add to queue, playlist, like, Alb, artist and album actions. Starting one song fills the queue with more from its album, your likes, saved albums, recents and search results so Next and Shuffle keep going; the playing row shows Pause.
 - Open the Queue page to clear the queue with Undo, which restores the tracks, current position and playback state.
 - The page content sits directly over the animated background under a soft shade, with search in the centred title bar and a compact player capsule that fit at 1000×700. Drag any window edge or corner to resize the frameless window.

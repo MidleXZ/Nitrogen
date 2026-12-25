@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls
 
 ColumnLayout {
+    readonly property alias lyricView: lyricPane
     spacing: 10
     RowLayout {
         Layout.fillWidth: true
@@ -39,6 +40,7 @@ ColumnLayout {
         }
     }
     LyricsView {
+        id: lyricPane
         Layout.fillWidth: true
         Layout.fillHeight: true
     }

@@ -1,7 +1,119 @@
 import QtQuick
 
 Item {
+    readonly property bool checkFollow: Qt.application.arguments.includes("--check-follow")
     property int frameNumber: 0
+    // Run with --capture --check-follow in the isolated preview profile.
+    Timer {
+        running: checkFollow
+        repeat: true
+        interval: 750
+        property real step: 0
+        property int attempts: 0
+        property int previous: -1
+        property int passes: 0
+        property var checks: [
+            ["Lyrics", 25], ["Lyrics", 104], ["Lyrics", 165],
+            ["Now", -1], ["Now", 52], ["Now", 125],
+            ["Lyrics", -1], ["Now", -1]
+        ]
+        function begin() {
+            const check = checks[passes];
+            win.go(check[0]);
+            if (check[1] >= 0)
+                win.send("seek", check[1]);
+            previous = -1;
+            attempts = 0;
+        }
+        onTriggered: {
+            if (++attempts > 45) {
+                backend.report("FAIL timeout at step " + step + " check " + passes + " status " + win.playback.status);
+                Qt.quit();
+                return;
+            }
+            if (step === 0) {
+                win.send("volume", 0.04);
+                win.send("search", "Daft Punk Get Lucky");
+            } else if (step === 1) {
+                const song = win.results.songs.find(s => s.title.startsWith("Get Lucky") && s.artist.includes("Daft Punk"));
+                if (!song || win.results.busy)
+                    return;
+                win.send("play", song);
+                win.send("volume", 0.04);
+            } else if (step === 2) {
+                if (win.playback.status !== "Playing" || !win.lyrics.lines?.length || !win.now?.title.startsWith("Get Lucky"))
+                    return;
+                begin();
+            } else if (step === 3) {
+                const pane = win.screenItem.lyricView;
+                const pos = win.playback.position;
+                const target = checks[passes][1];
+                if (!pane || !pane.currentRow || (target >= 0 && (pos < target - 1 || pos > target + 35)))
+                    return;
+                const expected = pane.lines.filter(l => l.time <= pos).length - 1;
+                if (win.playback.status !== "Playing" || expected !== pane.current || Math.abs(pane.centerError) > 1 || !pane.currentRow.active)
+                    return;
+                if (previous < 0) {
+                    previous = expected;
+                    if (passes === 0 || passes === 4)
+                        return;
+                }
+                if ((passes === 0 || passes === 4) && previous === expected)
+                    return;
+                backend.report(win.page + " at " + pos.toFixed(1) + "s, line " + expected + ", initial " + previous + ", center error " + pane.centerError.toFixed(2));
+                win.shot("follow-" + passes + "-" + win.page);
+                if (++passes < checks.length) {
+                    begin();
+                    return;
+                }
+                win.send("toggle");
+                prefs.libFilter = "all";
+                prefs.libView = "grid";
+                win.go("Library");
+            } else if (step === 4) {
+                win.shot("library");
+                prefs.libFilter = "liked";
+            } else if (step === 5) {
+                win.shot("library-liked");
+                prefs.libFilter = "all";
+                prefs.libView = "list";
+            } else if (step === 6) {
+                win.shot("library-list");
+                const album = win.library.albums.find(a => a.all.length > 1);
+                if (!album) {
+                    backend.report("FAIL no verified album in preview library");
+                    Qt.quit();
+                    return;
+                }
+                win.openAlbum(album, null);
+            } else if (step === 7) {
+                win.shot("album");
+                win.expanded = true;
+            } else if (step === 8) {
+                win.shot("tracklist");
+                win.screenItem.view.flick(0, -1200);
+            } else if (step === 9) {
+                win.shot("scroll");
+                win.screenItem.view.cancelFlick();
+                step = 9.5;
+                return;
+            } else if (step === 9.5) {
+                win.shot("scroll-idle");
+                win.go("Home");
+                step = 10;
+                return;
+            } else if (step === 10) {
+                win.shot("home");
+                win.width = 1000;
+                win.height = 700;
+            } else {
+                win.shot("minimum");
+                backend.report("PASS " + passes + " lyric checks");
+                Qt.quit();
+            }
+            step++;
+        }
+    }
     property string savedTint: ""
     FrameAnimation {
         id: frames
@@ -13,7 +125,7 @@ Item {
         }
     }
     Timer {
-        running: true
+        running: !checkFollow
         repeat: true
         interval: 900
         property real step: 0

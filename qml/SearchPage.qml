@@ -775,7 +775,7 @@ Item {
                         color: "#ffffff"
                     }
                     GradientStop {
-                        position: 0.92
+                        position: 1 - Math.min(0.5, Theme.s6 / Math.max(1, searchMask.height))
                         color: "#ffffff"
                     }
                     GradientStop {

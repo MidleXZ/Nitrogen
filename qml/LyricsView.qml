@@ -3,14 +3,15 @@ import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
 
-// Synced lyrics: large, left-aligned lines with the active line bright and scaled up, auto-centered; click a line to seek.
+// Synced lyrics: large, left-aligned lines with the active line bright and bold, auto-centered; click a line to seek.
 Item {
     id: view
     property bool compact: false
     property bool hero: false
     property var lines: win.lyrics.lines || []
-    property int activeLine: win.playback.line ?? -1
-    property int current: lines.length ? Math.max(0, Math.min(lines.length - 1, activeLine)) : -1
+    readonly property int current: Math.min(lines.length - 1, win.playback.line ?? -1)
+    readonly property Item currentRow: current >= 0 && current < delegates.count ? delegates.itemAt(current) : null
+    readonly property real centerError: currentRow ? currentRow.y + currentRow.height / 2 - flick.contentY - flick.height / 2 : Infinity
     property bool hasPlain: (win.lyrics.plain || "").length > 0
     property bool loading: !!win.now && (win.lyrics.message === "Looking for lyrics…" || (!win.lyrics.message && !(win.lyrics.lines || []).length && !(win.lyrics.plain || "").length))
     property bool instrumental: !!win.now && win.lyrics.message === "Instrumental"
@@ -20,27 +21,29 @@ Item {
     readonly property real sidePad: view.wide ? Theme.s6 : Theme.s2
 
     function resync(animate) {
-        if (!lines.length || !flick.height)
+        if (!visible || !flick.height || !lines.length)
             return;
-        const item = column.children[current + 1];
+        column.forceLayout();
+        const item = delegates.itemAt(Math.max(0, current));
         if (!item)
             return;
-        const top = item.y + item.height / 2 - flick.height / 2;
-        const furthest = Math.max(0, flick.contentHeight - flick.height);
-        const target = Math.max(0, Math.min(furthest, top));
-        if (animate && win.moving) {
+        flick.cancelFlick();
+        follow.stop();
+        const target = item.y + (item.height - flick.height) / 2;
+        if (animate && win.moving && Math.abs(target - flick.contentY) < flick.height) {
             follow.to = target;
-            follow.restart();
+            follow.start();
         } else {
-            follow.stop();
             flick.contentY = target;
         }
     }
-    onCurrentChanged: Qt.callLater(() => resync(true))
-    onLinesChanged: Qt.callLater(() => resync(false))
-    onHeightChanged: Qt.callLater(() => resync(false))
-    onHeroChanged: Qt.callLater(() => resync(false))
-    Component.onCompleted: Qt.callLater(() => resync(false))
+    function alignNow() { resync(false); }
+    function followLine() { resync(true); }
+    onCurrentChanged: Qt.callLater(followLine)
+    onVisibleChanged: if (visible) Qt.callLater(alignNow)
+    onWidthChanged: Qt.callLater(alignNow)
+    onHeightChanged: Qt.callLater(alignNow)
+    Component.onCompleted: Qt.callLater(alignNow)
 
     Flickable {
         id: flick
@@ -51,6 +54,8 @@ Item {
         contentHeight: column.height
         boundsBehavior: Flickable.StopAtBounds
         onMovementStarted: follow.stop()
+        onMovementEnded: view.resync(true)
+        ScrollBar.vertical: VBar {}
         layer.enabled: true
         layer.effect: MultiEffect {
             maskEnabled: true
@@ -62,7 +67,7 @@ Item {
             id: follow
             target: flick
             property: "contentY"
-            duration: win.moving ? 420 : 0
+            duration: win.moving ? 260 : 0
             easing.type: Easing.OutCubic
         }
         Column {
@@ -70,16 +75,17 @@ Item {
             width: flick.width
             Item {
                 width: 1
-                height: Math.max(0, flick.height / 2 - view.textSize)
+                height: flick.height / 2
             }
             Repeater {
+                id: delegates
                 model: view.lines
+                onCountChanged: Qt.callLater(view.alignNow)
                 Item {
                     id: row
                     required property var modelData
                     required property int index
                     property bool active: index === view.current
-                    property bool past: view.current >= 0 && index < view.current
                     width: column.width
                     height: lineText.implicitHeight + (view.hero ? 26 : view.compact ? 12 : 20)
                     Ink {
@@ -93,25 +99,7 @@ Item {
                         font.pixelSize: view.textSize
                         font.weight: row.active ? Font.Bold : Font.Medium
                         text: row.modelData.text || "♪"
-                        color: row.active ? Theme.ink : Theme.muted
-                        opacity: row.active ? 1 : row.past ? 0.34 : rowHover.hovered ? 0.75 : 0.5
-                        transform: Scale {
-                            origin.x: view.wide ? 0 : lineText.width / 2
-                            origin.y: lineText.height / 2
-                            xScale: row.active ? (view.hero ? 1.2 : 1.1) : 1
-                            Behavior on xScale {
-                                enabled: win.moving
-                                NumberAnimation {
-                                    duration: 240
-                                    easing.type: Easing.OutCubic
-                                }
-                            }
-                        }
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: win.shortMs
-                            }
-                        }
+                        color: row.active ? Theme.mint : rowHover.hovered ? Theme.ink : Theme.muted
                         Behavior on color {
                             ColorAnimation {
                                 duration: win.shortMs
@@ -130,7 +118,7 @@ Item {
             }
             Item {
                 width: 1
-                height: Math.max(0, flick.height / 2 - view.textSize)
+                height: flick.height / 2
             }
         }
     }
@@ -145,11 +133,11 @@ Item {
                 color: "transparent"
             }
             GradientStop {
-                position: 0.14
+                position: Math.min(0.5, Theme.s6 / Math.max(1, flick.height))
                 color: "#ff000000"
             }
             GradientStop {
-                position: 0.86
+                position: 1 - Math.min(0.5, Theme.s6 / Math.max(1, flick.height))
                 color: "#ff000000"
             }
             GradientStop {

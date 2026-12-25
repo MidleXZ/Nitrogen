@@ -20,6 +20,8 @@ Run `cargo run --locked --example live` for online catalog and lyrics checks. St
 
 With the application running, exercise search, playback and queue operations. Save selected tracks to a verified album, then restart and confirm the library persists. Check that likes and playlists have independent lifecycles. Check lyrics, unavailable results, reduced motion and the 32-band spectrum during playback.
 
+For a focused playback regression check, run the executable with `--capture --check-follow` after the full walkthrough has saved a verified album in the preview profile. This checks the current line against the track timestamps and measures its offset from the center on both lyric screens. See `captures/report.txt` for the results.
+
 ## Packages
 
 `.github/workflows/build-check.yml` checks raw builds on pushes and pull requests. `.github/workflows/build.yml` builds installers on pushes, pull requests and manual runs, and uploads them as workflow artifacts:

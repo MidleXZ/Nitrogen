@@ -224,6 +224,10 @@ ApplicationWindow {
     function liked(s) {
         return !!s && has(library.likes, s.id);
     }
+    function savedCount(album) {
+        const total = album.all?.length || 0;
+        return album.songs.length + (total ? " of " + total : "") + " saved";
+    }
     function albed(s) {
         return !!s && library.albums.some(a => has(a.songs, s.id));
     }
@@ -745,10 +749,8 @@ ApplicationWindow {
         id: frame
         anchors.top: titlebar.bottom
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: win.gap
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width - 2 * win.gap, 2048)
-        height: parent.height - titlebar.height - win.gap
         Transport {
             id: transport
             anchors.top: parent.top
@@ -795,7 +797,8 @@ ApplicationWindow {
                         required property string modelData
                         width: 60
                         height: 66
-                        hint: modelData
+                        hint: ""
+                        Accessible.name: modelData
                         onClicked: win.go(modelData)
                         Column {
                             anchors.centerIn: parent
@@ -831,6 +834,7 @@ ApplicationWindow {
                 }
                 anchors.fill: parent
                 anchors.margins: win.pad
+                anchors.bottomMargin: 0
                 source: win.page === "Settings" ? "Appearance.qml" : win.page === "Lyrics" ? "Lyrics.qml" : win.page === "Now" ? "NowPlaying.qml" : win.page === "Search" ? "SearchPage.qml" : win.page === "Home" || win.page === "Library" ? "Browse.qml" : "Tracks.qml"
             }
         }

@@ -222,9 +222,7 @@ fn start(path: &str) -> Box<Core> {
             }
             let (lyrics, line) = match &s.lyrics {
                 LyricsState::Found(l) => {
-                    let active = s
-                        .lyric_line()
-                        .and_then(|a| l.synced.iter().position(|b| std::ptr::eq(a, b)));
+                    let active = l.line_at(s.position);
                     (
                         json!({"lines":l.synced.iter().map(|l|json!({"text":l.text,"time":l.start.as_secs_f64()})).collect::<Vec<_>>(),"plain":l.plain,"credit":l.credit,"message":if l.instrumental{"Instrumental"}else{""}}),
                         active,

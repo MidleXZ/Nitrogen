@@ -125,8 +125,12 @@ Item {
                                     color: "transparent"
                                 }
                                 GradientStop {
-                                    position: 0.75
+                                    position: 0.55
                                     color: "#ffffff"
+                                }
+                                GradientStop {
+                                    position: 1
+                                    color: "transparent"
                                 }
                             }
                         }
@@ -854,7 +858,7 @@ Item {
                 color: "#ffffff"
             }
             GradientStop {
-                position: 0.92
+                position: 1 - Math.min(0.5, Theme.s6 / Math.max(1, homeMask.height))
                 color: "#ffffff"
             }
             GradientStop {

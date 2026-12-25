@@ -6,6 +6,7 @@ import QtQuick.Layouts
 // Now Playing: large cover with title and artist below on the left; Lyrics and Queue tabs on the right.
 Item {
     id: root
+    readonly property alias lyricView: lyricPane
     property int tab: 0
     Component.onCompleted: win.nowCover = big
     Component.onDestruction: if (win.nowCover === big)
@@ -170,6 +171,7 @@ Item {
                 }
             }
             LyricsView {
+                id: lyricPane
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 visible: root.tab === 0
@@ -222,7 +224,7 @@ Item {
                             color: "#ffffff"
                         }
                         GradientStop {
-                            position: 0.92
+                            position: 1 - Math.min(0.5, Theme.s6 / Math.max(1, queueMask.height))
                             color: "#ffffff"
                         }
                         GradientStop {

@@ -283,7 +283,7 @@ Column {
                                 width: card.width
                                 color: Theme.muted
                                 font.pixelSize: Theme.bodyPx
-                                text: card.album ? (card.modelData.all?.length > 1 ? card.modelData.all.length + " tracks" : "Album") : card.song?.artist || ""
+                                text: card.album ? win.savedCount(card.modelData) : card.song?.artist || ""
                             }
                         }
                     }
