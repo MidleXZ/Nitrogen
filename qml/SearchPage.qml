@@ -771,11 +771,11 @@ Item {
                         color: scroller.atYBeginning ? "#ffffff" : "transparent"
                     }
                     GradientStop {
-                        position: 0.04
+                        position: 0.08
                         color: "#ffffff"
                     }
                     GradientStop {
-                        position: 0.94
+                        position: 0.92
                         color: "#ffffff"
                     }
                     GradientStop {

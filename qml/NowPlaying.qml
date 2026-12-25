@@ -13,25 +13,6 @@ Item {
     readonly property var queue: win.queue || []
     readonly property int currentIndex: win.playback.index ?? -1
     readonly property bool playing: win.playback.status === "Playing"
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: -win.pad + 3
-        radius: Theme.rPanel
-        gradient: Gradient {
-            GradientStop {
-                position: 0
-                color: Qt.rgba(Theme.blue.r, Theme.blue.g, Theme.blue.b, 0.22)
-            }
-            GradientStop {
-                position: 0.55
-                color: Qt.rgba(Theme.night.r, Theme.night.g, Theme.night.b, 0.05)
-            }
-            GradientStop {
-                position: 1
-                color: Qt.rgba(Theme.jade.r, Theme.jade.g, Theme.jade.b, 0.18)
-            }
-        }
-    }
     RowLayout {
         anchors.fill: parent
         spacing: Theme.s8
@@ -237,11 +218,11 @@ Item {
                             color: nextList.atYBeginning ? "#ffffff" : "transparent"
                         }
                         GradientStop {
-                            position: 0.04
+                            position: 0.08
                             color: "#ffffff"
                         }
                         GradientStop {
-                            position: 0.94
+                            position: 0.92
                             color: "#ffffff"
                         }
                         GradientStop {

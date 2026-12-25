@@ -191,7 +191,6 @@ ColumnLayout {
                 height: emptyCol.height + Theme.s8
                 radius: Theme.rCard
                 shadowed: false
-                topEdge: false
                 Column {
                     id: emptyCol
                     anchors.left: parent.left
@@ -393,11 +392,11 @@ ColumnLayout {
                     color: rows.atYBeginning ? "#ffffff" : "transparent"
                 }
                 GradientStop {
-                    position: 0.04
+                    position: 0.08
                     color: "#ffffff"
                 }
                 GradientStop {
-                    position: 0.94
+                    position: 0.92
                     color: "#ffffff"
                 }
                 GradientStop {

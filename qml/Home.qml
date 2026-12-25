@@ -280,7 +280,6 @@ Item {
                 height: 64
                 radius: Theme.rCard
                 shadowed: false
-                topEdge: false
                 visible: scroll.recentTiles.length === 0
                 RowLayout {
                     anchors.fill: parent
@@ -625,7 +624,6 @@ Item {
                 height: 64
                 radius: Theme.rCard
                 shadowed: false
-                topEdge: false
                 visible: !win.gems.length && !win.feed.busy
                 RowLayout {
                     anchors.fill: parent
@@ -842,11 +840,11 @@ Item {
                 color: scroll.atYBeginning ? "#ffffff" : "transparent"
             }
             GradientStop {
-                position: 0.04
+                position: 0.08
                 color: "#ffffff"
             }
             GradientStop {
-                position: 0.94
+                position: 0.92
                 color: "#ffffff"
             }
             GradientStop {

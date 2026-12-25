@@ -50,7 +50,6 @@ Column {
         height: 64
         radius: Theme.rCard
         shadowed: false
-        topEdge: false
         visible: !shelf.items.length && !shelf.loading
         RowLayout {
             anchors.fill: parent

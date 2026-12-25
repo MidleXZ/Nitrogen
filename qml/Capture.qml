@@ -2,6 +2,7 @@ import QtQuick
 
 Item {
     property int frameNumber: 0
+    property string savedTint: ""
     FrameAnimation {
         id: frames
         running: false
@@ -22,6 +23,8 @@ Item {
             if (step > 0 && (win.screenOpacity < 0.999 || Math.abs(win.screenShift) > 0.01))
                 return;
             if (step === 0) {
+                if (!savedTint)
+                    savedTint = prefs.tint;
                 prefs.kind = 5;
                 prefs.reduce = false;
                 prefs.libFilter = "all";
@@ -132,7 +135,9 @@ Item {
                 win.shot("artist");
                 win.go("Settings");
             } else if (step === 10) {
-                backend.report("settings y=" + (win.screenItem ? win.screenItem.contentY : "?") + " ch=" + (win.screenItem ? win.screenItem.contentHeight : "?") + " spectrum0=" + JSON.stringify((win.playback.spectrum || []).slice(0, 6)));
+                const sv = win.screenItem && win.screenItem.view ? win.screenItem.view : win.screenItem;
+                backend.report("settings y=" + (sv ? sv.contentY : "?") + " ch=" + (sv ? sv.contentHeight : "?") + " spectrum0=" + JSON.stringify((win.playback.spectrum || []).slice(0, 6)));
+                backend.report("layout header=" + header.height + " search=" + searchPanel.width + "x" + searchPanel.height + " sx=" + searchPanel.mapToItem(win.contentItem, 0, 0).x + " settings=" + settingsPanel.width + "x" + settingsPanel.height + " transport=" + transport.width + "x" + transport.height + " tx=" + transport.x + " body=" + body.width + "x" + body.height + " bodyY=" + body.mapToItem(win.contentItem, 0, 0).y + " shade=" + shade.width + "x" + shade.height);
                 win.shot("settings");
                 win.send("toggle");
                 win.go("Home");
@@ -291,6 +296,24 @@ Item {
                 backend.report("reduced page=" + win.page + " opacity=" + win.screenOpacity + " shift=" + win.screenShift);
                 win.shot("reduced-motion");
                 prefs.reduce = false;
+                prefs.kind = 5;
+                prefs.tint = "#EDF5FC";
+                win.go("Home");
+                step = 48.93;
+                return;
+            } else if (step === 48.93) {
+                win.shot("light-home");
+                win.go("Library");
+                step = 48.95;
+                return;
+            } else if (step === 48.95) {
+                win.shot("light-library");
+                win.go("Settings");
+                step = 48.97;
+                return;
+            } else if (step === 48.97) {
+                win.shot("light-settings");
+                prefs.tint = savedTint;
                 Qt.quit();
             }
             console.log(step, win.page, win.playback.status, win.playback.position, win.results.songs.length, win.recommendations.length, win.lyrics.lines?.length, win.playback.error, win.energy);

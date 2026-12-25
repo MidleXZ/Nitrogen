@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 
-// Level 2 surface: frosted glass with a soft blur, wide shadow and 1px light top edge.
+// Level 2 surface: frosted glass with a soft blur and wide shadow.
 Item {
     id: panel
     property color color: Theme.glass
@@ -13,7 +13,6 @@ Item {
     property color shadowColor: Theme.shadow
     property real shadowBlur: Theme.shadowBlur
     property int shadowLift: Theme.shadowLift
-    property bool topEdge: true
 
     RectangularShadow {
         visible: panel.shadowed
@@ -68,27 +67,6 @@ Item {
         anchors.fill: parent
         radius: panel.borderRadius
         color: panel.color
-    }
-    Rectangle {
-        visible: panel.topEdge
-        x: panel.borderRadius
-        y: 1
-        width: Math.max(0, panel.width - panel.borderRadius * 2)
-        height: 1
-        gradient: Gradient {
-            GradientStop {
-                position: 0
-                color: Theme.clear
-            }
-            GradientStop {
-                position: 0.5
-                color: Theme.highlight
-            }
-            GradientStop {
-                position: 1
-                color: Theme.clear
-            }
-        }
     }
     Rectangle {
         anchors.fill: parent

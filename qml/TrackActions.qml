@@ -16,6 +16,7 @@ Row {
     }
     Act {
         id: heart
+        implicitHeight: controls.compact ? 32 : 36
         glyph: "heart"
         chosen: win.liked(controls.song)
         hint: chosen ? "Unlike" : "Like"
@@ -54,6 +55,7 @@ Row {
     }
     Act {
         id: alb
+        implicitHeight: controls.compact ? 32 : 36
         text: "Alb"
         chosen: win.albed(controls.song)
         hint: chosen ? "Un-Alb this song" : "Alb this song"
@@ -72,6 +74,7 @@ Row {
     }
     Act {
         id: add
+        implicitHeight: controls.compact ? 32 : 36
         glyph: "list-plus"
         hint: "Add to playlist or queue"
         visible: !controls.compact

@@ -519,6 +519,25 @@ ApplicationWindow {
         kind: prefs.kind
         tint: win.page === "Now" ? Qt.darker(win.coverTone, 1.7) : prefs.tint
     }
+    // Soft shade over the animated background so text stays readable on every background and light tint.
+    Rectangle {
+        id: shade
+        anchors.fill: parent
+        gradient: Gradient {
+            GradientStop {
+                position: 0
+                color: Qt.rgba(Theme.night.r, Theme.night.g, Theme.night.b, 0.74)
+            }
+            GradientStop {
+                position: 0.5
+                color: Qt.rgba(Theme.night.r, Theme.night.g, Theme.night.b, 0.77)
+            }
+            GradientStop {
+                position: 1
+                color: Qt.rgba(Theme.night.r, Theme.night.g, Theme.night.b, 0.80)
+            }
+        }
+    }
     Image {
         id: toneArt
         visible: false
@@ -590,130 +609,122 @@ ApplicationWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(parent.width - 2 * win.gap, 2048)
         height: parent.height - titlebar.height - win.gap
-        RowLayout {
+        Item {
             id: header
             width: parent.width
-            height: 56
-            spacing: Theme.s3
-            Row {
-                spacing: Theme.s3
-                Layout.rightMargin: win.gap - Theme.s3
-                Rectangle {
-                    width: 44
-                    height: 44
-                    radius: Theme.rButton
-                    color: Theme.primary
-                    Image {
-                        anchors.centerIn: parent
-                        width: 28
-                        height: 28
-                        sourceSize: Qt.size(56, 56)
-                        source: "qrc:/icons/audio-lines.svg"
-                    }
-                }
-                Ink {
-                    text: "Nitrogen"
-                    font.pixelSize: Theme.sectionPx
-                    font.bold: true
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-            }
-            Panel {
-                id: searchPanel
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                borderColor: search.activeFocus ? Theme.mint : Theme.clear
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.s4
-                    anchors.rightMargin: Theme.s2
-                    spacing: Theme.s3
-                    Image {
-                        source: "qrc:/icons/search.svg"
-                        sourceSize: Qt.size(40, 40)
-                        Layout.preferredWidth: 20
-                        Layout.preferredHeight: 20
-                    }
-                    TextField {
-                        id: search
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        font.family: Theme.family
-                        font.pixelSize: Theme.cardPx
-                        color: Theme.ink
-                        placeholderTextColor: Theme.muted
-                        placeholderText: "Search songs, artists or albums"
-                        Accessible.name: placeholderText
-                        background: null
-                        selectByMouse: true
-                        onAccepted: {
-                            if (suggestPop.visible && suggestPop.current >= 0) {
-                                suggestPop.activate(suggestPop.current);
-                                return;
+            height: 44
+            RowLayout {
+                id: searchGroup
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(560 + Theme.s2 + 40, header.width - 2 * Theme.s12)
+                height: 40
+                spacing: Theme.s2
+                Panel {
+                    id: searchPanel
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    borderRadius: Theme.rButton
+                    shadowLift: 6
+                    borderColor: search.activeFocus ? Theme.mint : Theme.clear
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.s3
+                        anchors.rightMargin: Theme.s1
+                        spacing: Theme.s2
+                        Image {
+                            source: "qrc:/icons/search.svg"
+                            sourceSize: Qt.size(36, 36)
+                            Layout.preferredWidth: 18
+                            Layout.preferredHeight: 18
+                        }
+                        TextField {
+                            id: search
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            font.family: Theme.family
+                            font.pixelSize: Theme.bodyPx
+                            color: Theme.ink
+                            placeholderTextColor: Theme.muted
+                            placeholderText: "Search songs, artists or albums"
+                            Accessible.name: placeholderText
+                            background: null
+                            selectByMouse: true
+                            onAccepted: {
+                                if (suggestPop.visible && suggestPop.current >= 0) {
+                                    suggestPop.activate(suggestPop.current);
+                                    return;
+                                }
+                                win.runSearch();
                             }
-                            win.runSearch();
-                        }
-                        onTextEdited: {
-                            win.suggestOpen = true;
-                            debounce.restart();
-                        }
-                        onActiveFocusChanged: {
-                            win.typing = activeFocus;
-                            if (activeFocus)
+                            onTextEdited: {
                                 win.suggestOpen = true;
-                        }
-                        Keys.onDownPressed: (event) => {
-                            if (suggestPop.visible) {
-                                suggestPop.move(1);
-                                event.accepted = true;
+                                debounce.restart();
                             }
-                        }
-                        Keys.onUpPressed: (event) => {
-                            if (suggestPop.visible) {
-                                suggestPop.move(-1);
-                                event.accepted = true;
+                            onActiveFocusChanged: {
+                                win.typing = activeFocus;
+                                if (activeFocus)
+                                    win.suggestOpen = true;
                             }
-                        }
-                        Keys.onEscapePressed: (event) => {
-                            if (win.suggestOpen) {
-                                win.suggestOpen = false;
-                                event.accepted = true;
+                            Keys.onDownPressed: (event) => {
+                                if (suggestPop.visible) {
+                                    suggestPop.move(1);
+                                    event.accepted = true;
+                                }
                             }
-                        }
-                        Timer {
-                            id: debounce
-                            interval: 380
-                            onTriggered: if (search.activeFocus && search.text.trim().length > 0) {
-                                const q = search.text.trim();
-                                if (q !== win.query || win.results.query !== q) {
-                                    win.query = q;
-                                    win.send("search", q);
+                            Keys.onUpPressed: (event) => {
+                                if (suggestPop.visible) {
+                                    suggestPop.move(-1);
+                                    event.accepted = true;
+                                }
+                            }
+                            Keys.onEscapePressed: (event) => {
+                                if (win.suggestOpen) {
+                                    win.suggestOpen = false;
+                                    event.accepted = true;
+                                }
+                            }
+                            Timer {
+                                id: debounce
+                                interval: 380
+                                onTriggered: if (search.activeFocus && search.text.trim().length > 0) {
+                                    const q = search.text.trim();
+                                    if (q !== win.query || win.results.query !== q) {
+                                        win.query = q;
+                                        win.send("search", q);
+                                    }
                                 }
                             }
                         }
-                    }
-                    Act {
-                        visible: search.text.length > 0
-                        glyph: "x"
-                        hint: "Clear search"
-                        onClicked: {
-                            search.clear();
-                            win.suggestOpen = false;
-                            win.go("Home");
+                        Act {
+                            visible: search.text.length > 0
+                            glyph: "x"
+                            hint: "Clear search"
+                            implicitWidth: 32
+                            implicitHeight: 32
+                            size: 17
+                            onClicked: {
+                                search.clear();
+                                win.suggestOpen = false;
+                                win.go("Home");
+                            }
                         }
                     }
                 }
-            }
-            Panel {
-                Layout.preferredWidth: 56
-                Layout.fillHeight: true
-                Act {
-                    anchors.fill: parent
-                    glyph: "settings-2"
-                    size: 22
-                    hint: "Settings"
-                    chosen: win.page === "Settings"
-                    onClicked: chosen ? win.back() : win.go("Settings")
+                Panel {
+                    id: settingsPanel
+                    Layout.preferredWidth: 40
+                    Layout.fillHeight: true
+                    borderRadius: Theme.rButton
+                    shadowLift: 6
+                    Act {
+                        anchors.fill: parent
+                        glyph: "settings-2"
+                        size: 20
+                        hint: "Settings"
+                        chosen: win.page === "Settings"
+                        onClicked: chosen ? win.back() : win.go("Settings")
+                    }
                 }
             }
         }
@@ -722,7 +733,7 @@ ApplicationWindow {
             anchors.top: header.bottom
             anchors.topMargin: win.gap
             anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width - Theme.s12
+            width: Math.min(900, parent.width - Theme.s12)
         }
         Panel {
             id: rail
@@ -785,7 +796,7 @@ ApplicationWindow {
                 }
             }
         }
-        Panel {
+        Item {
             id: body
             anchors.left: parent.left
             anchors.right: rail.left
@@ -806,8 +817,8 @@ ApplicationWindow {
         SearchSuggest {
             id: suggestPop
             z: 70
-            x: searchPanel.x
-            y: header.height + 6
+            x: searchPanel.mapToItem(frame, 0, 0).x
+            y: searchPanel.mapToItem(frame, 0, searchPanel.height).y + 6
             width: searchPanel.width
             input: search.text
             songs: win.results.songs || []

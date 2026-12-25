@@ -4,9 +4,20 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Dialogs
 
-Flickable {
+Item {
+    id: settingsRoot
+    property alias view: viewport
+    Flickable {
     id: viewport
+    anchors.fill: parent
     clip: true
+    layer.enabled: contentHeight > height + 1
+    layer.effect: MultiEffect {
+        maskEnabled: true
+        maskSource: viewportMask
+        maskThresholdMin: 0.5
+        maskSpreadAtMin: 1
+    }
     contentWidth: width
     contentHeight: stack.height + Theme.s8
     boundsBehavior: Flickable.StopAtBounds
@@ -364,6 +375,31 @@ Flickable {
                         Keys.onReturnPressed: prefs.kind = thumb.index
                     }
                 }
+            }
+        }
+    }
+    }
+    Rectangle {
+        id: viewportMask
+        anchors.fill: viewport
+        visible: false
+        layer.enabled: true
+        gradient: Gradient {
+            GradientStop {
+                position: 0
+                color: viewport.atYBeginning ? "#ffffff" : "transparent"
+            }
+            GradientStop {
+                position: 0.08
+                color: "#ffffff"
+            }
+            GradientStop {
+                position: 0.92
+                color: "#ffffff"
+            }
+            GradientStop {
+                position: 1
+                color: viewport.atYEnd ? "#ffffff" : "transparent"
             }
         }
     }

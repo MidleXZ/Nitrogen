@@ -457,7 +457,6 @@ Item {
         height: 64
         radius: Theme.rCard
         shadowed: false
-        topEdge: false
         RowLayout {
             anchors.fill: parent
             anchors.margins: Theme.s3
@@ -797,11 +796,11 @@ Item {
                             color: scroll.atYBeginning ? "#ffffff" : "transparent"
                         }
                         GradientStop {
-                            position: 0.04
+                            position: 0.08
                             color: "#ffffff"
                         }
                         GradientStop {
-                            position: 0.94
+                            position: 0.92
                             color: "#ffffff"
                         }
                         GradientStop {

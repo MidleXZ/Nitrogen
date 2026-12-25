@@ -3,7 +3,7 @@
 | Rule | Check |
 | --- | --- |
 | Feel | Search results, the queue and transport controls are easy to scan while music plays. |
-| Surface | Three levels: live dither background, frosted glass panels and raised cards. Panels use a soft blur, a wide soft shadow and a 1 px light top edge instead of hard borders. |
+| Surface | Three levels: live dither background under a soft shade, frosted glass panels and raised cards. Page content sits directly on the background with no page panel; cards, the search bar, the player capsule and the right rail remain surfaces. Panels and cards use soft shadows and no straight top highlight line. |
 | Shape | 24 px panels, 16 px cards, 12 px buttons and full pills for chips. Nested corners stay concentric (24 − 8 = 16, 16 − 4 = 12). |
 | Colour | Blue and jade on deep navy. Cover art never colours the interface orange or muddy; at most a faint blue-jade glow sits behind the Now Playing cover. |
 | Type | One bundled family, Manrope. 32 px bold page titles, 22 px section titles, 14 px body, tabular digits for times. |
@@ -32,7 +32,9 @@ Keep token values in `Theme.qml`. Give desktop controls a minimum 32 px target, 
 
 ## Player
 
-The player is a floating capsule with three aligned columns: cover, title, artist and a blue-to-jade spectrum on the left; transport, seek bar and time on the centre; like, Alb, mini player, lyrics, queue and volume on the right, with volume on the same line as the seek bar. The seek bar thickens on hover and shows a time bubble while hovering or dragging. Clicking the cover expands it into Now Playing. The mini player is a small always-on-top window mirroring playback. Starting a single song fills the queue from its saved album, likes, other saved albums, recents and current search results so Next and Shuffle keep going; the playing queue row shows Pause.
+The header keeps only the small logo and name in the title bar. The search bar is about 40 px tall and at most 560 px wide, centred, with a matching settings button beside it.
+
+The player is a floating capsule about 72 px tall and at most 900 px wide, centred, with three aligned columns: cover, title, artist and a blue-to-jade spectrum on the left; transport, seek bar and time on the centre; like, Alb, mini player, lyrics, queue and volume on the right, with volume on the same line as the seek bar. All controls keep click targets of at least 32 px and nothing overlaps or gets cut off at 1000×700. The seek bar thickens on hover and shows a time bubble while hovering or dragging. Clicking the cover expands it into Now Playing. The mini player is a small always-on-top window mirroring playback. Starting a single song fills the queue from its saved album, likes, other saved albums, recents and current search results so Next and Shuffle keep going; the playing queue row shows Pause.
 
 Backgrounds keep their own character: Band is a wide horizontal ribbon with woven vertical stripes and a companion line, while Sunrise and Horizon use a bold sun, sky and reflection, or cloud bands and bright water shimmer.
 
@@ -54,4 +56,4 @@ The Library keeps its title and controls fixed above the scrollable sections: fi
 
 ## Content states
 
-Preserve search text through loading and errors. Give an empty queue or library a direct route back to search. Allow retry after a network failure. Keep library, likes and playlists distinct in both navigation and track actions. Keep the player available while browsing search results, recommendations and genres. Keep page headers fixed and fade the top and bottom scroll edges so content never looks cut off. Like, Alb and queue actions show a toast with Undo.
+Preserve search text through loading and errors. Give an empty queue or library a direct route back to search. Allow retry after a network failure. Keep library, likes and playlists distinct in both navigation and track actions. Keep the player available while browsing search results, recommendations and genres. Keep page headers fixed and fade scrolling content out at the top and bottom before it reaches the player bar, with no hard box behind the page. Like, Alb and queue actions show a toast with Undo.
