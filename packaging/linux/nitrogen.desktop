@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Nitrogen
+Comment=Search, play and organize music
+Exec=Nitrogen
+Icon=nitrogen
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+StartupNotify=true
+StartupWMClass=Nitrogen

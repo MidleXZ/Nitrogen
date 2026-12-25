@@ -1,0 +1,211 @@
+name: Build packages
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: '6.9.3'
+
+jobs:
+  windows:
+    name: Windows 10/11 installer
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          modules: 'qtshadertools'
+          cache: true
+
+      - name: Set up Rust
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup override set stable-x86_64-pc-windows-msvc
+
+      - name: Configure CMake
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Nitrogen
+        run: cmake --build build --target Nitrogen
+
+      - name: Stage application with Qt runtime
+        shell: pwsh
+        run: |
+          $stage = Join-Path $PWD 'dist\Nitrogen'
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item 'build\Nitrogen.exe' $stage
+          & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --compiler-runtime --no-translations --qmldir "$PWD\qml" "$stage\Nitrogen.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Inno Setup installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          }
+          & $iscc 'packaging\windows\Nitrogen.iss'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nitrogen-Windows-Setup
+          path: dist/Nitrogen-windows-x64-setup.exe
+          if-no-files-found: error
+
+  macos:
+    name: macOS universal pkg
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: clang_64
+          modules: 'qtshadertools'
+          cache: true
+
+      - name: Set up Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup override set stable
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+
+      - name: Build x86_64
+        run: |
+          cmake -S . -B build-x86_64 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+            -DRust_CARGO_TARGET=x86_64-apple-darwin
+          cmake --build build-x86_64 --target Nitrogen
+
+      - name: Build arm64
+        run: |
+          cmake -S . -B build-arm64 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DRust_CARGO_TARGET=aarch64-apple-darwin
+          cmake --build build-arm64 --target Nitrogen
+
+      - name: Combine universal app and deploy Qt
+        run: |
+          cp -R build-arm64/Nitrogen.app Universal.app
+          lipo -create \
+            build-x86_64/Nitrogen.app/Contents/MacOS/Nitrogen \
+            build-arm64/Nitrogen.app/Contents/MacOS/Nitrogen \
+            -output Universal.app/Contents/MacOS/Nitrogen
+
+          arches="$(lipo -archs Universal.app/Contents/MacOS/Nitrogen)"
+          echo "$arches" | grep -q x86_64
+          echo "$arches" | grep -q arm64
+
+          "$QT_ROOT_DIR/bin/macdeployqt" Universal.app -always-overwrite -qmldir="$PWD/qml"
+          codesign --force --deep --sign - Universal.app
+          codesign --verify --deep --strict Universal.app
+
+      - name: Build pkg installer
+        run: |
+          mkdir -p dist
+          pkgbuild --component Universal.app \
+            --install-location /Applications \
+            --identifier com.midlexz.nitrogen \
+            --version 0.1.0 \
+            dist/Nitrogen-macos-universal.pkg
+
+      - name: Upload macOS installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nitrogen-macOS-Universal
+          path: dist/Nitrogen-macos-universal.pkg
+          if-no-files-found: error
+
+  linux:
+    name: Linux x86_64 AppImage
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libasound2-dev libgl1-mesa-dev libxkbcommon-dev libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
+            libxcb-xkb1 ninja-build pkg-config patchelf libfuse2
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: 'qtshadertools'
+          cache: true
+
+      - name: Set up Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup override set stable
+
+      - name: Configure CMake
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Nitrogen
+        run: cmake --build build --target Nitrogen
+
+      - name: Build AppImage
+        run: |
+          mkdir -p AppDir/usr/bin \
+            AppDir/usr/share/applications \
+            AppDir/usr/share/icons/hicolor/scalable/apps
+
+          install -Dm755 build/Nitrogen AppDir/usr/bin/Nitrogen
+          install -Dm644 packaging/linux/nitrogen.desktop AppDir/usr/share/applications/nitrogen.desktop
+          install -Dm644 packaging/nitrogen.svg AppDir/usr/share/icons/hicolor/scalable/apps/nitrogen.svg
+
+          tools="$RUNNER_TEMP/linuxdeploy"
+          mkdir -p "$tools"
+          curl -fsSL -o "$tools/linuxdeploy-x86_64.AppImage" \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          curl -fsSL -o "$tools/linuxdeploy-plugin-qt-x86_64.AppImage" \
+            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x "$tools/linuxdeploy-x86_64.AppImage" "$tools/linuxdeploy-plugin-qt-x86_64.AppImage"
+
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          export QMAKE="$QT_ROOT_DIR/bin/qmake"
+          export QML_SOURCES_PATHS="$PWD/qml"
+
+          "$tools/linuxdeploy-x86_64.AppImage" \
+            --appdir AppDir \
+            --plugin qt \
+            --output appimage
+
+          mkdir -p dist
+          appimage="$(find . -maxdepth 1 -type f -name 'Nitrogen*.AppImage' | head -n 1)"
+          test -n "$appimage"
+          mv "$appimage" dist/Nitrogen-linux-x86_64.AppImage
+
+      - name: Upload Linux AppImage
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nitrogen-Linux-AppImage
+          path: dist/Nitrogen-linux-x86_64.AppImage
+          if-no-files-found: error

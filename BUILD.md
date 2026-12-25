@@ -17,6 +17,14 @@ cargo test --locked
 
 With the application running, exercise search, playback and queue operations. Save selected tracks to a verified album, then restart and confirm the library persists. Check that likes and playlists have independent lifecycles. Check lyrics, unavailable results, reduced motion and the 32-band spectrum during playback.
 
-## Releases
+## Packages
 
-The build workflow checks pushes and pull requests. Build release packages from version tags and include the required Qt runtime and QML imports. Use `windeployqt` for Windows and `macdeployqt` for a macOS app bundle. Verify the packaged app on each target before publishing. Sign distributed packages and label unsigned packages as test builds.
+`.github/workflows/build-check.yml` checks raw builds on pushes and pull requests. `.github/workflows/build.yml` builds installers on pushes, pull requests and manual runs, and uploads them as workflow artifacts:
+
+| Platform | Output |
+| --- | --- |
+| Windows 10/11 | `Nitrogen-windows-x64-setup.exe`, built with Inno Setup after `windeployqt` stages the Qt runtime. |
+| macOS | `Nitrogen-macos-universal.pkg`, containing an x86_64 + arm64 app bundle with Qt deployed by `macdeployqt`. |
+| Linux | `Nitrogen-linux-x86_64.AppImage`, built with `linuxdeploy` and its Qt plugin. |
+
+The packages are unsigned. Sign and notarize them before distributing them, and verify the packaged app on each target first.
