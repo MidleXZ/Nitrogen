@@ -109,6 +109,22 @@ fn start(path: &str) -> Box<Core> {
                                 }
                             }
                         }
+                        "clearQueue" => player.stop(),
+                        "restoreQueue" => {
+                            let songs = serde_json::from_value::<Vec<Song>>(v["songs"].clone())
+                                .unwrap_or_default();
+                            if !songs.is_empty() {
+                                let index = v["index"].as_u64().unwrap_or(0) as usize;
+                                let position = v["position"].as_f64().unwrap_or(0.0).max(0.0);
+                                let playing = v["playing"].as_bool().unwrap_or(false);
+                                player.play_queue(songs.iter().map(Song::hit));
+                                player.play_at(index.min(songs.len() - 1));
+                                if !playing {
+                                    player.pause();
+                                }
+                                player.seek(Duration::from_secs_f64(position));
+                            }
+                        }
                         "at" => player.play_at(number as usize),
                         "remove" => player.remove(number as usize),
                         "toggle" => {
@@ -152,7 +168,21 @@ fn start(path: &str) -> Box<Core> {
                 ));
             }
             let queue_songs = s.queue.iter().filter_map(track).collect::<Vec<_>>();
-            if !queue_songs.is_empty() {
+            if queue_songs.is_empty() {
+                // Clear a restored session as well, otherwise a cleared queue comes back on restart.
+                if !last_saved.queue.is_empty() {
+                    let session = Session {
+                        queue: Vec::new(),
+                        index: 0,
+                        position: 0.0,
+                        volume: s.volume,
+                    };
+                    if session.save(&session_file).is_ok() {
+                        last_saved = session;
+                        last_save = std::time::Instant::now();
+                    }
+                }
+            } else {
                 let current_index = s.index.unwrap_or(0);
                 let changed = queue_songs.len() != last_saved.queue.len()
                     || current_index != last_saved.index

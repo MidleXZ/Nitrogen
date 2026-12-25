@@ -24,9 +24,19 @@ Panel {
             spacing: Theme.s3
             Item {
                 id: coverWrap
+                property bool keyControl: true
                 width: 60
                 height: 60
                 anchors.verticalCenter: parent.verticalCenter
+                activeFocusOnTab: !!win.now
+                Accessible.role: Accessible.Button
+                Accessible.name: win.now ? "Open Now Playing for " + win.now.title : "Open Now Playing"
+                Keys.onSpacePressed: if (win.now)
+                    win.openNow(art)
+                Keys.onReturnPressed: if (win.now)
+                    win.openNow(art)
+                Keys.onEnterPressed: if (win.now)
+                    win.openNow(art)
                 scale: coverHover.hovered && !coverTap.pressed ? 1.04 : coverTap.pressed ? 0.96 : 1
                 Behavior on scale {
                     enabled: win.moving
@@ -58,6 +68,15 @@ Panel {
                         sourceSize: Qt.size(40, 40)
                         source: "qrc:/icons/maximize-2.svg"
                     }
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: art.rounding
+                    color: Theme.clear
+                    border.width: coverWrap.activeFocus ? 2 : 0
+                    border.color: Theme.ink
+                    visible: coverWrap.activeFocus
+                    z: 2
                 }
                 HoverHandler {
                     id: coverHover

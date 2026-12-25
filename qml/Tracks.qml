@@ -65,6 +65,14 @@ ColumnLayout {
             onClicked: win.expanded = !win.expanded
         }
         Act {
+            visible: tracks.queued && tracks.items.length > 0
+            text: "Clear queue"
+            glyph: "trash-2"
+            outlined: true
+            hint: "Stop playback and clear the queue"
+            onClicked: win.clearQueue()
+        }
+        Act {
             visible: !tracks.queued && tracks.items.length > 0
             text: "Play all"
             glyph: "play"

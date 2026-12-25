@@ -317,12 +317,21 @@ Item {
                         id: tile
                         required property var modelData
                         required property int index
+                        property bool keyControl: true
                         width: (recentGrid.width - (scroll.recentCols - 1) * recentGrid.columnSpacing) / scroll.recentCols
                         height: 54
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Play " + tile.modelData.title + " by " + tile.modelData.artist
+                        Keys.onSpacePressed: win.send("play", tile.modelData)
+                        Keys.onReturnPressed: win.send("play", tile.modelData)
+                        Keys.onEnterPressed: win.send("play", tile.modelData)
                         Rectangle {
                             anchors.fill: parent
                             radius: Theme.rButton
-                            color: tileHover.hovered ? Theme.hover : Theme.inset
+                            color: tileHover.hovered || tile.activeFocus ? Theme.hover : Theme.inset
+                            border.width: tile.activeFocus ? 2 : 0
+                            border.color: Theme.mint
                             Behavior on color {
                                 ColorAnimation {
                                     duration: win.shortMs
@@ -592,6 +601,7 @@ Item {
                             anchors.fill: parent
                             opacity: 0
                             hint: ""
+                            Accessible.name: "Open " + genreTile.modelData[0]
                             onClicked: win.artistPage(genreTile.modelData.slice(1).join("|"), genreTile.modelData[0])
                         }
                     }

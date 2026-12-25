@@ -316,7 +316,19 @@ Item {
             } else if (step === 48.97) {
                 win.shot("light-settings");
                 prefs.tint = savedTint;
+                backend.report("queue before clear=" + win.queue.length + " now=" + (win.now ? win.now.title : "none"));
+                win.clearQueue();
+                step = 48.98;
+                return;
+            } else if (step === 48.98) {
+                backend.report("queue after clear=" + win.queue.length + " now=" + (win.now ? win.now.title : "none") + " notice=" + win.notice);
+                win.undo();
+                step = 48.99;
+                return;
+            } else if (step === 48.99) {
+                backend.report("queue after undo=" + win.queue.length + " now=" + (win.now ? win.now.title : "none") + " index=" + win.playback.index + " status=" + win.playback.status);
                 Qt.quit();
+                return;
             }
             console.log(step, win.page, win.playback.status, win.playback.position, win.results.songs.length, win.recommendations.length, win.lyrics.lines?.length, win.playback.error, win.energy);
             step++;

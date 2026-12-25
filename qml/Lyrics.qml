@@ -46,7 +46,14 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
         color: Theme.muted
         font.pixelSize: 12
-        text: (win.lyrics.credit || "") + (win.lyrics.plain && !(win.lyrics.lines || []).length ? "  Â·  Scroll for the full lyrics" : "")
+        text: {
+            const bits = [];
+            if (win.lyrics.credit)
+                bits.push(win.lyrics.credit);
+            if (win.lyrics.plain && !(win.lyrics.lines || []).length)
+                bits.push("Scroll for the full lyrics");
+            return bits.join("  ·  ");
+        }
         visible: text.length > 0
     }
 }

@@ -12,7 +12,7 @@ Item {
     property int activeLine: win.playback.line ?? -1
     property int current: lines.length ? Math.max(0, Math.min(lines.length - 1, activeLine)) : -1
     property bool hasPlain: (win.lyrics.plain || "").length > 0
-    property bool loading: !!win.now && win.lyrics.message === "Looking for lyrics..."
+    property bool loading: !!win.now && (win.lyrics.message === "Looking for lyrics…" || (!win.lyrics.message && !(win.lyrics.lines || []).length && !(win.lyrics.plain || "").length))
     property bool instrumental: !!win.now && win.lyrics.message === "Instrumental"
     property bool unavailable: !!win.now && !loading && !lines.length && !hasPlain && !instrumental
     property real textSize: view.hero ? 25 : view.compact ? 18 : 22
@@ -209,7 +209,7 @@ Item {
             elide: Text.ElideNone
             font.pixelSize: view.compact ? 16 : 20
             color: Theme.muted
-            text: !win.now ? "Play a song to follow its lyrics." : win.playback.status === "Failed" ? "Couldn't play this song. " + (win.playback.error || "Check your connection and retry.") : view.unavailable ? "Lyrics aren't available for this track. Check your connection and try again." : "Looking for lyrics..."
+            text: !win.now ? "Play a song to follow its lyrics." : win.playback.status === "Failed" ? "Couldn't play this song. " + (win.playback.error || "Check your connection and retry.") : view.unavailable ? "Lyrics aren't available for this track. Check your connection and try again." : "Looking for lyrics…"
         }
         Act {
             anchors.horizontalCenter: parent.horizontalCenter

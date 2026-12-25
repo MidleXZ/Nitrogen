@@ -90,6 +90,29 @@ fn session_roundtrip_and_empty_rejection() {
     assert_eq!(restored.volume, 0.35);
 }
 #[test]
+fn empty_session_replaces_a_saved_queue() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("session.json");
+    Session {
+        queue: vec![song("First")],
+        index: 0,
+        position: 12.0,
+        volume: 0.6,
+    }
+    .save(&file)
+    .unwrap();
+    assert!(Session::load(&file).is_some());
+    Session {
+        queue: Vec::new(),
+        index: 0,
+        position: 0.0,
+        volume: 0.6,
+    }
+    .save(&file)
+    .unwrap();
+    assert!(Session::load(&file).is_none());
+}
+#[test]
 fn single_song_play_fills_the_queue() {
     let mut lib = Library::default();
     let (a, b, c, d) = (song("First"), song("Second"), song("Third"), song("Fourth"));

@@ -206,6 +206,18 @@ ApplicationWindow {
         send("enqueue", song);
         toast("Added to queue · " + song.title, "remove", index);
     }
+    function clearQueue() {
+        if (!win.queue.length)
+            return;
+        const snapshot = {
+            songs: win.queue,
+            index: Math.max(0, win.playback.index || 0),
+            position: win.playback.position || 0,
+            playing: win.playback.status === "Playing"
+        };
+        win.send("clearQueue");
+        win.toast("Queue cleared", "restoreQueue", snapshot);
+    }
     function has(items, id) {
         return items.some(x => x.id === id);
     }
@@ -463,7 +475,7 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "Space"
-        enabled: !win.blocked
+        enabled: !win.blocked && !(win.activeFocusItem && win.activeFocusItem.keyControl === true)
         onActivated: if (win.now)
             win.send("toggle");
     }
@@ -702,8 +714,10 @@ ApplicationWindow {
                 size: 15
                 onClicked: {
                     search.clear();
+                    win.query = "";
                     win.suggestOpen = false;
-                    win.go("Home");
+                    if (win.page === "Search")
+                        win.go("Home");
                 }
             }
         }
@@ -1006,7 +1020,7 @@ ApplicationWindow {
             width: 4
             height: parent.height - 12
             cursorShape: Qt.SizeHorCursor
-            onPressed: backend.resize(win, Qt.LeftEdge)
+            onPressed: backend.startResize(win, Qt.LeftEdge)
         }
         MouseArea {
             x: parent.width - 4
@@ -1014,7 +1028,7 @@ ApplicationWindow {
             width: 4
             height: parent.height - 12
             cursorShape: Qt.SizeHorCursor
-            onPressed: backend.resize(win, Qt.RightEdge)
+            onPressed: backend.startResize(win, Qt.RightEdge)
         }
         MouseArea {
             x: 6
@@ -1022,7 +1036,7 @@ ApplicationWindow {
             width: parent.width - 12
             height: 4
             cursorShape: Qt.SizeVerCursor
-            onPressed: backend.resize(win, Qt.BottomEdge)
+            onPressed: backend.startResize(win, Qt.BottomEdge)
         }
         MouseArea {
             x: 6
@@ -1030,7 +1044,7 @@ ApplicationWindow {
             width: parent.width - 12
             height: 4
             cursorShape: Qt.SizeVerCursor
-            onPressed: backend.resize(win, Qt.TopEdge)
+            onPressed: backend.startResize(win, Qt.TopEdge)
         }
         MouseArea {
             x: 0
@@ -1038,7 +1052,7 @@ ApplicationWindow {
             width: 10
             height: 10
             cursorShape: Qt.SizeFDiagCursor
-            onPressed: backend.resize(win, Qt.TopEdge | Qt.LeftEdge)
+            onPressed: backend.startResize(win, Qt.TopEdge | Qt.LeftEdge)
         }
         MouseArea {
             x: parent.width - 10
@@ -1046,7 +1060,7 @@ ApplicationWindow {
             width: 10
             height: 10
             cursorShape: Qt.SizeBDiagCursor
-            onPressed: backend.resize(win, Qt.TopEdge | Qt.RightEdge)
+            onPressed: backend.startResize(win, Qt.TopEdge | Qt.RightEdge)
         }
         MouseArea {
             x: 0
@@ -1054,7 +1068,7 @@ ApplicationWindow {
             width: 10
             height: 10
             cursorShape: Qt.SizeBDiagCursor
-            onPressed: backend.resize(win, Qt.BottomEdge | Qt.LeftEdge)
+            onPressed: backend.startResize(win, Qt.BottomEdge | Qt.LeftEdge)
         }
         MouseArea {
             x: parent.width - 10
@@ -1062,7 +1076,7 @@ ApplicationWindow {
             width: 10
             height: 10
             cursorShape: Qt.SizeFDiagCursor
-            onPressed: backend.resize(win, Qt.BottomEdge | Qt.RightEdge)
+            onPressed: backend.startResize(win, Qt.BottomEdge | Qt.RightEdge)
         }
     }
 }

@@ -28,7 +28,7 @@ All values live in `qml/Theme.qml`; pages do not hardcode them.
 | Shadows | 36 px blur, 12 px lift on panels; 20 px blur, 8 px lift on cards |
 | Motion | 150 ms hover, 300 ms pages, 420 ms slow colour blends |
 
-Keep token values in `Theme.qml`. Give desktop controls a minimum 32 px target, hover, pressed, focused and disabled states, and accessible names for icon-only actions. Use text or icons alongside colour to show selection and playback state. Give long track names an ellipsis and expose the full title in a tooltip. Text must meet WCAG AA on every background; primary buttons use the deeper blue so bold labels clear 4.5:1.
+Keep token values in `Theme.qml`. Give desktop controls a minimum 32 px target, hover, pressed, focused and disabled states, and accessible names for icon-only actions. Use text or icons alongside colour to show selection and playback state. Give long track names an ellipsis and expose the full title in a tooltip. Text must meet WCAG AA on every background; primary buttons use the deeper blue so bold labels clear 4.5:1. Keyboard focus reaches the player cover, recently played tiles, genre tiles and library rows, and Space activates the focused control instead of toggling playback. Custom window edges resize the frameless window from every side and corner.
 
 ## Player
 
@@ -56,4 +56,4 @@ The Library keeps its title and controls fixed above the scrollable sections: fi
 
 ## Content states
 
-Preserve search text through loading and errors. Give an empty queue or library a direct route back to search. Allow retry after a network failure. Keep library, likes and playlists distinct in both navigation and track actions. Keep the player available while browsing search results, recommendations and genres. Keep page headers fixed and fade scrolling content out at the top and bottom before it reaches the player bar, with no hard box behind the page. Like, Alb and queue actions show a toast with Undo.
+Preserve search text through loading and errors. Show a lyric skeleton while lyrics are being looked up, and keep retry available only when lyrics are actually unavailable. Give an empty queue or library a direct route back to search. Allow retry after a network failure. Keep library, likes and playlists distinct in both navigation and track actions. Keep the player available while browsing search results, recommendations and genres. Keep page headers fixed and fade scrolling content out at the top and bottom before it reaches the player bar, with no hard box behind the page. Like, Alb and queue actions show a toast with Undo. The full Queue page offers Clear queue, and Undo restores the queue, current track position and playback state.

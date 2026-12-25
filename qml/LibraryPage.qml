@@ -433,6 +433,12 @@ Item {
                 visible: lr.entry.kind === "playlist"
                 onClicked: win.edit("delete", lr.entry.index)
             }
+            Act {
+                glyph: "play"
+                hint: "Play " + lr.entry.title
+                visible: lr.entry.kind === "song"
+                onClicked: win.send("play", lr.entry.data)
+            }
             TrackActions {
                 visible: lr.entry.kind === "song"
                 song: lr.entry.kind === "song" ? lr.entry.data : null
