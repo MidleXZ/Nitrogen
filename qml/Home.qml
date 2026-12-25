@@ -266,124 +266,6 @@ Item {
                 }
             }
         }
-        // Quick access: recently played
-        Column {
-            width: parent.width
-            spacing: Theme.s3
-            Ink {
-                text: "Jump back in"
-                font.pixelSize: Theme.sectionPx
-                font.bold: true
-            }
-            Card {
-                width: parent.width
-                height: 64
-                radius: Theme.rCard
-                shadowed: false
-                visible: scroll.recentTiles.length === 0
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: Theme.s3
-                    spacing: Theme.s3
-                    Image {
-                        source: "qrc:/icons/history.svg"
-                        sourceSize: Qt.size(44, 44)
-                        Layout.preferredWidth: 22
-                        Layout.preferredHeight: 22
-                    }
-                    Ink {
-                        Layout.fillWidth: true
-                        text: "Songs you play show up here for quick access."
-                        color: Theme.muted
-                    }
-                    Act {
-                        text: "Search"
-                        glyph: "search"
-                        outlined: true
-                        onClicked: win.focusSearch()
-                    }
-                }
-            }
-            Grid {
-                id: recentGrid
-                visible: scroll.recentTiles.length > 0
-                width: parent.width
-                columns: scroll.recentCols
-                columnSpacing: Theme.s3
-                rowSpacing: Theme.s2
-                Repeater {
-                    model: scroll.recentTiles
-                    Item {
-                        id: tile
-                        required property var modelData
-                        required property int index
-                        property bool keyControl: true
-                        width: (recentGrid.width - (scroll.recentCols - 1) * recentGrid.columnSpacing) / scroll.recentCols
-                        height: 54
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Play " + tile.modelData.title + " by " + tile.modelData.artist
-                        Keys.onSpacePressed: win.send("play", tile.modelData)
-                        Keys.onReturnPressed: win.send("play", tile.modelData)
-                        Keys.onEnterPressed: win.send("play", tile.modelData)
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: Theme.rButton
-                            color: tileHover.hovered || tile.activeFocus ? Theme.hover : Theme.inset
-                            border.width: tile.activeFocus ? 2 : 0
-                            border.color: Theme.mint
-                            Behavior on color {
-                                ColorAnimation {
-                                    duration: win.shortMs
-                                }
-                            }
-                        }
-                        Row {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.s2
-                            anchors.rightMargin: Theme.s3
-                            spacing: Theme.s3
-                            Art {
-                                width: 40
-                                height: 40
-                                rounding: Theme.rSmall
-                                anchors.verticalCenter: parent.verticalCenter
-                                url: tile.modelData.cover || ""
-                                pattern: tile.index
-                            }
-                            Column {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - 40 - Theme.s3
-                                spacing: 0
-                                Ink {
-                                    width: parent.width
-                                    text: tile.modelData.title
-                                    font.pixelSize: Theme.bodyPx
-                                    font.bold: true
-                                }
-                                Ink {
-                                    width: parent.width
-                                    text: tile.modelData.artist
-                                    color: Theme.muted
-                                    font.pixelSize: Theme.smallPx
-                                }
-                            }
-                        }
-                        HoverHandler {
-                            id: tileHover
-                            cursorShape: Qt.PointingHandCursor
-                        }
-                        TapHandler {
-                            onTapped: win.send("play", tile.modelData)
-                        }
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
-                            onTapped: (eventPoint) => win.showSongMenu(tile.modelData, eventPoint.scenePosition.x, eventPoint.scenePosition.y)
-                        }
-                    }
-                }
-            }
-        }
         // Shelves
         Shelf {
             title: "Songs you may like"
@@ -832,6 +714,124 @@ Item {
                                     radius: 6
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+        // Quick access: recently played
+        Column {
+            width: parent.width
+            spacing: Theme.s3
+            Ink {
+                text: "Recently played"
+                font.pixelSize: Theme.sectionPx
+                font.bold: true
+            }
+            Card {
+                width: parent.width
+                height: 64
+                radius: Theme.rCard
+                shadowed: false
+                visible: scroll.recentTiles.length === 0
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: Theme.s3
+                    spacing: Theme.s3
+                    Image {
+                        source: "qrc:/icons/history.svg"
+                        sourceSize: Qt.size(44, 44)
+                        Layout.preferredWidth: 22
+                        Layout.preferredHeight: 22
+                    }
+                    Ink {
+                        Layout.fillWidth: true
+                        text: "Songs you play show up here for quick access."
+                        color: Theme.muted
+                    }
+                    Act {
+                        text: "Search"
+                        glyph: "search"
+                        outlined: true
+                        onClicked: win.focusSearch()
+                    }
+                }
+            }
+            Grid {
+                id: recentGrid
+                visible: scroll.recentTiles.length > 0
+                width: parent.width
+                columns: scroll.recentCols
+                columnSpacing: Theme.s3
+                rowSpacing: Theme.s2
+                Repeater {
+                    model: scroll.recentTiles
+                    Item {
+                        id: tile
+                        required property var modelData
+                        required property int index
+                        property bool keyControl: true
+                        width: (recentGrid.width - (scroll.recentCols - 1) * recentGrid.columnSpacing) / scroll.recentCols
+                        height: 54
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Play " + tile.modelData.title + " by " + tile.modelData.artist
+                        Keys.onSpacePressed: win.send("play", tile.modelData)
+                        Keys.onReturnPressed: win.send("play", tile.modelData)
+                        Keys.onEnterPressed: win.send("play", tile.modelData)
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: Theme.rButton
+                            color: tileHover.hovered || tile.activeFocus ? Theme.hover : Theme.inset
+                            border.width: tile.activeFocus ? 2 : 0
+                            border.color: Theme.mint
+                            Behavior on color {
+                                ColorAnimation {
+                                    duration: win.shortMs
+                                }
+                            }
+                        }
+                        Row {
+                            anchors.fill: parent
+                            anchors.leftMargin: Theme.s2
+                            anchors.rightMargin: Theme.s3
+                            spacing: Theme.s3
+                            Art {
+                                width: 40
+                                height: 40
+                                rounding: Theme.rSmall
+                                anchors.verticalCenter: parent.verticalCenter
+                                url: tile.modelData.cover || ""
+                                pattern: tile.index
+                            }
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - 40 - Theme.s3
+                                spacing: 0
+                                Ink {
+                                    width: parent.width
+                                    text: tile.modelData.title
+                                    font.pixelSize: Theme.bodyPx
+                                    font.bold: true
+                                }
+                                Ink {
+                                    width: parent.width
+                                    text: tile.modelData.artist
+                                    color: Theme.muted
+                                    font.pixelSize: Theme.smallPx
+                                }
+                            }
+                        }
+                        HoverHandler {
+                            id: tileHover
+                            cursorShape: Qt.PointingHandCursor
+                        }
+                        TapHandler {
+                            onTapped: win.send("play", tile.modelData)
+                        }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: (eventPoint) => win.showSongMenu(tile.modelData, eventPoint.scenePosition.x, eventPoint.scenePosition.y)
                         }
                     }
                 }

@@ -13,7 +13,10 @@ Use the commands in [README.md](README.md) to configure and build the `Nitrogen`
 ```sh
 cargo fmt --check
 cargo test --locked
+cargo clippy --locked --all-targets
 ```
+
+Run `cargo run --locked --example live` for online catalog and lyrics checks. Start the desktop executable with `--capture` from a writable directory to run a low-volume playback and UI walkthrough. It uses a separate preview profile, saves screenshots and logs under `captures/`, and exits after the walkthrough. The profile persists between runs. Availability of recordings and metadata varies by provider.
 
 With the application running, exercise search, playback and queue operations. Save selected tracks to a verified album, then restart and confirm the library persists. Check that likes and playlists have independent lifecycles. Check lyrics, unavailable results, reduced motion and the 32-band spectrum during playback.
 

@@ -18,6 +18,16 @@ Nitrogen is a Qt desktop music player for Windows, macOS and Linux. It uses Glyp
 
 ## Build and run
 
+Use Git, CMake 3.24 or newer, Ninja, stable Rust and a Qt 6.9 desktop kit with Quick, Quick Controls 2, SVG and Shader Tools. The first build downloads Corrosion and the locked Rust dependencies.
+
+On Windows install Visual Studio 2022 Build Tools with Desktop development with C++ and the Microsoft Edge WebView2 Runtime for YouTube widgets. Run these commands in an x64 Native Tools Command Prompt, adjusting the Qt path to your installation.
+
+```bat
+set "CMAKE_PREFIX_PATH=C:\Qt\6.9.3\msvc2022_64"
+set "PATH=%CMAKE_PREFIX_PATH%\bin;%PATH%"
+rustup toolchain install stable-x86_64-pc-windows-msvc
+```
+
 Install the platform prerequisites in [BUILD.md](BUILD.md). On Windows, `run.bat` from the repository root sets up the MSVC and Qt environment, builds incrementally and launches the app (`run.bat --skip-build` launches the existing build). Or, from the repository root, use a fresh build directory and run from the x64 Native Tools Command Prompt with Qt’s `bin` on PATH and `CMAKE_PREFIX_PATH` pointing to the Qt kit.
 
 ```bat
@@ -27,13 +37,25 @@ cmake --build build --target Nitrogen
 build\Nitrogen.exe
 ```
 
-On macOS or Linux, set `CMAKE_PREFIX_PATH` to the directory of the Qt 6.9 kit and run the following.
+On Ubuntu or Debian install the ALSA headers and pkg-config, then select the Linux Qt kit.
+
+```sh
+sudo apt-get update
+sudo apt-get install -y build-essential git cmake ninja-build libasound2-dev pkg-config libgl1-mesa-dev libxkbcommon-dev
+export CMAKE_PREFIX_PATH="$HOME/Qt/6.9.3/gcc_64"
+```
+
+On macOS install the Xcode Command Line Tools, CMake and Ninja, then run `export CMAKE_PREFIX_PATH="$HOME/Qt/6.9.3/macos"`. Adjust the kit path for the installed version. On either Unix platform run these commands from the repository root.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target Nitrogen
 ```
 
-On Linux, launch `./build/Nitrogen`. On macOS, launch `open build/Nitrogen.app` if built as an app bundle, or run `./build/Nitrogen` for a standalone executable.
+On Linux, launch `./build/Nitrogen`. On macOS, launch `open build/Nitrogen.app`.
+
+## Saving music
+
+Choose **Alb** on a track to save it. Open its album to see just the tracks you selected. **Show all songs** reveals the verified release. Select Alb again to remove a track. When the last selection is removed, the card disappears. Tracks without a verified release keep their own card. The heart saves a like independently.
 
 Your library is stored as `library.json` in Qt’s per-user application data directory. The playback session is kept beside it as `session.json`. Both are written atomically.
