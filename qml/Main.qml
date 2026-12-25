@@ -1,4 +1,4 @@
-import QtQuick
+﻿import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtCore
@@ -740,7 +740,7 @@ ApplicationWindow {
             anchors.top: parent.top
             anchors.topMargin: win.gap
             anchors.horizontalCenter: parent.horizontalCenter
-            width: Math.min(900, parent.width - Theme.s12)
+            width: parent.width
         }
         Panel {
             id: rail

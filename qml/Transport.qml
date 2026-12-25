@@ -1,10 +1,10 @@
-import QtQuick
+﻿import QtQuick
 import QtQuick.Layouts
 
 // Floating capsule with three aligned columns: now playing, transport and seek, actions and volume.
 Panel {
     id: bar
-    height: 96
+    height: 80
     borderRadius: Theme.rCapsule
     property bool playing: win.playback.status === "Playing"
     property real savedVolume: 0.6
@@ -12,8 +12,8 @@ Panel {
         anchors.fill: parent
         anchors.leftMargin: Theme.s3
         anchors.rightMargin: Theme.s4
-        anchors.topMargin: 10
-        anchors.bottomMargin: 10
+        anchors.topMargin: 4
+        anchors.bottomMargin: 4
         spacing: Theme.s4
         Row {
             id: songCol
@@ -24,8 +24,8 @@ Panel {
             spacing: Theme.s3
             Item {
                 id: coverWrap
-                width: 64
-                height: 64
+                width: 60
+                height: 60
                 anchors.verticalCenter: parent.verticalCenter
                 scale: coverHover.hovered && !coverTap.pressed ? 1.04 : coverTap.pressed ? 0.96 : 1
                 Behavior on scale {
@@ -53,9 +53,9 @@ Panel {
                     }
                     Image {
                         anchors.centerIn: parent
-                        width: 22
-                        height: 22
-                        sourceSize: Qt.size(44, 44)
+                        width: 20
+                        height: 20
+                        sourceSize: Qt.size(40, 40)
                         source: "qrc:/icons/maximize-2.svg"
                     }
                 }
@@ -153,7 +153,7 @@ Panel {
             spacing: 0
             Item {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 44
+                Layout.preferredHeight: 40
                 Row {
                     anchors.centerIn: parent
                     spacing: Theme.s1
@@ -181,9 +181,9 @@ Panel {
                         Image {
                             anchors.centerIn: parent
                             source: "qrc:/icons/play.svg"
-                            width: 22
-                            height: 22
-                            sourceSize: Qt.size(44, 44)
+                            width: 20
+                            height: 20
+                            sourceSize: Qt.size(40, 40)
                             scale: 1 - playButton.transition * .4
                             opacity: 1 - playButton.transition
                             rotation: playButton.transition * 65
@@ -191,18 +191,18 @@ Panel {
                         Image {
                             anchors.centerIn: parent
                             source: "qrc:/icons/pause.svg"
-                            width: 22
-                            height: 22
-                            sourceSize: Qt.size(44, 44)
+                            width: 20
+                            height: 20
+                            sourceSize: Qt.size(40, 40)
                             scale: .6 + playButton.transition * .4
                             opacity: playButton.transition
                             rotation: (playButton.transition - 1) * 65
                         }
                         primary: true
                         circle: true
-                        implicitWidth: 42
-                        implicitHeight: 42
-                        size: 21
+                        implicitWidth: 40
+                        implicitHeight: 40
+                        size: 20
                         enabled: !!win.now
                         hint: win.playback.status === "Failed" ? "Retry play" : bar.playing ? "Pause (Space)" : "Play (Space)"
                         onClicked: win.send("toggle")
@@ -264,7 +264,7 @@ Panel {
             spacing: 0
             Item {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 44
+                Layout.preferredHeight: 40
                 RowLayout {
                     anchors.fill: parent
                     spacing: Theme.s1
