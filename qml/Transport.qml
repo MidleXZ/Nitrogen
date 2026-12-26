@@ -91,12 +91,21 @@ Panel {
                             if (win.moving) incoming.restart()
                         }
                     }
-                    NumberAnimation { id: incoming; target: title; property: "y"; from: Theme.s3; to: 0; duration: Theme.transitionMs; easing.type: Easing.OutCubic }
+                    NumberAnimation { id: incoming; target: title; property: "y"; from: Theme.s3; to: 0; duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.OutCubic }
                     SequentialAnimation {
                         id: glide
                         NumberAnimation { target: title; property: "x"; to: -marquee.travel; duration: Math.max(1000, marquee.travel * 23); easing.type: Easing.InOutSine }
                         PauseAnimation { duration: Theme.pulseMs }
-                        NumberAnimation { target: title; property: "x"; to: 0; duration: Theme.transitionMs }
+                        NumberAnimation { target: title; property: "x"; to: 0; duration: win.moving ? Theme.transitionMs : 0 }
+                    }
+                    Connections {
+                        target: win
+                        function onMovingChanged() {
+                            if (!win.moving) {
+                                glide.stop();
+                                title.x = 0;
+                            }
+                        }
                     }
                     TapHandler { enabled: !!win.now; onTapped: win.openNow(art) }
                     HoverHandler {
@@ -162,7 +171,8 @@ Panel {
                                     y: Math.min(-2, band.height - peak - 2)
                                     property real peak: band.height
                                     Behavior on peak {
-                                        NumberAnimation { duration: Theme.pageMs; easing.type: Easing.OutQuad }
+                                        enabled: win.moving
+                                        NumberAnimation { duration: win.moving ? Theme.pageMs : 0; easing.type: Easing.OutQuad }
                                     }
                                 }
                                 Behavior on height {

@@ -27,7 +27,7 @@ ApplicationWindow {
     readonly property int shortMs: prefs.reduce ? 0 : Theme.hoverMs
     readonly property int pageMs: prefs.reduce ? 0 : Theme.pageMs
     readonly property int slowMs: prefs.reduce ? 0 : Theme.slowMs
-    readonly property bool moving: !prefs.reduce && visibility !== Window.Minimized && visible
+    readonly property bool moving: !prefs.reduce && visible && visibility !== Window.Minimized && visibility !== Window.Hidden
     readonly property int gap: width >= 1800 ? Theme.s12 : width >= 1200 ? Theme.s8 : Theme.s4
     readonly property int pad: Theme.s4
     readonly property var names: ["Sunrise", "Horizon", "Beam", "Band", "Sun", "Aurora", "Tide", "Dunes", "Orbit", "Ripple", "Constellation", "Rain", "Ridgeline", "Nebula", "Bloom"]
@@ -114,6 +114,20 @@ ApplicationWindow {
     property Item nowCover: null
     property rect coverTo: Qt.rect(0, 0, 0, 0)
     property bool coverFlying: false
+    property int flightToken: 0
+    property int landToken: 0
+    property int landTries: 0
+    property var albDropSong: null
+    property point albDropTo: Qt.point(0, 0)
+    function stopFlights() {
+        flightToken++;
+        landToken++;
+        landTimer.stop();
+        coverFlight.stop();
+        albDropAnim.stop();
+        coverFlying = false;
+        albDropSong = null;
+    }
     function bringMain() {
         if (visibility === Window.Minimized)
             showNormal();
@@ -135,20 +149,37 @@ ApplicationWindow {
             });
         if (!from)
             return;
+        const token = ++flightToken;
         flying.url = source.url;
         flying.x = from.x;
         flying.y = from.y;
         flying.width = source.width;
         coverFlying = true;
         Qt.callLater(() => {
-            if (page !== "Now" || !nowCover) {
-                coverFlying = false;
+            if (token !== flightToken || page !== "Now" || !nowCover || !moving) {
+                if (token === flightToken)
+                    coverFlying = false;
                 return;
             }
             const to = nowCover.mapToItem(contentItem, 0, 0);
             coverTo = Qt.rect(to.x, to.y, nowCover.width, nowCover.width);
             coverFlight.restart();
         });
+    }
+    function dropAlb(song, source) {
+        if (!song || !source || !moving)
+            return;
+        const p = source.mapToItem(win.contentItem, source.width / 2, source.height / 2);
+        const r = rail.mapToItem(win.contentItem, rail.width / 2, rail.height - 42);
+        albDropAnim.stop();
+        albDropSong = song;
+        albFlying.width = 56;
+        albFlying.height = 56;
+        albFlying.opacity = 1;
+        albFlying.x = p.x - 28;
+        albFlying.y = p.y - 28;
+        albDropTo = Qt.point(r.x, r.y);
+        albDropAnim.start();
     }
     property color coverTone: Theme.mint
     property color coverDeep: Theme.blueDeep
@@ -251,6 +282,8 @@ ApplicationWindow {
         if (!song) return
         const adding = !albed(song)
         send("alb", song)
+        if (adding)
+            dropAlb(song, source)
         win.toast(adding ? "Added to your Alb's" : "Removed from your Alb's", "alb", song)
     }
     function albed(s) {
@@ -268,6 +301,7 @@ ApplicationWindow {
         if (target !== "Now") focusMode = false
         if (page === target)
             return;
+        stopFlights();
         if (target === "Home" || target === "Library")
             history = [];
         else if (history[history.length - 1] === target)
@@ -355,25 +389,36 @@ ApplicationWindow {
         go("Artist");
     }
     function openAlbum(a, cover) {
-        if (cover && moving) {
-            const pt = cover.mapToItem(contentItem, 0, 0);
-            flying.x = pt.x;
-            flying.y = pt.y;
-            flying.width = cover.width;
-            flying.url = cover.url;
-            flight.restart();
-        }
+        const pt = cover && moving ? cover.mapToItem(contentItem, 0, 0) : null;
+        const from = pt ? {
+            x: pt.x,
+            y: pt.y,
+            width: cover.width,
+            url: cover.url
+        } : null;
+        stopFlights();
         foundAlbum = null
         albumKey = a.key;
         selectedSong = a.songs[0].id;
         expanded = false;
         go("Album");
+        if (!from || page !== "Album" || !moving)
+            return;
+        const token = ++flightToken;
+        flying.url = from.url;
+        flying.x = from.x;
+        flying.y = from.y;
+        flying.width = from.width;
+        coverFlying = true;
+        landTries = 0;
+        landToken = token;
+        landTimer.restart();
     }
     Art {
         id: flying
         z: 100
         height: width
-        visible: flight.running || win.coverFlying
+        visible: win.coverFlying
         ParallelAnimation {
             id: coverFlight
             onFinished: win.coverFlying = false
@@ -381,59 +426,123 @@ ApplicationWindow {
                 target: flying
                 property: "x"
                 to: win.coverTo.x
-                duration: 320
+                duration: Theme.flightMs
                 easing.type: Easing.OutCubic
             }
             NumberAnimation {
                 target: flying
                 property: "y"
                 to: win.coverTo.y
-                duration: 320
+                duration: Theme.flightMs
                 easing.type: Easing.OutCubic
             }
             NumberAnimation {
                 target: flying
                 property: "width"
                 to: win.coverTo.width
-                duration: 320
-                easing.type: Easing.OutCubic
-            }
-        }
-        ParallelAnimation {
-            id: flight
-            NumberAnimation {
-                target: flying
-                property: "x"
-                to: frame.x + body.x + screen.x + win.pad + 40
-                duration: 310
-                easing.type: Easing.OutCubic
-            }
-            NumberAnimation {
-                target: flying
-                property: "y"
-                to: frame.y + body.y + screen.y + win.pad
-                duration: 310
-                easing.type: Easing.OutCubic
-            }
-            NumberAnimation {
-                target: flying
-                property: "width"
-                to: 112
-                duration: 310
+                duration: Theme.flightMs
                 easing.type: Easing.OutCubic
             }
         }
     }
-    onPageChanged: if (moving)
-        changePage.restart()
+    Timer {
+        id: landTimer
+        interval: 24
+        repeat: true
+        onTriggered: {
+            if (landToken !== flightToken || win.page !== "Album" || !win.moving) {
+                stop();
+                if (landToken === flightToken)
+                    win.coverFlying = false;
+                return;
+            }
+            const target = win.screenItem?.coverItem;
+            win.landTries++;
+            if (target && target.width > 0) {
+                const to = target.mapToItem(win.contentItem, 0, 0);
+                win.coverTo = Qt.rect(to.x, to.y, target.width, target.width);
+                stop();
+                coverFlight.restart();
+            } else if (win.landTries > 24) {
+                stop();
+                win.coverFlying = false;
+            }
+        }
+    }
+    Art {
+        id: albFlying
+        z: 104
+        width: 56
+        height: width
+        rounding: Theme.rSmall
+        visible: albDropAnim.running
+        url: win.albDropSong?.cover || ""
+    }
+    ParallelAnimation {
+        id: albDropAnim
+        onFinished: win.albDropSong = null
+        NumberAnimation {
+            target: albFlying
+            property: "x"
+            to: win.albDropTo.x - 9
+            duration: Theme.dropMs + 50
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: albFlying
+            property: "y"
+            to: win.albDropTo.y - 9
+            duration: Theme.dropMs
+            easing.type: Easing.InCubic
+        }
+        NumberAnimation {
+            target: albFlying
+            property: "width"
+            from: 56
+            to: 18
+            duration: Theme.dropMs
+            easing.type: Easing.InCubic
+        }
+        SequentialAnimation {
+            NumberAnimation {
+                target: albFlying
+                property: "opacity"
+                from: 1
+                to: 1
+                duration: Theme.dropMs - 170
+            }
+            NumberAnimation {
+                target: albFlying
+                property: "opacity"
+                from: 1
+                to: 0
+                duration: 190
+            }
+        }
+    }
+    onPageChanged: {
+        if (moving)
+            changePage.restart();
+        else {
+            changePage.stop();
+            shift.x = 0;
+            screen.opacity = 1;
+        }
+    }
+    onMovingChanged: if (!moving) {
+        stopFlights();
+        changePage.stop();
+        shift.x = 0;
+        screen.opacity = 1;
+    }
     ParallelAnimation {
         id: changePage
         NumberAnimation {
             target: shift
             property: "x"
-            from: 24
+            from: Theme.slidePx
             to: 0
-            duration: 300
+            duration: win.pageMs
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
@@ -441,7 +550,7 @@ ApplicationWindow {
             property: "opacity"
             from: 0
             to: 1
-            duration: 280
+            duration: win.moving ? Theme.pageMs - 60 : 0
             easing.type: Easing.OutCubic
         }
     }
@@ -587,7 +696,7 @@ ApplicationWindow {
         id: searchPanel
         z: 61
         width: Math.min(titlebar.maxSearchWidth, search.activeFocus ? 580 : Math.min(440, win.width * 0.4))
-        Behavior on width { enabled: win.moving; NumberAnimation { duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+        Behavior on width { enabled: win.moving; NumberAnimation { duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.OutCubic } }
         height: titlebar.searchHeight
         anchors.horizontalCenter: parent.horizontalCenter
         y: (titlebar.height - height) / 2
@@ -729,7 +838,7 @@ ApplicationWindow {
             id: transport
             opacity: win.quiet ? 0 : 1
             enabled: !win.quiet
-            Behavior on opacity { NumberAnimation { duration: Theme.transitionMs } }
+            Behavior on opacity { NumberAnimation { duration: win.moving ? Theme.transitionMs : 0 } }
             anchors.top: parent.top
             anchors.topMargin: Theme.s2
             anchors.horizontalCenter: parent.horizontalCenter
@@ -739,7 +848,7 @@ ApplicationWindow {
             id: rail
             opacity: win.quiet ? 0 : 1
             enabled: !win.quiet
-            Behavior on opacity { NumberAnimation { duration: Theme.transitionMs } }
+            Behavior on opacity { NumberAnimation { duration: win.moving ? Theme.transitionMs : 0 } }
             anchors.right: parent.right
             anchors.verticalCenter: body.verticalCenter
             width: 76
@@ -949,14 +1058,14 @@ ApplicationWindow {
             Behavior on y {
                 enabled: win.moving
                 NumberAnimation {
-                    duration: 220
+                    duration: Theme.transitionMs
                     easing.type: Easing.OutCubic
                 }
             }
         }
         Behavior on opacity {
             NumberAnimation {
-                duration: win.moving ? 220 : 0
+                duration: win.moving ? Theme.transitionMs : 0
                 easing.type: Easing.OutCubic
             }
         }

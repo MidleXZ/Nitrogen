@@ -153,7 +153,12 @@ int main(int argc, char **argv) {
     const bool capture = app.arguments().contains("--capture");
     if (capture) {
         QStandardPaths::setTestModeEnabled(true);
-        app.setApplicationName("NitrogenPreview");
+        // A numbered profile lets several review runs work side by side.
+        QString profile = "NitrogenPreview";
+        for (const auto &arg : app.arguments())
+            if (arg.startsWith("--profile="))
+                profile += "-" + QString::number(arg.mid(10).toInt());
+        app.setApplicationName(profile);
         QDir().mkpath("captures");
         QFile::remove("captures/report.txt");
         logFile = new QFile("captures/qml.log");

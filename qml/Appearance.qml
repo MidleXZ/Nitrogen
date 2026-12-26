@@ -148,8 +148,20 @@ Item {
                     options: ["Appearance", "Background", "Motion", "Playback"]
                     current: settingsRoot.tab
                     onPicked: index => {
+                        if (index === settingsRoot.tab)
+                            return;
+                        contentLoader.opacity = win.moving ? 0 : 1;
                         settingsRoot.tab = index;
                         viewport.contentY = 0;
+                    }
+                    Connections {
+                        target: win
+                        function onMovingChanged() {
+                            if (!win.moving) {
+                                tabReveal.stop();
+                                contentLoader.opacity = 1;
+                            }
+                        }
                     }
                 }
                 Flickable {
@@ -172,6 +184,21 @@ Item {
                         id: contentLoader
                         width: viewport.width - Theme.s3
                         sourceComponent: settingsRoot.tab === 0 ? appearancePage : settingsRoot.tab === 1 ? backgroundPage : settingsRoot.tab === 2 ? motionPage : playbackPage
+                        onLoaded: {
+                            if (win.moving && opacity < 1)
+                                tabReveal.restart();
+                            else
+                                opacity = 1;
+                        }
+                    }
+                    NumberAnimation {
+                        id: tabReveal
+                        target: contentLoader
+                        property: "opacity"
+                        from: 0
+                        to: 1
+                        duration: win.moving ? Theme.transitionMs : 0
+                        easing.type: Easing.OutCubic
                     }
                 }
             }

@@ -94,6 +94,7 @@ ColumnLayout {
                         id: release
                         anchors.fill: parent
                         visible: tracks.collection || tracks.performer
+                        opacity: win.coverFlying ? 0 : 1
                         rounding: tracks.performer ? width / 2 : Theme.rCard
                         url: (tracks.collection ? win.album?.songs[0]?.cover || win.album?.all[0]?.cover : tracks.items[0]?.cover) || ""
                     }
@@ -145,14 +146,8 @@ ColumnLayout {
                 queued: tracks.queued
                 playlist: tracks.list
                 quiet: tracks.canExpand && win.expanded && !win.albed(modelData)
-                Component.onCompleted: if (win.moving && tracks.collection) { opacity = 0; reveal.start() }
-                SequentialAnimation {
-                    id: reveal
-                    PauseAnimation { duration: Math.min(8, index) * 22 }
-                    ParallelAnimation {
-                        NumberAnimation { target: track; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs }
-                    }
-                }
+                entrance: tracks.collection
+                entranceIndex: index
             }
             footer: Column {
                 width: rows.width - Theme.s3

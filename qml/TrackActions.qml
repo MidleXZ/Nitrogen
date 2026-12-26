@@ -30,12 +30,18 @@ Row {
         onClicked: {
             const liking = !win.liked(controls.song);
             win.send("like", controls.song);
-            if (liking && win.moving)
+            if (liking && win.moving) {
                 pop.restart();
+                burst.fire();
+            }
             if (liking)
                 win.toast("Added to Liked Songs", "like", controls.song);
             else
                 win.toast("Removed from Liked Songs", "like", controls.song);
+        }
+        DotBurst {
+            id: burst
+            anchors.centerIn: parent
         }
         SequentialAnimation {
             id: pop
@@ -69,14 +75,7 @@ Row {
             controls.focusedChild = alb;
         else if (controls.focusedChild === alb)
             controls.focusedChild = null;
-        onClicked: {
-            const adding = !win.albed(controls.song);
-            win.send("alb", controls.song);
-            if (adding)
-                win.toast("Added to your Alb's", "alb", controls.song);
-            else
-                win.toast("Removed from your Alb's", "alb", controls.song);
-        }
+        onClicked: win.toggleAlb(controls.song, alb)
     }
     Act {
         id: add

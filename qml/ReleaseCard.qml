@@ -49,7 +49,7 @@ FocusScope {
         width: parent.width
         height: width
         y: (card.stacked ? Theme.s4 : Theme.s2) - (card.hot && win.moving ? Theme.s1 : 0)
-        Behavior on y { NumberAnimation { duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+        Behavior on y { enabled: win.moving; NumberAnimation { duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.OutCubic } }
         RectangularShadow {
             anchors.fill: parent
             radius: card.round
@@ -105,7 +105,7 @@ FocusScope {
             anchors.rightMargin: Theme.s3
             y: parent.height - height - Theme.s3 + (card.hot || !win.moving ? 0 : Theme.s4)
             onClicked: card.play()
-            Behavior on y { NumberAnimation { duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+            Behavior on y { enabled: win.moving; NumberAnimation { duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.OutCubic } }
             Behavior on opacity { NumberAnimation { duration: win.shortMs } }
         }
     }

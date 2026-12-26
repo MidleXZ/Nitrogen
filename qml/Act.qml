@@ -26,6 +26,7 @@ Button {
     focusPolicy: Qt.StrongFocus
     scale: popScale * (!win.moving ? 1 : down ? 0.95 : (hovered && enabled) ? 1.03 : 1)
     Behavior on scale {
+        enabled: win.moving
         SpringAnimation {
             spring: Theme.spring
             damping: Theme.damping

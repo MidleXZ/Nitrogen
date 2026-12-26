@@ -314,10 +314,21 @@ Item {
                                     hoverEnabled: true
                                     onClicked: root.openEntry(entry, sleeve)
                                     background: Rectangle {
+                                        id: lineBg
                                         radius: Theme.rButton
                                         color: line.hovered ? Theme.hover : Theme.clear
                                         border.width: line.visualFocus ? 2 : 0
                                         border.color: Theme.mint
+                                        HoverHandler { id: lineHover; cursorShape: Qt.PointingHandCursor }
+                                        HoverLight {
+                                            anchors.fill: parent
+                                            visible: opacity > 0.01
+                                            corner: Theme.rButton
+                                            strength: 0.36
+                                            opacity: line.hovered ? 1 : 0
+                                            pointer: Qt.vector2d(lineHover.point.position.x / Math.max(1, lineBg.width), lineHover.point.position.y / Math.max(1, lineBg.height))
+                                            Behavior on opacity { NumberAnimation { duration: win.shortMs } }
+                                        }
                                     }
                                     contentItem: RowLayout {
                                         spacing: Theme.s3
@@ -337,12 +348,22 @@ Item {
             }
         }
     }
-    onGridModeChanged: switchView.restart()
+    onGridModeChanged: if (win.moving) switchView.restart()
+    Connections {
+        target: win
+        function onMovingChanged() {
+            if (!win.moving) {
+                switchView.stop();
+                scroll.opacity = 1;
+                scroll.scale = 1;
+            }
+        }
+    }
     onFilterChanged: scroll.positionViewAtBeginning()
     ParallelAnimation {
         id: switchView
-        NumberAnimation { target: scroll; property: "opacity"; from: 0.2; to: 1; duration: Theme.transitionMs }
-        NumberAnimation { target: scroll; property: "scale"; from: win.moving ? 0.99 : 1; to: 1; duration: Theme.transitionMs }
+        NumberAnimation { target: scroll; property: "opacity"; from: win.moving ? 0.2 : 1; to: 1; duration: win.moving ? Theme.transitionMs : 0 }
+        NumberAnimation { target: scroll; property: "scale"; from: win.moving ? 0.99 : 1; to: 1; duration: win.moving ? Theme.transitionMs : 0 }
     }
     Popup {
         id: sortMenu

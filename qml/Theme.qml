@@ -90,6 +90,10 @@ QtObject {
     readonly property int pageMs: 380
     readonly property int slidePx: 24
     readonly property int slowMs: pageMs
+    readonly property int staggerMs: 28
+    readonly property int flightMs: 320
+    readonly property int dropMs: 470
+    readonly property int burstMs: 520
 
     // Shadows: wide and soft.
     readonly property color shadow: "#52010B19"

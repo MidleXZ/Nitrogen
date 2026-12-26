@@ -48,6 +48,15 @@ Item {
     onWidthChanged: Qt.callLater(alignNow)
     onHeightChanged: Qt.callLater(alignNow)
     Component.onCompleted: Qt.callLater(alignNow)
+    Connections {
+        target: win
+        function onMovingChanged() {
+            if (!win.moving) {
+                follow.stop();
+                Qt.callLater(view.alignNow);
+            }
+        }
+    }
 
     Flickable {
         id: flick
@@ -121,7 +130,7 @@ Item {
                         font.weight: row.active ? Font.Bold : Font.Medium
                         scale: row.active && win.moving ? 1.035 : 1
                         transformOrigin: Item.Left
-                        Behavior on scale { NumberAnimation { duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+                        Behavior on scale { enabled: win.moving; NumberAnimation { duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.OutCubic } }
                         text: row.modelData.text || ""
                         color: row.active ? Theme.mint : rowHover.hovered ? Theme.ink : row.index < view.current ? Theme.faint : Theme.muted
                         Behavior on color {

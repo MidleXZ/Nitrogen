@@ -11,6 +11,8 @@ FocusScope {
     property bool numbered: false
     property bool quiet: false
     property bool dense: false
+    property bool entrance: false
+    property int entranceIndex: 0
     readonly property bool current: queued ? win.playback.index === position : win.now?.id === song.id
     readonly property bool playing: current && win.playback.status === "Playing"
     readonly property bool hot: pointer.hovered || activeFocus
@@ -38,6 +40,24 @@ FocusScope {
             event.accepted = true
         }
     }
+    Component.onCompleted: if (entrance && win.moving) {
+        opacity = 0;
+        arrival.restart();
+    }
+    SequentialAnimation {
+        id: arrival
+        PauseAnimation { duration: Math.min(8, Math.max(0, row.entranceIndex)) * Theme.staggerMs }
+        NumberAnimation { target: row; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic }
+    }
+    Connections {
+        target: win
+        function onMovingChanged() {
+            if (!win.moving && arrival.running) {
+                arrival.stop();
+                row.opacity = 1;
+            }
+        }
+    }
     Rectangle {
         anchors.fill: parent
         radius: Theme.rButton
@@ -45,6 +65,15 @@ FocusScope {
         border.width: row.activeFocus ? 2 : 0
         border.color: Theme.mint
         Behavior on color { ColorAnimation { duration: win.shortMs } }
+        HoverLight {
+            anchors.fill: parent
+            visible: opacity > 0.01
+            corner: Theme.rButton
+            strength: row.current ? 0.26 : 0.38
+            opacity: pointer.hovered ? 1 : 0
+            pointer: Qt.vector2d(pointer.point.position.x / Math.max(1, row.width), pointer.point.position.y / Math.max(1, row.height))
+            Behavior on opacity { NumberAnimation { duration: win.shortMs } }
+        }
         TapHandler { onTapped: row.play() }
     }
     HoverHandler { id: pointer; cursorShape: Qt.PointingHandCursor }

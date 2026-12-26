@@ -79,6 +79,10 @@ Window {
                             height: parent.height
                             radius: parent.radius
                             width: parent.width * Math.max(0, Math.min(1, win.playback.duration ? (win.playback.position || 0) / win.playback.duration : 0))
+                            Behavior on width {
+                                enabled: win.moving
+                                NumberAnimation { duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.Linear }
+                            }
                             color: Theme.mint
                         }
                     }

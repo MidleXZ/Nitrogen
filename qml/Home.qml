@@ -20,6 +20,37 @@ Item {
         return first.concat(later)
     }
     property date now: new Date()
+    readonly property var blocks: [greeting, spotlight, jump, picks, albs, likedStrip, genres, gemsCol, history]
+    function settleBlocks() {
+        enter.stop();
+        for (const block of blocks)
+            if (block)
+                block.opacity = 1;
+    }
+    Connections {
+        target: win
+        function onMovingChanged() { if (!win.moving) home.settleBlocks(); }
+    }
+    Component.onCompleted: {
+        if (!win.moving)
+            return;
+        for (const block of blocks)
+            if (block)
+                block.opacity = 0;
+        enter.start();
+    }
+    ParallelAnimation {
+        id: enter
+        SequentialAnimation { PauseAnimation { duration: 0 } NumberAnimation { target: greeting; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 1 } NumberAnimation { target: spotlight; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 2 } NumberAnimation { target: jump; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 3 } NumberAnimation { target: picks; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 4 } NumberAnimation { target: albs; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 5 } NumberAnimation { target: likedStrip; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 6 } NumberAnimation { target: genres; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 7 } NumberAnimation { target: gemsCol; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 8 } NumberAnimation { target: history; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+    }
     Timer { interval: 60000; running: home.visible; repeat: true; onTriggered: home.now = new Date() }
     ScrollPage {
         id: scroll
@@ -30,6 +61,7 @@ Item {
             width: scroll.width - Theme.s3
             spacing: Theme.s6
             Ink {
+                id: greeting
                 height: Theme.titleLine
                 font.pixelSize: Theme.titlePx
                 font.bold: true
@@ -157,10 +189,21 @@ Item {
                             Accessible.name: modelData.title + ", " + modelData.artist
                             onClicked: win.send("play", modelData)
                             background: Rectangle {
+                                id: quickBg
                                 radius: Theme.rButton
                                 color: quick.down ? Theme.pressed : quick.hovered ? Theme.hover : Theme.inset
                                 border.width: quick.visualFocus ? 2 : 0
                                 border.color: Theme.mint
+                                HoverHandler { id: quickHover; cursorShape: Qt.PointingHandCursor }
+                                HoverLight {
+                                    anchors.fill: parent
+                                    visible: opacity > 0.01
+                                    corner: Theme.rButton
+                                    strength: 0.36
+                                    opacity: quick.hovered ? 1 : 0
+                                    pointer: Qt.vector2d(quickHover.point.position.x / Math.max(1, quickBg.width), quickHover.point.position.y / Math.max(1, quickBg.height))
+                                    Behavior on opacity { NumberAnimation { duration: win.shortMs } }
+                                }
                             }
                             Art { x: Theme.s1; y: x; width: 56; height: width; rounding: Theme.rSmall; url: quick.modelData.cover || "" }
                             Column {
@@ -176,8 +219,9 @@ Item {
                 }
             }
             Shelf { id: picks; title: "Songs you may like"; items: home.others; loading: win.feed.busy && !!home.hero }
-            Shelf { title: "Your Alb's"; items: win.library.albums; albums: true }
+            Shelf { id: albs; title: "Your Alb's"; items: win.library.albums; albums: true }
             Rectangle {
+                id: likedStrip
                 width: parent.width
                 height: 104
                 radius: Theme.rCard
@@ -227,7 +271,7 @@ Item {
                                     anchors.fill: parent
                                     kind: genre.index
                                     tint: Theme.blueJade[genre.index][1]
-                                    animated: genre.hovered
+                                    animated: genre.hovered && win.moving && prefs.animateBackground
                                 }
                                 Rectangle {
                                     anchors.fill: parent
@@ -245,6 +289,7 @@ Item {
                 }
             }
             Column {
+                id: gemsCol
                 width: parent.width
                 spacing: Theme.s3
                 SectionTitle { text: "Hidden Gems" }

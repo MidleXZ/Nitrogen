@@ -8,8 +8,33 @@ Item {
     readonly property alias lyricView: lyricPane
     property int tab: 0
     readonly property bool narrow: width < 960
-    Component.onCompleted: win.nowCover = big
+    readonly property var blocks: [top, identity, panel]
+    function settleBlocks() {
+        enter.stop();
+        for (const block of blocks)
+            if (block)
+                block.opacity = 1;
+    }
+    Connections {
+        target: win
+        function onMovingChanged() { if (!win.moving) root.settleBlocks(); }
+    }
+    Component.onCompleted: {
+        win.nowCover = big;
+        if (!win.moving)
+            return;
+        for (const block of blocks)
+            if (block)
+                block.opacity = 0;
+        enter.start();
+    }
     Component.onDestruction: if (win.nowCover === big) win.nowCover = null
+    ParallelAnimation {
+        id: enter
+        SequentialAnimation { PauseAnimation { duration: 0 } NumberAnimation { target: top; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs } NumberAnimation { target: identity; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 2 } NumberAnimation { target: panel; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+    }
     RowLayout {
         id: top
         anchors.left: parent.left

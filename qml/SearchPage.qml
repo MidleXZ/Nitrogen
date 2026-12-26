@@ -64,6 +64,31 @@ Item {
     property int filter: 0
     readonly property int heroSize: win.height < 800 ? 188 : 216
     readonly property var visibleSongs: filter === 0 ? rest : filter === 1 ? songs : []
+    readonly property var blocks: [headRow, chipsRow, scroller]
+    function settleBlocks() {
+        enter.stop();
+        for (const block of blocks)
+            if (block)
+                block.opacity = 1;
+    }
+    Connections {
+        target: win
+        function onMovingChanged() { if (!win.moving) root.settleBlocks(); }
+    }
+    Component.onCompleted: {
+        if (!win.moving)
+            return;
+        for (const block of blocks)
+            if (block)
+                block.opacity = 0;
+        enter.start();
+    }
+    ParallelAnimation {
+        id: enter
+        SequentialAnimation { PauseAnimation { duration: 0 } NumberAnimation { target: headRow; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs } NumberAnimation { target: chipsRow; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 2 } NumberAnimation { target: scroller; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+    }
     onTermChanged: {
         filter = 0
         scroller.contentY = 0
@@ -96,6 +121,7 @@ Item {
         anchors.fill: parent
         spacing: Theme.s4
         RowLayout {
+            id: headRow
             Layout.fillWidth: true
             spacing: Theme.s3
             Act { glyph: "arrow-left"; hint: "Back"; onClicked: win.back() }
@@ -109,6 +135,7 @@ Item {
             Act { glyph: "search"; hint: "Edit search"; onClicked: win.focusSearch() }
         }
         Row {
+            id: chipsRow
             spacing: Theme.s2
             visible: root.songs.length > 0
             Repeater {
@@ -247,6 +274,8 @@ Item {
                             width: stack.width
                             position: index
                             song: modelData
+                            entrance: true
+                            entranceIndex: index
                         }
                     }
                 }
