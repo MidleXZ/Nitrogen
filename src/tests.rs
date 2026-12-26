@@ -149,6 +149,7 @@ fn transfers_add_without_replacing_anything() {
         name: name.into(),
         songs,
         key: key.map(str::to_owned),
+        album: key.is_some(),
         ..Default::default()
     };
     let (a, b, c) = (song("First"), song("Second"), song("Third"));
@@ -185,6 +186,28 @@ fn transfers_add_without_replacing_anything() {
     let likes = db.likes.iter().map(|s| &s.title[..]).collect::<Vec<_>>();
     assert_eq!(likes, ["First", "Second"]);
     assert_eq!(db.lists.len(), 2);
+
+    // Copying an app again only adds what is new, also after the listener renamed the playlist.
+    let copied = |songs: Vec<Song>| {
+        let mine = transfer::List {
+            likes: true,
+            ..list("Liked", songs.clone(), None)
+        };
+        let theirs = transfer::List {
+            album: false,
+            ..list("Car", songs, Some("glyph:7"))
+        };
+        vec![mine, theirs]
+    };
+    db.receive(copied(vec![a.clone()]), false);
+    db.lists[2].name = "Road".into();
+    let done = db.receive(copied(vec![a, c]), false);
+    assert_eq!(
+        (&done[0]["kind"], &done[1]["name"]),
+        (&json!("likes"), &json!("Road"))
+    );
+    assert_eq!((db.likes.len(), db.lists.len()), (3, 3));
+    assert_eq!(db.lists[2].songs.len(), 2);
 }
 #[test]
 fn a_stopped_transfer_saves_nothing() {

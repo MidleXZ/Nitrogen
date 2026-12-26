@@ -5,6 +5,7 @@ Nitrogen is a Qt desktop music player for Windows, macOS and Linux. It uses Glyp
 - Search for music, choose a track and manage the playback queue.
 - Follow lyrics when available and watch the 32-band spectrum.
 - Save selected songs to your library. Songs are grouped when their album identity is verified.
+- Copy your liked songs and playlists straight from the Liner and Glyph desktop apps.
 - Transfer playlists, albums and songs from Spotify, Apple Music, Deezer, SoundCloud, Liner and Glyph with a public link.
 - Manage likes and playlists independently. Browse related recommendations, genres and hidden gems from a personalised Home with a hero pick, recently played tiles and horizontal shelves.
 - Choose from 15 live dither backgrounds or enable reduced motion for a static background.
@@ -62,7 +63,14 @@ Choose **Alb** on a track to save it. Open its album to see just the tracks you 
 
 ## Transferring music
 
-Open **Library**, choose **Transfer music** and paste one or more links. No account or password is needed. Playlists become new playlists or go to Liked Songs. An album joins your Alb's when its release is verified and becomes a playlist otherwise. Nitrogen reads titles, artists and artwork, never audio. It looks for each song when you play it, so a song that no source carries will not play.
+Open **Library** and choose **Transfer music**.
+
+**From Liner and Glyph:** if the app is on this computer, choose **Copy** beside its name. Liked songs join Liked Songs and playlists become playlists. Copy again at any time to add what is new. Nothing is removed or duplicated. Nitrogen reads the library files these apps keep, never their logins.
+
+- Liner lists the liked songs it has saved for offline use. Songs it has not saved yet are not copied.
+- Liner keeps the songs of playlists on its server. Public playlists are copied. Make a private one public in Liner before you copy it. You can make it private again afterwards.
+
+**From links:** paste one or more links. No account or password is needed. Playlists become new playlists or go to Liked Songs. An album joins your Alb's when its release is verified and becomes a playlist otherwise. Nitrogen reads titles, artists and artwork, never audio. It looks for each song when you play it, so a song that no source carries will not play.
 
 | Service | Links that work |
 | --- | --- |

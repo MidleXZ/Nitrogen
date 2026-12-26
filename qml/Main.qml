@@ -54,6 +54,7 @@ ApplicationWindow {
         })
     property var pending: []
     property var transfer: null
+    property var apps: []
     readonly property alias transferDialog: transferSheet
     property var genres: []
     property var artist: ({})

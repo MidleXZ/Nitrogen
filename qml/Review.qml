@@ -430,6 +430,30 @@ Item {
                 if (review.waits < 6) return
                 Qt.callLater(win.transferDialog.close)
             }
+            if (p === "TransferCopy") {
+                // Copies every app on this computer twice. The second time must change nothing.
+                const step = review.probeStep, app = win.apps[Math.floor(step / 4)]
+                if (step === 0 && !win.transferDialog.opened) win.transferDialog.open()
+                if (!app) return
+                if (step % 2 === 0) {
+                    win.transfer = null
+                    win.send("transfer", { app: app.name })
+                } else {
+                    if (!win.transferDialog.finished) return
+                    const now = JSON.stringify([win.library.likes.length, win.library.lists.map(l => [l.key, l.name, l.songs.length])])
+                    if (step % 4 === 1) {
+                        review.probe = now
+                        win.shot("copy-" + app.name)
+                        backend.report(JSON.stringify(win.transfer) + " " + now)
+                    } else if (now !== review.probe) {
+                        backend.report("FAIL copy again " + app.name + " " + now)
+                        Qt.quit()
+                    }
+                }
+                review.waits = 2
+                if (++review.probeStep < win.apps.length * 4) return
+                backend.report("PASS copy")
+            }
             if (p === "TransferRun") {
                 // A real transfer from five services, then playback of a song that arrived without a source.
                 if (review.probeStep === 0) {

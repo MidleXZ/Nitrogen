@@ -249,7 +249,7 @@ impl Library {
             list.songs.retain(|s| seen.insert(s.id.clone()));
             let count = list.songs.len();
             let mut key = Value::Null;
-            let kind = if to_likes {
+            let kind = if to_likes || list.likes {
                 let known = self
                     .likes
                     .iter()
@@ -258,7 +258,7 @@ impl Library {
                 list.songs.retain(|s| !known.contains(&s.id));
                 self.likes.extend(list.songs);
                 "likes"
-            } else if let Some(release) = list.key {
+            } else if let Some(release) = list.key.clone().filter(|_| list.album) {
                 key = json!(release);
                 // The whole release replaces songs that were waiting on their own.
                 self.albums.retain(|a| {
@@ -277,17 +277,28 @@ impl Library {
                 }
                 "album"
             } else {
-                self.serial += 1;
-                key = json!(self.serial.to_string());
+                let own = list.key.unwrap_or_else(|| {
+                    self.serial += 1;
+                    self.serial.to_string()
+                });
+                key = json!(own);
                 if list.name.is_empty() {
                     list.name = "Transferred playlist".into()
                 }
-                self.lists.push(Collection {
-                    key: self.serial.to_string(),
-                    name: list.name.chars().take(100).collect(),
-                    songs: list.songs,
-                    all: vec![],
-                });
+                // A playlist that was copied before only gains the songs it lacks.
+                if let Some(old) = self.lists.iter_mut().find(|l| l.key == own) {
+                    list.songs
+                        .retain(|s| !old.songs.iter().any(|x| x.id == s.id));
+                    old.songs.extend(list.songs);
+                    list.name = old.name.clone()
+                } else {
+                    self.lists.push(Collection {
+                        key: own,
+                        name: list.name.chars().take(100).collect(),
+                        songs: list.songs,
+                        all: vec![],
+                    })
+                }
                 "playlist"
             };
             done.push(
@@ -435,7 +446,7 @@ impl Store {
             }
         }
     }
-    /// Reads the pasted links in the background. Nothing is saved until all of them are read.
+    /// Reads the pasted links or an app on this computer in the background. Nothing is saved until all of them are read.
     fn start_transfer(&mut self, p: &Player, v: Value) {
         if self.read_only {
             return self.error("Your library could not be read, so nothing can be added to it.");
@@ -447,7 +458,7 @@ impl Store {
         self.transfer = Some(job.clone());
         self.event(
             "transfer",
-            json!({"busy":true,"step":"Opening links","at":0,"of":0}),
+            json!({"busy":true,"step":"Getting ready","at":0,"of":0}),
         );
         let (p, send) = (p.clone(), self.send.clone());
         thread::spawn(move || {
@@ -459,7 +470,10 @@ impl Store {
             };
             let to_likes = v["likes"] == true;
             let pasted = v["text"].as_str().unwrap_or_default();
-            let (mut lists, failed) = transfer::read(&p, pasted, &job, &say);
+            let (mut lists, failed) = match v["app"].as_str() {
+                Some(app) => transfer::copy(&p, app, &job, &say),
+                None => transfer::read(&p, pasted, &job, &say),
+            };
             for list in lists
                 .iter_mut()
                 .filter(|l| l.album && l.key.is_none() && !to_likes)
@@ -494,6 +508,11 @@ impl Store {
         }
         if action == "transfer" {
             return self.start_transfer(p, v);
+        }
+        if action == "apps" {
+            let tx = self.tx.clone();
+            thread::spawn(move || tx.send(("apps".into(), transfer::apps())));
+            return;
         }
         if action == "transferStop" {
             if let Some(job) = self.transfer.take() {

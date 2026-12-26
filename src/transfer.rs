@@ -1,12 +1,14 @@
-//! Reads public playlists, albums and songs from other music services. It needs no account and
-//! downloads no audio. Glyph's importers (github.com/glyphmusic/apps, MIT) mapped most formats.
+//! Reads public playlists, albums and songs from other music services, and the libraries that
+//! Liner and Glyph keep on this computer. It needs no account and downloads no audio. Glyph's importers (github.com/glyphmusic/apps, MIT) mapped most formats.
 use super::{json, thread, Player, Song, Value};
 use base64::Engine;
 use glyph_framework::{Hit, Lookup, ProviderError};
 use reqwest::{RequestBuilder, Url};
 use std::{
     collections::{HashMap, HashSet},
-    io::Read,
+    fs,
+    io::{Read, Write},
+    path::Path,
     sync::atomic::{AtomicBool, Ordering::Relaxed},
     time::{Duration, Instant},
 };
@@ -82,7 +84,9 @@ pub struct List {
     pub name: String,
     pub songs: Vec<Song>,
     pub album: bool,
-    /// Catalog identity of an album, once it is known.
+    /// Liked songs of another app, which join Liked Songs.
+    pub likes: bool,
+    /// Catalog identity of an album, once it is known, or of a playlist that can be copied again.
     pub key: Option<String>,
     pub note: String,
 }
@@ -304,8 +308,8 @@ fn spotify(page: &str) -> Option<List> {
         name,
         songs,
         album,
-        key: None,
         note: note.into(),
+        ..List::default()
     })
 }
 
@@ -444,6 +448,33 @@ fn liner(page: &str) -> Option<[String; 3]> {
         field("class=\"art\" src=\"", "\"").unwrap_or_default(),
     ])
 }
+/// The songs a Liner page lists, and how many it says there are.
+fn liner_rows(page: &str, by: &str, album: &str, art: &str) -> (Vec<Song>, usize) {
+    let songs = page.split("href=\"liner://track?id=").skip(1);
+    let songs = songs.filter_map(|row| {
+        let (id, row) = row.split_once("</a>")?.0.split_once('"')?;
+        let field = |start, end| between(row, start, end).map(unescape);
+        // An explicit song has a badge in front of its name.
+        let name = row.split_once("class=\"name\">")?.1;
+        let name = name
+            .strip_prefix("<span class=\"e\" title=\"Explicit\">E</span>")
+            .unwrap_or(name);
+        let artist = field("class=\"by\">", "<").filter(|a| !a.is_empty());
+        let found = song(
+            &unescape(name.split('<').next()?),
+            artist.as_deref().unwrap_or(by),
+            album,
+            field("class=\"thumb\" src=\"", "\"")
+                .as_deref()
+                .unwrap_or(art),
+            field("class=\"dur\">", "<").as_deref().and_then(clock),
+        )?;
+        Some(youtube(found, id))
+    });
+    let total = between(page, "<p class=\"meta\"><span>", " track");
+    let total = total.and_then(|n| n.replace(',', "").parse().ok());
+    (songs.collect(), total.unwrap_or_default())
+}
 fn clock(time: &str) -> Option<u64> {
     let seconds = time.split(':').try_fold(0u64, |sum, part| {
         sum.checked_mul(60)?.checked_add(part.trim().parse().ok()?)
@@ -517,13 +548,185 @@ fn glyph(code: &str) -> Option<List> {
     })
 }
 
+/// What an app on this computer keeps in its own files.
+#[derive(Default)]
+struct App {
+    likes: List,
+    lists: Vec<List>,
+    /// Playlists whose songs are only on the service: ID, name and whether anyone may see them.
+    away: Vec<(String, String, bool)>,
+    failed: Vec<String>,
+}
+fn file(path: &Path) -> Option<Value> {
+    serde_json::from_slice(&fs::read(path).ok()?).ok()
+}
+/// One value a desktop web app saved in Local Storage. The app may be running and holds a lock on
+/// its files, so this opens a copy of them in memory.
+fn stored(folder: &Path, key: &str) -> Option<Value> {
+    let copy = Path::new("nitrogen-copy");
+    let mut options = rusty_leveldb::in_memory();
+    options.create_if_missing = false;
+    for entry in fs::read_dir(folder).ok()? {
+        let entry = entry.ok()?;
+        let name = entry.file_name();
+        if !name.to_string_lossy().starts_with("LO") {
+            let mut to = options.env.open_writable_file(&copy.join(&name)).ok()?;
+            to.write_all(&fs::read(entry.path()).ok()?).ok()?;
+        }
+    }
+    let mut store = rusty_leveldb::DB::open(copy, options).ok()?;
+    let Some(value) = store.get(format!("_file://\0\u{1}{key}").as_bytes()) else {
+        return Some(Value::Null);
+    };
+    // The first byte names the encoding: 1 for Latin-1, 0 for UTF-16.
+    let (kind, value) = value.split_first()?;
+    let raw: String = if *kind == 1 {
+        value.iter().map(|b| *b as char).collect()
+    } else {
+        let units = value.as_chunks::<2>().0.iter();
+        let units = units.map(|b| u16::from_le_bytes(*b));
+        String::from_utf16(&units.collect::<Vec<_>>()).ok()?
+    };
+    serde_json::from_str(&raw).ok()
+}
+/// Liner saves liked songs for offline use and lists them in a file. It only stores the names of
+/// playlists. Its login is in the same folder and is never read.
+fn liner_app(folder: &Path) -> Option<App> {
+    let mut app = App::default();
+    let saved = folder.join("saved-tracks").join("library.json");
+    if let Some(saved) = file(&saved) {
+        let songs = array(&saved).iter().filter_map(|s| {
+            let found = song(
+                text(&s["title"]),
+                text(&s["artists"]),
+                text(&s["album"]),
+                text(&s["coverUrl"]),
+                s["durationMs"].as_u64(),
+            )?;
+            Some(youtube(found, text(&s["trackId"])))
+        });
+        app.likes.songs = songs.collect();
+    } else if saved.exists() {
+        app.failed
+            .push("Liner’s liked songs could not be read. Try again in a moment.".into())
+    }
+    let store = folder.join("Local Storage").join("leveldb");
+    if let Some(lists) = stored(&store, "liner_playlists_list_v1") {
+        let lists = array(&lists["list"]["playlists"]).iter();
+        app.away = lists
+            .filter(|l| plain(text(&l["id"])) && l["trackCount"] != 0)
+            .map(|l| {
+                let name = text(&l["title"]).to_owned();
+                (text(&l["id"]).to_owned(), name, l["isPublic"] == true)
+            })
+            .collect()
+    } else if store.exists() {
+        app.failed
+            .push("Liner’s playlists could not be read. Close Liner and try again.".into())
+    }
+    Some(app)
+}
+fn glyph_app(folder: &Path) -> Option<App> {
+    // Every Glyph account has its own library. The one in use was saved last.
+    let accounts = fs::read_dir(folder.join("accounts")).into_iter().flatten();
+    let library = accounts
+        .filter_map(|a| Some(a.ok()?.path()))
+        .chain([folder.to_owned(), folder.join("guest")])
+        .map(|f| f.join("library.json"))
+        .filter_map(|f| Some((fs::metadata(&f).ok()?.modified().ok()?, f)))
+        .max()?
+        .1;
+    let Some(data) = file(&library) else {
+        return Some(App {
+            failed: vec!["Glyph’s library could not be read. Try again in a moment.".into()],
+            ..App::default()
+        });
+    };
+    let read = |t: &Value| {
+        let mut found = song(
+            text(&t["title"]),
+            text(&t["artist"]),
+            text(&t["album"]),
+            text(&t["cover_url"]),
+            t["duration_ms"].as_u64(),
+        )?;
+        found.isrc = t["isrc"].as_str().map(str::to_owned);
+        Some(if t["source"] == "youtube" {
+            youtube(found, text(&t["id"]))
+        } else {
+            found
+        })
+    };
+    // Playlists that stay on this device are in a file of their own.
+    let device = file(&folder.join("local-playlists.json")).unwrap_or_default();
+    let lists = array(&data["playlists"]).iter();
+    let lists = lists
+        .filter(|l| l["local_only"] != true)
+        .chain(array(&device));
+    Some(App {
+        likes: List {
+            // Glyph puts the newest first, Nitrogen the oldest.
+            songs: array(&data["liked"])
+                .iter()
+                .rev()
+                .filter_map(read)
+                .collect(),
+            ..List::default()
+        },
+        lists: lists
+            .map(|l| List {
+                name: text(&l["name"]).into(),
+                songs: array(&l["tracks"]).iter().filter_map(read).collect(),
+                key: Some(format!("glyph:{}", text(&l["id"]))),
+                ..List::default()
+            })
+            .filter(|l| !l.songs.is_empty())
+            .collect(),
+        ..App::default()
+    })
+}
+fn app(service: Service) -> Option<App> {
+    match service {
+        Liner => liner_app(&dirs::config_dir()?.join("@liner").join("client")),
+        Glyph => glyph_app(&dirs::data_dir()?.join("glyph")),
+        _ => None,
+    }
+}
+/// The apps on this computer that have something to copy.
+pub fn apps() -> Value {
+    let found = [Liner, Glyph].into_iter().filter_map(|service| {
+        let app = app(service)?;
+        let (likes, lists) = (app.likes.songs.len(), app.lists.len() + app.away.len());
+        (likes + lists > 0).then(|| json!({"name": service.name(), "likes": likes, "lists": lists}))
+    });
+    found.collect()
+}
+
 type Reply = Result<(Url, String), String>;
 struct Web<'a> {
     player: &'a Player,
     http: reqwest::Client,
     stop: &'a AtomicBool,
 }
-impl Web<'_> {
+impl<'a> Web<'a> {
+    fn new(player: &'a Player, stop: &'a AtomicBool) -> Result<Self, String> {
+        let follow = reqwest::redirect::Policy::custom(|to| {
+            let known = to.url().host_str().is_some_and(|h| HOSTS.contains(&h));
+            if !known || to.previous().len() > 6 {
+                to.error("unexpected redirect")
+            } else {
+                to.follow()
+            }
+        });
+        let http = reqwest::Client::builder()
+            .https_only(true)
+            .redirect(follow)
+            .timeout(Duration::from_secs(20))
+            .user_agent("Mozilla/5.0 (compatible)")
+            .build()
+            .map_err(|_| "Could not start a secure connection.")?;
+        Ok(Self { player, http, stop })
+    }
     fn ask(&self, request: RequestBuilder) -> Lookup<(Url, String)> {
         self.player.lookup(|_| async move {
             let failed = |e: reqwest::Error| {
@@ -678,7 +881,7 @@ impl Web<'_> {
             songs,
             album: kind == Album,
             key: (kind == Album).then(|| format!("deezer:{id}")),
-            note: String::new(),
+            ..List::default()
         })
     }
     fn soundcloud(&self, path: &str) -> Result<List, String> {
@@ -726,7 +929,7 @@ impl Web<'_> {
             note: missing(songs.len(), rows.len()),
             songs,
             album: about["is_album"] == true,
-            key: None,
+            ..List::default()
         })
     }
     fn liner(&self, kind: Kind, id: &str) -> Result<List, String> {
@@ -734,7 +937,32 @@ impl Web<'_> {
         let path = if album { "album" } else { "playlist" };
         let page = self.page(&format!("https://link.tryliner.fun/{path}?id={id}"))?;
         let [name, by, art] = liner(&page).ok_or(UNREADABLE)?;
-        // Liner's page often leaves out the songs, so ask the catalog it links into.
+        let of = if album { &name[..] } else { "" };
+        let (mut songs, total) = liner_rows(&page, &by, of, if album { &art } else { "" });
+        if songs.is_empty() || songs.len() < total {
+            // The page leaves out songs of lists that come from YouTube Music, so ask there.
+            match self.catalog(id, album, &by, of, &art) {
+                Ok(all) if all.len() > songs.len() => songs = all,
+                Err(why) if songs.is_empty() => return Err(why),
+                _ => {}
+            }
+        }
+        Ok(List {
+            note: missing(songs.len(), total),
+            name,
+            songs,
+            album,
+            ..List::default()
+        })
+    }
+    fn catalog(
+        &self,
+        id: &str,
+        album: bool,
+        by: &str,
+        name: &str,
+        art: &str,
+    ) -> Result<Vec<Song>, String> {
         let start = if album || id.starts_with("VL") {
             id.to_owned()
         } else {
@@ -753,7 +981,7 @@ impl Web<'_> {
             })?;
             let data = serde_json::from_str(&reply.1).map_err(|_| UNREADABLE)?;
             let (found, next) = if album {
-                music_rows(&data, &by, &name, &art)
+                music_rows(&data, by, name, art)
             } else {
                 music_rows(&data, "", "", "")
             };
@@ -764,12 +992,7 @@ impl Web<'_> {
                 _ => break,
             }
         }
-        Ok(List {
-            name,
-            songs,
-            album,
-            ..List::default()
-        })
+        Ok(songs)
     }
 
     /// Reads single songs, one request each.
@@ -910,24 +1133,10 @@ pub fn read(
             vec!["No playlist, album or song links from these services were found.".into()],
         );
     }
-    let follow = reqwest::redirect::Policy::custom(|to| {
-        let known = to.url().host_str().is_some_and(|h| HOSTS.contains(&h));
-        if !known || to.previous().len() > 6 {
-            to.error("unexpected redirect")
-        } else {
-            to.follow()
-        }
-    });
-    let Ok(http) = reqwest::Client::builder()
-        .https_only(true)
-        .redirect(follow)
-        .timeout(Duration::from_secs(20))
-        .user_agent("Mozilla/5.0 (compatible)")
-        .build()
-    else {
-        return (vec![], vec!["Could not start a secure connection.".into()]);
+    let web = match Web::new(player, stop) {
+        Ok(web) => web,
+        Err(why) => return (vec![], vec![why]),
     };
-    let web = Web { player, http, stop };
     let mut lists = vec![];
     let mut failed = vec![];
     let mut fail = |link: &Link, why: String| {
@@ -980,6 +1189,56 @@ pub fn read(
     }
     web.covers(&mut lists, say);
     (lists, failed)
+}
+
+/// Copies the liked songs and playlists of an app on this computer.
+pub fn copy(player: &Player, name: &str, stop: &AtomicBool, say: &Say) -> (Vec<List>, Vec<String>) {
+    let service = [Liner, Glyph].into_iter().find(|s| s.name() == name);
+    let Some((service, mut found)) = service.and_then(|s| Some((s, app(s)?))) else {
+        return (
+            vec![],
+            vec![format!("{name} was not found on this computer.")],
+        );
+    };
+    let web = match Web::new(player, stop) {
+        Ok(web) => web,
+        Err(why) => return (vec![], vec![why]),
+    };
+    let step = format!("Reading {name}");
+    say(&step, 0, 0);
+    found.likes.likes = true;
+    found.likes.name = format!("Liked in {name}");
+    let mut lists = vec![found.likes];
+    lists.append(&mut found.lists);
+    let (open, private): (Vec<_>, Vec<_>) = found.away.into_iter().partition(|a| a.2);
+    for (i, (id, title, _)) in open.iter().enumerate() {
+        if stop.load(Relaxed) {
+            break;
+        }
+        say(&step, i, open.len());
+        let link = Link {
+            service,
+            kind: Playlist,
+            id: id.clone(),
+        };
+        match web.list(&link) {
+            Ok(mut list) => {
+                list.key = Some(format!("liner:{id}"));
+                lists.push(list)
+            }
+            Err(why) => found.failed.push(format!("{title}: {why}")),
+        }
+    }
+    if !private.is_empty() {
+        let names = private.into_iter().map(|a| a.1).collect::<Vec<_>>();
+        found.failed.push(format!(
+            "Not copied because they are private in {name}: {}. Make them public there and copy again. You can make them private afterwards.",
+            names.join(", ")
+        ))
+    }
+    lists.retain(|l| !l.songs.is_empty());
+    web.covers(&mut lists, say);
+    (lists, found.failed)
 }
 
 #[cfg(test)]

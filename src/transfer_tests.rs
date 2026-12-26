@@ -206,6 +206,59 @@ fn reads_liner_and_glyph() {
     assert!(glyph(&code("{")).is_none());
 }
 #[test]
+fn liner_pages_list_their_songs() {
+    let page = r#"<p class="meta"><span>1,002 tracks</span><span>1 h</span></p>
+        <a class="row" href="liner://track?id=dQw4w9WgXcQ"><img class="thumb" src="https://a/b?x=1&amp;y=2"><span class="name"><span class="e" title="Explicit">E</span>A &amp; B</span><span class="by">Band</span></span><span class="dur">1:15</span></a>
+        <a class="row" href="liner://track?id=sc:12"><span class="name">Other</span><span class="by"></span></a>"#;
+    let (songs, total) = liner_rows(page, "Maker", "", "");
+    assert_eq!((songs.len(), total), (2, 1002));
+    assert_eq!(
+        (songs[0].title.as_str(), songs[0].artist.as_str()),
+        ("A & B", "Band")
+    );
+    assert_eq!(songs[0].duration, Some(75_000));
+    assert_eq!(songs[0].sources[0].1, "dQw4w9WgXcQ");
+    assert_eq!(songs[1].artist, "Maker");
+    assert!(songs[1].sources.is_empty());
+}
+#[test]
+fn copies_apps_on_this_computer() {
+    let dir = tempfile::tempdir().unwrap();
+    let liner = dir.path().join("liner");
+    assert!(glyph_app(dir.path()).is_none());
+    fs::create_dir_all(liner.join("saved-tracks")).unwrap();
+    let saved = liner.join("saved-tracks").join("library.json");
+    fs::write(&saved, r#"[{"trackId":"dQw4w9WgXcQ","title":"One","artists":"Band","durationMs":1000,"key":"x"},{"trackId":"y"}]"#).unwrap();
+    let store = liner.join("Local Storage").join("leveldb");
+    fs::create_dir_all(&store).unwrap();
+    let lists = r#"{"list":{"playlists":[{"id":"a-1","title":"Ünder ♥","isPublic":true,"trackCount":2},{"id":"../b","title":"Bad"},{"id":"c","title":"Empty","trackCount":0}]}}"#;
+    let mut value = vec![0];
+    value.extend(lists.encode_utf16().flat_map(u16::to_le_bytes));
+    // Liner may be running, so its database stays open and locked here.
+    let mut db = rusty_leveldb::DB::open(&store, Default::default()).unwrap();
+    db.put(b"_file://\0\x01liner_playlists_list_v1", &value)
+        .unwrap();
+    db.flush().unwrap();
+    let app = liner_app(&liner).unwrap();
+    assert_eq!(app.failed, [""; 0]);
+    assert_eq!(app.likes.songs.len(), 1);
+    assert_eq!(app.likes.songs[0].sources[0].1, "dQw4w9WgXcQ");
+    assert_eq!(app.away, [("a-1".into(), "Ünder ♥".into(), true)]);
+    fs::write(&saved, "[{").unwrap();
+    assert_eq!(liner_app(&liner).unwrap().failed.len(), 1);
+
+    let track = |t: &str| json!({"id":"dQw4w9WgXcQ","source":"youtube","title":t,"artist":"Band"});
+    let library = json!({"liked":[track("New"), track("Old")],"playlists":[{"id":"7","name":"Car","tracks":[track("New")]},{"id":"8","name":"Copy","local_only":true,"tracks":[track("New")]},{"id":"9","name":"Empty","tracks":[]}]});
+    let device = json!([{"id":"8","name":"Copy","local_only":true,"tracks":[track("Old")]}]);
+    fs::write(dir.path().join("library.json"), library.to_string()).unwrap();
+    fs::write(dir.path().join("local-playlists.json"), device.to_string()).unwrap();
+    let app = glyph_app(dir.path()).unwrap();
+    let likes = app.likes.songs.iter().map(|s| &s.title[..]);
+    assert_eq!(likes.collect::<Vec<_>>(), ["Old", "New"]);
+    let keys = app.lists.iter().map(|l| l.key.as_deref().unwrap());
+    assert_eq!(keys.collect::<Vec<_>>(), ["glyph:7", "glyph:8"]);
+}
+#[test]
 fn covers_need_the_same_recording() {
     let make = |title: &str, artist: &str, ms| song(title, artist, "", "", Some(ms)).unwrap();
     let a = make("Bohemian Rhapsody - Remastered 2011", "Queen", 354_000);

@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Brings playlists, albums and songs over from links. The work goes on when this is closed.
+// Copies Liner and Glyph libraries on this computer, and playlists, albums and songs from links.
+// The work goes on when this is closed.
 Sheet {
     id: sheet
     width: 600
@@ -27,6 +28,14 @@ Sheet {
         if (ready && !busy)
             win.send("transfer", { text: field.text, likes: toLikes })
     }
+    function holds(app) {
+        const parts = []
+        if (app.likes)
+            parts.push(app.likes + (app.likes === 1 ? " liked song" : " liked songs"))
+        if (app.lists)
+            parts.push(app.lists + (app.lists === 1 ? " playlist" : " playlists"))
+        return parts.join("  ·  ")
+    }
     function songs(n) {
         return n + (n === 1 ? " song" : " songs")
     }
@@ -39,7 +48,11 @@ Sheet {
         else
             win.openPlaylist(win.library.lists.findIndex(l => l.key === item.key))
     }
-    onOpened: if (!busy && !finished) field.forceActiveFocus()
+    onOpened: {
+        win.send("apps")
+        if (!busy && !finished)
+            field.forceActiveFocus()
+    }
     onClosed: if (finished) win.transfer = null
     onJobChanged: {
         // The other properties may still hold the previous job here.
@@ -69,6 +82,7 @@ Sheet {
                 elide: Text.ElideNone
                 text: sheet.busy ? "You can close this and keep listening. Songs appear in your library when everything is read."
                     : sheet.finished ? (sheet.done.length ? "Open a list to start listening." : "Your library has not changed.")
+                    : win.apps.length ? "Copy your library from an app on this computer, or paste public links."
                     : "Paste links to public playlists, albums or songs. One or many at once."
             }
         }
@@ -76,6 +90,36 @@ Sheet {
             width: parent.width
             spacing: Theme.s4
             visible: !sheet.busy && !sheet.finished
+            Column {
+                width: parent.width
+                spacing: Theme.s2
+                visible: win.apps.length > 0
+                Repeater {
+                    model: win.apps
+                    Rectangle {
+                        id: source
+                        required property var modelData
+                        width: parent.width
+                        height: 60
+                        radius: Theme.rButton
+                        color: Theme.inset
+                        Column {
+                            anchors { left: parent.left; leftMargin: Theme.s4; right: take.left; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+                            Ink { width: parent.width; text: source.modelData.name; font.bold: true }
+                            Ink { width: parent.width; text: sheet.holds(source.modelData); color: Theme.muted; font.pixelSize: Theme.smallPx; numeric: true }
+                        }
+                        Act {
+                            id: take
+                            anchors { right: parent.right; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                            pill: true
+                            outlined: true
+                            text: "Copy"
+                            hint: "Copy everything from " + source.modelData.name
+                            onClicked: win.send("transfer", { app: source.modelData.name })
+                        }
+                    }
+                }
+            }
             ScrollView {
                 width: parent.width
                 height: 116
