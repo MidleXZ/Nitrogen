@@ -12,12 +12,18 @@ Item {
     // Without a recommendation, lead with the listener's own music.
     readonly property var kept: win.library.recent.find(s => !!s.cover) || win.library.likes.find(s => !!s.cover) || null
     readonly property var hero: pick || (win.feed.busy ? null : kept)
-    readonly property var quick: win.library.recent.filter(s => s.id !== hero?.id)
+    readonly property var quick: win.library.recent.filter(s => !leads(s))
+    // The lead song can return as a single, an edit or a "feat." title. Show it once.
+    function leads(song) {
+        const plain = t => (t || "").toLowerCase().replace(/\s*[(\[].*$/, "").trim()
+        const first = a => (a || "").toLowerCase().split(/,|&| feat/)[0].trim()
+        return !!hero && (song.id === hero.id || plain(song.title) === plain(hero.title) && first(song.artist) === first(hero.artist))
+    }
     readonly property var others: {
         const covers = new Set([hero?.cover])
         const first = [], later = []
         for (const song of win.recommendations) {
-            if (song.id === hero?.id) continue
+            if (leads(song)) continue
             if (covers.has(song.cover)) later.push(song)
             else { covers.add(song.cover); first.push(song) }
         }
@@ -356,7 +362,7 @@ Item {
                     columns: Math.max(2, Math.floor(width / 480))
                     width: parent.width
                     spacing: Theme.s8
-                    readonly property var found: win.gems.filter((s, i, list) => !!s.why && s.id !== home.hero?.id && list.findIndex(other => other.cover === s.cover) === i)
+                    readonly property var found: win.gems.filter((s, i, list) => !!s.why && !home.leads(s) && list.findIndex(other => other.cover === s.cover) === i)
                     // Whole rows only, so no card is left alone.
                     readonly property int shown: found.length < columns ? found.length : Math.min(2, Math.floor(found.length / columns)) * columns
                     Repeater {
