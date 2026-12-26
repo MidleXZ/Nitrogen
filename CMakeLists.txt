@@ -22,6 +22,4 @@ else()
 endif()
 file(GLOB assets CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" qml/*.qml qml/*.ttf qml/qmldir icons/*.svg)
 qt_add_resources(Nitrogen resources PREFIX "/" FILES ${assets})
-qt_add_shaders(Nitrogen visuals PREFIX "/" FILES shaders/field.frag)
-
-
+qt_add_shaders(Nitrogen visuals PREFIX "/" FILES shaders/field.frag shaders/matrix.frag)

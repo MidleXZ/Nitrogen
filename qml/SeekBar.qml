@@ -4,6 +4,7 @@ import QtQuick.Controls
 // Seek slider that thickens on hover and shows a time bubble while hovering or dragging.
 Slider {
     id: slider
+    property bool keyControl: true
     property real reading: 0
     property real hoverX: 0
     readonly property bool lit: hovered || pressed || visualFocus
@@ -52,7 +53,8 @@ Slider {
                 radius: parent.radius
                 width: Math.max(parent.height, slider.visualPosition * parent.width)
                 visible: slider.visualPosition > 0
-                color: slider.lit || slider.pressed ? Theme.mint : Theme.ink
+                color: Theme.jade
+                Matrix { anchors.fill: parent; mode: 1 }
                 Behavior on color {
                     ColorAnimation {
                         duration: win.shortMs
@@ -88,7 +90,7 @@ Slider {
         border.color: Theme.edgeStrong
         border.width: 1
         y: -Theme.s6
-        x: Math.max(-Theme.s1, Math.min(slider.width - width + Theme.s1, slider.leftPadding + slider.visualPosition * slider.availableWidth - width / 2))
+        x: Math.max(-Theme.s1, Math.min(slider.width - width + Theme.s1, (slider.pressed ? slider.leftPadding + slider.visualPosition * slider.availableWidth : slider.hoverX) - width / 2))
         z: 5
         Text {
             id: bubbleText

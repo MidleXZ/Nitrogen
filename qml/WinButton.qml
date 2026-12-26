@@ -8,7 +8,7 @@ AbstractButton {
     property string title: kind === "min" ? "Minimize" : kind === "max" ? "Maximize" : kind === "restore" ? "Restore" : "Close"
     property bool keyControl: true
     implicitWidth: 42
-    implicitHeight: 28
+    implicitHeight: Theme.target
     padding: 0
     hoverEnabled: true
     activeFocusOnTab: true

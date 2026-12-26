@@ -28,7 +28,7 @@ ApplicationWindow {
     readonly property int pageMs: prefs.reduce ? 0 : Theme.pageMs
     readonly property int slowMs: prefs.reduce ? 0 : Theme.slowMs
     readonly property bool moving: !prefs.reduce && visibility !== Window.Minimized && visible
-    readonly property int gap: width > 1400 ? Theme.s6 : Theme.s4
+    readonly property int gap: width >= 1800 ? Theme.s12 : width >= 1200 ? Theme.s8 : Theme.s4
     readonly property int pad: Theme.s4
     readonly property var names: ["Sunrise", "Horizon", "Beam", "Band", "Sun", "Aurora", "Tide", "Dunes", "Orbit", "Ripple", "Constellation", "Rain", "Ridgeline", "Nebula", "Bloom"]
     property var library: ({
@@ -147,17 +147,6 @@ ApplicationWindow {
     Behavior on coverTone {
         ColorAnimation {
             duration: win.moving ? 480 : 0
-        }
-    }
-    onNowChanged: {
-        if (!now) {
-            coverTone = Theme.mint;
-            coverDeep = Theme.blueDeep;
-        } else if (!now.cover) {
-            coverTone = Theme.mint;
-            coverDeep = Theme.blueDeep;
-        } else {
-            Qt.callLater(() => sampler.requestPaint());
         }
     }
     property var owned: [...library.likes, ...library.recent, ...library.albums.reduce((r, a) => r.concat(a.songs), []), ...library.lists.reduce((r, a) => r.concat(a.songs), [])]
@@ -535,82 +524,12 @@ ApplicationWindow {
         id: field
         anchors.fill: parent
         kind: prefs.kind
-        tint: win.page === "Now" ? Qt.darker(win.coverTone, 1.7) : prefs.tint
+        tint: prefs.tint
     }
-    // Soft shade over the animated background so text stays readable on every background and light tint.
     Rectangle {
         id: shade
         anchors.fill: parent
-        gradient: Gradient {
-            GradientStop {
-                position: 0
-                color: Qt.rgba(Theme.night.r, Theme.night.g, Theme.night.b, 0.74)
-            }
-            GradientStop {
-                position: 0.5
-                color: Qt.rgba(Theme.night.r, Theme.night.g, Theme.night.b, 0.77)
-            }
-            GradientStop {
-                position: 1
-                color: Qt.rgba(Theme.night.r, Theme.night.g, Theme.night.b, 0.80)
-            }
-        }
-    }
-    Image {
-        id: toneArt
-        visible: false
-        source: win.now?.cover || ""
-        asynchronous: true
-        cache: true
-        sourceSize: Qt.size(64, 64)
-        onStatusChanged: if (status === Image.Ready)
-            sampler.requestPaint();
-    }
-    Canvas {
-        id: sampler
-        width: 24
-        height: 24
-        opacity: 0.001
-        onPaint: {
-            if (toneArt.status !== Image.Ready)
-                return;
-            const ctx = getContext("2d");
-            try {
-                ctx.clearRect(0, 0, 24, 24);
-                ctx.drawImage(toneArt, 0, 0, 24, 24);
-                const d = ctx.getImageData(0, 0, 24, 24).data;
-                const avg = (startRow, endRow) => {
-                    let r = 0, g = 0, b = 0, wsum = 0;
-                    for (let y = startRow; y < endRow; y++) {
-                        for (let x = 0; x < 24; x++) {
-                            const i = (y * 24 + x) * 4;
-                            if (d[i + 3] < 128)
-                                continue;
-                            const rr = d[i] / 255, gg = d[i + 1] / 255, bb = d[i + 2] / 255;
-                            const mx = Math.max(rr, gg, bb), mn = Math.min(rr, gg, bb);
-                            const weight = 0.08 + (mx - mn) * 1.6 + mx * 0.2;
-                            r += rr * weight;
-                            g += gg * weight;
-                            b += bb * weight;
-                            wsum += weight;
-                        }
-                    }
-                    return wsum < 0.001 ? null : [r / wsum, g / wsum, b / wsum];
-                };
-                const top = avg(0, 12);
-                const bottom = avg(12, 24);
-                if (top && bottom) {
-                    // Cover art only guides a blue-to-jade tint; it never bleeds orange or mud into the interface.
-                    const luma = top[0] * 0.3 + top[1] * 0.59 + top[2] * 0.11;
-                    const warmth = Math.max(0, top[0] - top[2]);
-                    const t = Math.max(0, Math.min(1, 0.2 + luma * 0.5 + warmth * 0.25));
-                    win.coverTone = Theme.spectrum(0.22 + t * 0.5);
-                    win.coverDeep = Qt.darker(Theme.mix(Theme.blueDeep, Qt.rgba(0.02, 0.38, 0.31, 1), t * 0.75), 1.35);
-                }
-            } catch (e) {
-                // keep the previous palette when the cover cannot be sampled
-            }
-        }
+        color: Theme.sceneShade
     }
     TitleBar {
         id: titlebar
@@ -623,7 +542,8 @@ ApplicationWindow {
     Panel {
         id: searchPanel
         z: 61
-        width: titlebar.maxSearchWidth
+        width: Math.min(titlebar.maxSearchWidth, search.activeFocus ? 580 : Math.min(440, win.width * 0.4))
+        Behavior on width { enabled: win.moving; NumberAnimation { duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
         height: titlebar.searchHeight
         anchors.horizontalCenter: parent.horizontalCenter
         y: (titlebar.height - height) / 2
@@ -653,7 +573,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 font.family: Theme.family
-                font.pixelSize: 13
+                font.pixelSize: Theme.bodyPx
                 color: Theme.ink
                 placeholderTextColor: Theme.muted
                 placeholderText: "Search songs, artists or albums"
@@ -700,7 +620,7 @@ ApplicationWindow {
                 }
                 Timer {
                     id: debounce
-                    interval: 380
+                    interval: Theme.transitionMs
                     onTriggered: if (search.activeFocus && search.text.trim().length > 0) {
                         const q = search.text.trim();
                         if (q !== win.query || win.results.query !== q) {
@@ -709,6 +629,13 @@ ApplicationWindow {
                         }
                     }
                 }
+            }
+            Ink {
+                visible: !search.activeFocus && !search.text.length
+                text: "Ctrl K"
+                color: Theme.muted
+                font.pixelSize: Theme.smallPx
+                Layout.rightMargin: Theme.s4
             }
             Act {
                 visible: search.text.length > 0
@@ -741,6 +668,7 @@ ApplicationWindow {
         Act {
             anchors.fill: parent
             glyph: "settings-2"
+            circle: true
             size: 17
             hint: "Settings"
             chosen: win.page === "Settings"
@@ -752,19 +680,18 @@ ApplicationWindow {
         anchors.top: titlebar.bottom
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(parent.width - 2 * win.gap, 2048)
+        width: parent.width - 2 * win.gap
         Transport {
             id: transport
             anchors.top: parent.top
-            anchors.topMargin: win.gap
+            anchors.topMargin: Theme.s2
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
         }
         Panel {
             id: rail
             anchors.right: parent.right
-            anchors.top: transport.bottom
-            anchors.topMargin: win.gap
+            anchors.verticalCenter: body.verticalCenter
             width: 76
             height: 156
             Rectangle {
@@ -780,7 +707,7 @@ ApplicationWindow {
                 width: 60
                 height: 66
                 radius: Theme.rCard
-                color: Theme.selected
+                color: Theme.selectedSolid
                 visible: win.railPage !== ""
                 opacity: visible ? 1 : 0
                 y: win.railPage === "Library" ? 81 : 9
@@ -827,7 +754,8 @@ ApplicationWindow {
             anchors.left: parent.left
             anchors.right: rail.left
             anchors.rightMargin: win.gap
-            anchors.top: rail.top
+            anchors.top: transport.bottom
+            anchors.topMargin: Theme.s6
             anchors.bottom: parent.bottom
             Loader {
                 id: screen
@@ -835,7 +763,7 @@ ApplicationWindow {
                     id: shift
                 }
                 anchors.fill: parent
-                anchors.margins: win.pad
+                anchors.margins: 0
                 anchors.bottomMargin: 0
                 source: win.page === "Settings" ? "Appearance.qml" : win.page === "Lyrics" ? "Lyrics.qml" : win.page === "Now" ? "NowPlaying.qml" : win.page === "Search" ? "SearchPage.qml" : win.page === "Home" || win.page === "Library" ? "Browse.qml" : "Tracks.qml"
             }

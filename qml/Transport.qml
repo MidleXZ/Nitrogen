@@ -4,7 +4,8 @@ import QtQuick.Layouts
 // Floating capsule with three aligned columns: now playing, transport and seek, actions and volume.
 Panel {
     id: bar
-    height: 80
+    height: Theme.barHeight
+    property alias cover: art
     borderRadius: Theme.rCapsule
     property bool playing: win.playback.status === "Playing"
     property real savedVolume: 0.6
@@ -17,9 +18,9 @@ Panel {
         spacing: Theme.s4
         Row {
             id: songCol
-            Layout.preferredWidth: 288
+            Layout.preferredWidth: Math.min(600, bar.width * 0.295)
             Layout.minimumWidth: 224
-            Layout.maximumWidth: 320
+            Layout.maximumWidth: 620
             Layout.fillHeight: true
             spacing: Theme.s3
             Item {
@@ -53,25 +54,6 @@ Panel {
                 Rectangle {
                     anchors.fill: parent
                     radius: art.rounding
-                    color: Theme.scrim
-                    opacity: coverHover.hovered ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: win.shortMs
-                        }
-                    }
-                    Image {
-                        anchors.centerIn: parent
-                        width: 20
-                        height: 20
-                        sourceSize: Qt.size(40, 40)
-                        source: "qrc:/icons/maximize-2.svg"
-                    }
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    radius: art.rounding
                     color: Theme.clear
                     border.width: coverWrap.activeFocus ? 2 : 0
                     border.color: Theme.ink
@@ -92,17 +74,34 @@ Panel {
                 anchors.verticalCenter: parent.verticalCenter
                 width: songCol.width - coverWrap.width - Theme.s3
                 spacing: 2
-                Ink {
+                Item {
+                    id: marquee
                     width: parent.width
-                    font.bold: true
-                    font.pixelSize: Theme.cardPx
-                    text: win.now?.title || "Nothing playing"
-                    TapHandler {
-                        enabled: !!win.now
-                        onTapped: win.openNow(art)
+                    height: Theme.bodyLine
+                    clip: true
+                    readonly property real travel: Math.max(0, title.implicitWidth - width)
+                    Ink {
+                        id: title
+                        font.bold: true
+                        font.pixelSize: Theme.cardPx
+                        text: win.now?.title || "Nothing playing"
+                        onTextChanged: {
+                            glide.stop()
+                            x = 0
+                            if (win.moving) incoming.restart()
+                        }
                     }
+                    NumberAnimation { id: incoming; target: title; property: "y"; from: Theme.s3; to: 0; duration: Theme.transitionMs; easing.type: Easing.OutCubic }
+                    SequentialAnimation {
+                        id: glide
+                        NumberAnimation { target: title; property: "x"; to: -marquee.travel; duration: Math.max(1000, marquee.travel * 23); easing.type: Easing.InOutSine }
+                        PauseAnimation { duration: Theme.pulseMs }
+                        NumberAnimation { target: title; property: "x"; to: 0; duration: Theme.transitionMs }
+                    }
+                    TapHandler { enabled: !!win.now; onTapped: win.openNow(art) }
                     HoverHandler {
-                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        cursorShape: Qt.PointingHandCursor
+                        onHoveredChanged: if (hovered && win.moving && marquee.travel && !glide.running) glide.start()
                     }
                 }
                 Ink {
@@ -126,16 +125,16 @@ Panel {
                         glyph: "refresh-cw"
                         text: "Retry"
                         outlined: true
-                        implicitHeight: 24
+                        implicitHeight: Theme.target
                         size: 14
                         hint: win.playback.error || "Retry play"
                         onClicked: win.send("toggle")
                     }
                     Row {
                         objectName: "spectrum"
-                        visible: !win.playback.embed && win.playback.status !== "Failed"
+                        visible: win.playback.status !== "Failed"
                         anchors.verticalCenter: parent.verticalCenter
-                        height: 22
+                        height: 20
                         spacing: 1.5
                         Repeater {
                             model: 32
@@ -143,20 +142,32 @@ Panel {
                                 id: band
                                 required property int index
                                 anchors.bottom: parent.bottom
-                                width: 3
-                                radius: 1.5
+                                width: Math.min(5, (songCol.width - 130) / 32)
+                                radius: width / 2
                                 color: Theme.spectrum(index / 31)
                                 opacity: bar.playing || win.playback.status === "Paused" ? 1 : 0.5
                                 height: {
                                     const value = win.playback.spectrum ? (win.playback.spectrum[index] || 0) : 0;
-                                    if (!win.moving || !bar.playing)
-                                        return 2;
+                                    if (!win.moving || !bar.playing || win.playback.embed)
+                                        return 3 + 6 * Math.pow(0.5 + 0.5 * Math.sin(index * 0.57) * Math.cos(index * 0.19), 2);
                                     const tilt = 0.85 + index * 0.085;
                                     return 2 + Math.pow(Math.min(1, Math.max(0, value * tilt)), 0.58) * 20;
                                 }
+                                Rectangle {
+                                    width: parent.width
+                                    height: 1.5
+                                    radius: height / 2
+                                    color: parent.color
+                                    visible: bar.playing && win.moving && !win.playback.embed
+                                    y: Math.min(-2, band.height - peak - 2)
+                                    property real peak: band.height
+                                    Behavior on peak {
+                                        NumberAnimation { duration: Theme.pageMs; easing.type: Easing.OutQuad }
+                                    }
+                                }
                                 Behavior on height {
                                     NumberAnimation {
-                                        duration: win.moving ? 85 : 0
+                                        duration: win.moving ? (bar.playing ? Theme.hoverMs : Theme.pageMs) : 0
                                         easing.type: Easing.OutQuad
                                     }
                                 }
@@ -193,7 +204,7 @@ Panel {
                         property real transition: bar.playing ? 1 : 0
                         Behavior on transition {
                             NumberAnimation {
-                                duration: win.moving ? 190 : 0
+                                duration: win.moving ? Theme.transitionMs : 0
                                 easing.type: Easing.OutCubic
                             }
                         }
@@ -276,9 +287,9 @@ Panel {
             }
         }
         ColumnLayout {
-            Layout.preferredWidth: 268
+            Layout.preferredWidth: Math.min(320, Math.max(254, bar.width * 0.22))
             Layout.minimumWidth: 244
-            Layout.maximumWidth: 300
+            Layout.maximumWidth: 340
             Layout.fillHeight: true
             spacing: 0
             Item {
