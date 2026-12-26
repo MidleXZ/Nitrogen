@@ -90,16 +90,16 @@ Item {
     function sortedAlbums() {
         const arr = win.library.albums.map((a, i) => {
             const first = a.songs[0] || {};
-            const rest = a.all && a.all.length ? a.all : a.songs;
+            const rest = a.all?.length ? a.all : a.songs;
             const artist = first.artist || (rest[0] || {}).artist || "";
-            const n = rest.length;
+
             return {
                 kind: "album",
                 title: a.name,
                 sub: win.savedCount(a),
                 cover: first.cover || (rest[0] || {}).cover || "",
                 index: i,
-                count: n,
+                count: a.songs.length,
                 artist: artist,
                 data: a
             };
@@ -153,689 +153,200 @@ Item {
             return e.data.songs[0] || (e.data.all || [])[0] || null;
         return null;
     }
-    function tileWidth(w) {
-        const cols = Math.max(2, Math.min(6, Math.floor((w + Theme.s4) / 156)));
-        return (w - (cols - 1) * Theme.s4) / cols;
+    readonly property int columns: gridMode ? Theme.columns(scroll.width) : 1
+    readonly property real tile: (scroll.width - Theme.s3 + Theme.s4) / columns - Theme.s4
+    readonly property var groups: {
+        const result = []
+        function section(title, arr, type) {
+            result.push({heading: title, type, count: arr.length})
+            if (!arr.length) result.push({empty: true, type})
+            for (let i = 0; i < arr.length; i += columns)
+                result.push({entries: arr.slice(i, i + columns), type})
+        }
+        if (showPlaylists) section("Playlists", lists, "playlist")
+        if (showAlbs) section("Your Alb's", albums, "album")
+        if (showLiked) section("Liked Songs", liked, "song")
+        return result
     }
-    function tileCols(w) {
-        return Math.max(2, Math.min(6, Math.floor((w + Theme.s4) / 156)));
+    function playEntry(e) {
+        if (e.kind === "song") win.send("play", e.data)
+        else {
+            const songs = e.kind === "liked" ? win.library.likes : e.data.songs
+            if (songs.length) win.send("queue", songs)
+            else openEntry(e, null)
+        }
     }
-
-    // Hover-revealed grid card for playlists, albums and liked songs.
-    component EntryCard: Item {
-        id: tile
+    component PlaylistTools: Row {
+        id: tools
         required property var entry
-        readonly property bool songCard: entry.kind === "song"
-        readonly property bool playlistCard: entry.kind === "playlist"
-        property bool hot: hover.hovered || playAct.activeFocus || listActs.hasFocus || (songActions.focusedChild !== null && songActions.focusedChild !== undefined)
-        width: root.tileWidth(stack.width)
-        height: width + Theme.s2 + 20 + 20 + 44
-        opacity: 0
-        transform: Translate {
-            id: rise
-            y: 14
-        }
-        Component.onCompleted: {
-            if (win.moving)
-                intro.restart();
-            else {
-                tile.opacity = 1;
-                rise.y = 0;
-            }
-        }
-        SequentialAnimation {
-            id: intro
-            PauseAnimation {
-                duration: win.moving ? Math.min(tile.entry.index, 8) * 32 : 0
-            }
-            ParallelAnimation {
-                NumberAnimation {
-                    target: tile
-                    property: "opacity"
-                    to: 1
-                    duration: win.pageMs
-                    easing.type: Easing.OutCubic
-                }
-                NumberAnimation {
-                    target: rise
-                    property: "y"
-                    to: 0
-                    duration: win.pageMs
-                    easing.type: Easing.OutCubic
-                }
-            }
-        }
-        TapHandler {
-            acceptedButtons: Qt.RightButton
-            enabled: !tile.playlistCard
-            onTapped: (eventPoint) => {
-                const s = root.entrySong(tile.entry);
-                if (s)
-                    win.showSongMenu(s, eventPoint.scenePosition.x, eventPoint.scenePosition.y);
-            }
-        }
-        Item {
-            id: coverBox
-            width: parent.width
-            height: width
-            clip: true
-            scale: tile.hot && win.moving ? 1.012 : 1
-            Behavior on scale {
-                NumberAnimation {
-                    duration: win.shortMs
-                    easing.type: Easing.OutCubic
-                }
-            }
-            Art {
-                id: cover
-                anchors.fill: parent
-                url: tile.entry.cover || ""
-                pattern: tile.entry.index + 1
-            }
-            Rectangle {
-                visible: tile.entry.kind === "liked"
-                anchors.left: parent.left
-                anchors.top: parent.top
-                anchors.margins: Theme.s3
-                width: Theme.s8
-                height: width
-                radius: width / 2
-                color: Theme.primary
-                Image {
-                    anchors.centerIn: parent
-                    width: Theme.s4
-                    height: width
-                    source: "qrc:/icons/heart.svg"
-                }
-            }
-            Rectangle {
-                anchors.fill: parent
-                radius: Theme.rCard
-                color: Theme.clear
-                border.width: tile.hot ? 1 : 0
-                border.color: Theme.edgeStrong
-            }
-            Act {
-                id: playAct
-                primary: true
-                circle: true
-                glyph: tile.songCard ? "play" : "arrow-right"
-                size: 18
-                implicitWidth: 44
-                implicitHeight: 44
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.s3
-                y: tile.hot || activeFocus ? coverBox.height - height - Theme.s3 : coverBox.height - Theme.s2
-                opacity: tile.hot || activeFocus ? 1 : 0
-                scale: tile.hot || activeFocus ? 1 : 0.7
-                hint: tile.songCard ? "Play " + tile.entry.title : "Open " + tile.entry.title
-                onClicked: root.openEntry(tile.entry, cover)
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: win.shortMs
-                        easing.type: Easing.OutCubic
-                    }
-                }
-                Behavior on y {
-                    NumberAnimation {
-                        duration: win.shortMs
-                        easing.type: Easing.OutCubic
-                    }
-                }
-            }
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.openEntry(tile.entry, cover)
-            }
-            HoverHandler {
-                id: hover
-                cursorShape: Qt.PointingHandCursor
-            }
-        }
-        Ink {
-            id: titleInk
-            y: coverBox.height + Theme.s2
-            width: parent.width
-            text: tile.entry.title
-            font.pixelSize: Theme.bodyPx
-            font.bold: true
-        }
-        Ink {
-            y: titleInk.y + 20
-            width: parent.width
-            text: tile.entry.sub
-            color: Theme.muted
-            font.pixelSize: Theme.smallPx
-        }
-        TrackActions {
-            id: songActions
-            visible: tile.songCard
-            revealed: tile.hot
-            y: titleInk.y + 40
-            song: tile.songCard ? tile.entry.data : null
-            width: parent.width
-        }
-        Row {
-            id: listActs
-            readonly property bool hasFocus: {
-                for (let i = 0; i < children.length; i++)
-                    if (children[i].activeFocus)
-                        return true;
-                return false;
-            }
-            visible: tile.playlistCard && tile.hot
-            y: titleInk.y + 38
-            x: -Theme.s1
-            spacing: 0
-            Act {
-                glyph: "arrow-up"
-                hint: "Move up"
-                visible: root.sort === "custom"
-                enabled: tile.entry.index > 0
-                onClicked: win.send("move", {
-                    index: tile.entry.index,
-                    to: tile.entry.index - 1
-                })
-            }
-            Act {
-                glyph: "arrow-down"
-                hint: "Move down"
-                visible: root.sort === "custom"
-                enabled: tile.entry.index + 1 < win.library.lists.length
-                onClicked: win.send("move", {
-                    index: tile.entry.index,
-                    to: tile.entry.index + 1
-                })
-            }
-            Act {
-                glyph: "pencil"
-                hint: "Rename playlist"
-                onClicked: win.edit("rename", tile.entry.index)
-            }
-            Act {
-                glyph: "trash-2"
-                hint: "Delete playlist"
-                onClicked: win.edit("delete", tile.entry.index)
-            }
-        }
+        Act { glyph: "arrow-up"; hint: "Move up"; visible: root.sort === "custom"; enabled: tools.entry.index > 0; onClicked: win.send("move", {index: tools.entry.index, to: tools.entry.index - 1}) }
+        Act { glyph: "arrow-down"; hint: "Move down"; visible: root.sort === "custom"; enabled: tools.entry.index < win.library.lists.length - 1; onClicked: win.send("move", {index: tools.entry.index, to: tools.entry.index + 1}) }
+        Act { glyph: "pencil"; hint: "Rename playlist"; onClicked: win.edit("rename", tools.entry.index) }
+        Act { glyph: "trash-2"; hint: "Delete playlist"; onClicked: win.edit("delete", tools.entry.index) }
     }
-
-    // Compact list row for playlists, albums and liked songs.
-    component EntryRow: Rectangle {
-        id: lr
-        required property var entry
-        width: parent ? parent.width : 0
-        height: 60
-        radius: Theme.rButton
-        color: rowHover.hovered ? Theme.inset : Theme.clear
-        Behavior on color {
-            ColorAnimation {
-                duration: win.shortMs
-            }
-        }
-        HoverHandler {
-            id: rowHover
-        }
-        TapHandler {
-            acceptedButtons: Qt.RightButton
-            enabled: lr.entry.kind !== "playlist"
-            onTapped: (eventPoint) => {
-                const s = root.entrySong(lr.entry);
-                if (s)
-                    win.showSongMenu(s, eventPoint.scenePosition.x, eventPoint.scenePosition.y);
-            }
-        }
-        MouseArea {
-            anchors.fill: parent
-            onClicked: root.openEntry(lr.entry, art)
-        }
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: Theme.s2
-            anchors.rightMargin: Theme.s2
-            spacing: Theme.s3
-            Art {
-                id: art
-                Layout.preferredWidth: 44
-                Layout.preferredHeight: 44
-                rounding: Theme.rButton
-                url: lr.entry.cover || ""
-                pattern: lr.entry.index + 1
-            }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                Ink {
-                    Layout.fillWidth: true
-                    text: lr.entry.title
-                    font.pixelSize: Theme.bodyPx + 1
-                    font.bold: true
-                }
-                Ink {
-                    Layout.fillWidth: true
-                    text: lr.entry.sub
-                    color: Theme.muted
-                    font.pixelSize: Theme.smallPx
-                }
-            }
-            Ink {
-                text: root.kindLabel(lr.entry.kind)
-                color: Theme.muted
-                font.pixelSize: Theme.smallPx
-                font.bold: true
-            }
-            Act {
-                glyph: "arrow-up"
-                hint: "Move up"
-                visible: lr.entry.kind === "playlist" && root.sort === "custom"
-                enabled: lr.entry.index > 0
-                onClicked: win.send("move", {
-                    index: lr.entry.index,
-                    to: lr.entry.index - 1
-                })
-            }
-            Act {
-                glyph: "arrow-down"
-                hint: "Move down"
-                visible: lr.entry.kind === "playlist" && root.sort === "custom"
-                enabled: lr.entry.index + 1 < win.library.lists.length
-                onClicked: win.send("move", {
-                    index: lr.entry.index,
-                    to: lr.entry.index + 1
-                })
-            }
-            Act {
-                glyph: "pencil"
-                hint: "Rename playlist"
-                visible: lr.entry.kind === "playlist"
-                onClicked: win.edit("rename", lr.entry.index)
-            }
-            Act {
-                glyph: "trash-2"
-                hint: "Delete playlist"
-                visible: lr.entry.kind === "playlist"
-                onClicked: win.edit("delete", lr.entry.index)
-            }
-            Act {
-                glyph: "play"
-                hint: "Play " + lr.entry.title
-                visible: lr.entry.kind === "song"
-                onClicked: win.send("play", lr.entry.data)
-            }
-            TrackActions {
-                visible: lr.entry.kind === "song"
-                song: lr.entry.kind === "song" ? lr.entry.data : null
-            }
-            Act {
-                glyph: "arrow-right"
-                hint: "Open " + lr.entry.title
-                visible: lr.entry.kind !== "song"
-                onClicked: root.openEntry(lr.entry, art)
-            }
-        }
-    }
-
-    // Empty hint for a section.
-    component EmptyCard: Card {
-        id: emptyCard
-        property string message
-        property string buttonText
-        property string buttonGlyph: "search"
-        signal action()
-        width: parent ? parent.width : 0
-        height: 64
-        radius: Theme.rCard
-        shadowed: false
-        RowLayout {
-            anchors.fill: parent
-            anchors.margins: Theme.s3
-            spacing: Theme.s3
-            Image {
-                source: "qrc:/icons/sparkles.svg"
-                sourceSize: Qt.size(44, 44)
-                Layout.preferredWidth: 22
-                Layout.preferredHeight: 22
-            }
-            Ink {
-                Layout.fillWidth: true
-                text: emptyCard.message
-                color: Theme.muted
-            }
-            Act {
-                text: emptyCard.buttonText
-                glyph: emptyCard.buttonGlyph
-                outlined: true
-                onClicked: emptyCard.action()
-            }
-        }
-    }
-
     ColumnLayout {
         anchors.fill: parent
-        spacing: Theme.s4
-        // Fixed header: title, counts, filter chips, sort and view toggle.
-        ColumnLayout {
+        spacing: Theme.s3
+        RowLayout {
             Layout.fillWidth: true
-            spacing: Theme.s3
-            ColumnLayout {
+            spacing: Theme.s4
+            Ink { text: "Library"; font.pixelSize: Theme.titlePx; font.bold: true; Layout.preferredHeight: Theme.titleLine }
+            Ink {
                 Layout.fillWidth: true
-                spacing: 2
-                Ink {
-                    Layout.fillWidth: true
-                    text: "Your Library"
-                    font.pixelSize: Theme.titlePx
-                    font.bold: true
-                }
-                Ink {
-                    Layout.fillWidth: true
-                    text: root.lists.length + (root.lists.length === 1 ? " playlist" : " playlists") + " · " + win.library.albums.length + (win.library.albums.length === 1 ? " saved album" : " saved albums") + " · " + win.library.likes.length + " liked"
-                    color: Theme.muted
-                    font.pixelSize: Theme.smallPx
+                color: Theme.muted
+                numeric: true
+                text: win.library.lists.length + (win.library.lists.length === 1 ? " playlist" : " playlists") + "  ·  " +
+                      win.library.albums.length + (win.library.albums.length === 1 ? " album" : " albums") + "  ·  " + win.library.likes.length + " liked"
+            }
+            Act { text: "New playlist"; glyph: "plus"; primary: true; pill: true; onClicked: win.edit("create") }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Theme.s2
+            Repeater {
+                model: root.chips
+                Act {
+                    required property var modelData
+                    text: modelData.label
+                    pill: true
+                    chosen: root.filter === modelData.key
+                    outlined: !chosen
+                    onClicked: prefs.libFilter = modelData.key
                 }
             }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.s2
-                Repeater {
-                    model: root.chips
-                    Act {
-                        required property var modelData
-                        pill: true
-                        text: modelData.label
-                        chosen: root.filter === modelData.key
-                        implicitHeight: 34
-                        hint: "Show " + modelData.label
-                        onClicked: prefs.libFilter = modelData.key
-                    }
-                }
-                Item {
-                    Layout.fillWidth: true
-                }
-                Act {
-                    id: sortButton
-                    text: root.sortLabel
-                    glyph: "arrow-up-down"
-                    outlined: true
-                    implicitHeight: 34
-                    hint: "Sort library"
-                    onClicked: sortMenu.opened ? sortMenu.close() : sortMenu.openAt(sortButton)
-                }
-                Rectangle {
-                    implicitWidth: 82
-                    implicitHeight: 34
-                    radius: Theme.rButton
-                    color: Theme.inset
-                    border.width: 1
-                    border.color: Theme.edge
-                    Row {
-                        anchors.fill: parent
-                        anchors.margins: 2
-                        spacing: 0
-                        Act {
-                            width: 38
-                            height: 28
-                            glyph: "layout-grid"
-                            bare: true
-                            chosen: root.gridMode
-                            hint: "Grid view"
-                            onClicked: prefs.libView = "grid"
-                        }
-                        Act {
-                            width: 38
-                            height: 28
-                            glyph: "list"
-                            bare: true
-                            chosen: !root.gridMode
-                            hint: "List view"
-                            onClicked: prefs.libView = "list"
-                        }
-                    }
-                }
+            Item { Layout.fillWidth: true }
+            Act {
+                id: sortButton
+                glyph: "arrow-up-down"
+                text: root.sortLabel
+                onClicked: sortMenu.opened ? sortMenu.close() : sortMenu.openAt(sortButton)
+            }
+            Segments {
+                icons: true
+                options: [{glyph:"layout-grid", label:"Grid view"}, {glyph:"list", label:"List view"}]
+                current: root.gridMode ? 0 : 1
+                onPicked: index => prefs.libView = index ? "list" : "grid"
             }
         }
-        // Scrollable sections with faded top and bottom edges.
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Flickable {
+            EdgeMask { id: fade; view: scroll }
+            ListView {
                 id: scroll
                 anchors.fill: parent
                 clip: true
-                contentWidth: width
-                contentHeight: stack.height + Theme.s8
                 boundsBehavior: Flickable.StopAtBounds
+                model: root.groups
                 ScrollBar.vertical: VBar {}
-                layer.enabled: contentHeight > height + 1
-                layer.effect: MultiEffect {
-                    maskEnabled: true
-                    maskSource: fadeMask
-                    maskThresholdMin: 0.5
-                    maskSpreadAtMin: 1
-                }
-                Column {
-                    id: stack
-                    width: scroll.width - 12
-                    spacing: Theme.s6
-                    // Playlists
-                    Column {
-                        width: parent.width
-                        spacing: Theme.s3
-                        visible: root.showPlaylists
+                layer.enabled: contentHeight > height
+                layer.effect: MultiEffect { maskEnabled: true; maskSource: fade; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+                footer: Item { width: 1; height: Theme.s16 }
+                delegate: Loader {
+                    id: chunk
+                    required property var modelData
+                    required property int index
+                    width: scroll.width - Theme.s3
+                    sourceComponent: modelData.heading ? heading : modelData.empty ? blank : root.gridMode ? gridRow : listRow
+                    Component {
+                        id: heading
                         RowLayout {
-                            width: parent.width
-                            spacing: Theme.s2
-                            Ink {
-                                text: "Playlists"
-                                font.pixelSize: Theme.sectionPx
-                                font.bold: true
-                            }
-                            Ink {
-                                text: root.lists.length + (root.lists.length === 1 ? " playlist" : " playlists")
-                                color: Theme.muted
-                                font.pixelSize: Theme.smallPx
-                                Layout.fillWidth: true
-                            }
-                            Act {
-                                glyph: "plus"
-                                text: "New playlist"
-                                primary: true
-                                implicitHeight: 36
-                                onClicked: win.edit("create")
-                            }
+                            height: chunk.index ? Theme.s16 : Theme.s12
+                            SectionTitle { text: chunk.modelData.heading }
+                            Item { Layout.fillWidth: true }
+                            Act { visible: chunk.modelData.type === "song" && chunk.modelData.count > 0; glyph: "arrow-right"; hint: "Open Liked Songs"; onClicked: win.go("Liked Songs") }
                         }
-                        Grid {
-                            visible: root.gridMode && root.lists.length > 0
-                            width: parent.width
-                            columns: root.tileCols(parent.width)
-                            columnSpacing: Theme.s4
-                            rowSpacing: Theme.s4
+                    }
+                    Component {
+                        id: blank
+                        StateMessage {
+                            height: Theme.s16
+                            message: chunk.modelData.type === "album" ? "Save a song with Alb to start your collection." : "Like a song to find it here."
+                            onTriggered: win.focusSearch()
+                        }
+                    }
+                    Component {
+                        id: gridRow
+                        Row {
+                            spacing: Theme.s4
+                            height: root.tile + (chunk.modelData.type === "album" ? 100 : 80)
                             Repeater {
-                                model: root.lists
-                                EntryCard {
+                                model: chunk.modelData.entries
+                                ReleaseCard {
+                                    id: gridTile
                                     required property var modelData
-                                    entry: modelData
-                                }
-                            }
-                        }
-                        Card {
-                            visible: !root.gridMode && root.lists.length > 0
-                            width: parent.width
-                            height: listCol1.height + Theme.s2
-                            Column {
-                                id: listCol1
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.margins: Theme.s1
-                                Repeater {
-                                    model: root.lists
-                                    EntryRow {
-                                        required property var modelData
-                                        entry: modelData
-                                    }
+                                    width: root.tile
+                                    title: modelData.title
+                                    subtitle: modelData.kind === "album" ? modelData.artist : modelData.sub
+                                    detail: modelData.kind === "album" ? modelData.sub : ""
+                                    cover: modelData.cover
+                                    likes: modelData.kind === "liked"
+                                    playlist: modelData.kind === "playlist"
+                                    songs: likes ? win.library.likes : modelData.data?.songs || []
+                                    song: root.entrySong(modelData)
+                                    onOpened: root.openEntry(modelData, art)
+                                    onPlay: root.playEntry(modelData)
+                                    hasTools: playlist || modelData.kind === "song"
+                                    tools: [
+                                        PlaylistTools { entry: gridTile.modelData; visible: gridTile.playlist },
+                                        TrackActions { song: gridTile.song; visible: gridTile.modelData.kind === "song" }
+                                    ]
                                 }
                             }
                         }
                     }
-                    // Your Alb's
-                    Column {
-                        width: parent.width
-                        spacing: Theme.s3
-                        visible: root.showAlbs
-                        RowLayout {
-                            width: parent.width
-                            spacing: Theme.s2
-                            Ink {
-                                text: "Your Alb's"
-                                font.pixelSize: Theme.sectionPx
-                                font.bold: true
+                    Component {
+                        id: listRow
+                        Loader {
+                            property var entry: chunk.modelData.entries[0]
+                            sourceComponent: entry.kind === "song" ? track : collection
+                            Component {
+                                id: track
+                                SongRow { song: entry.data; position: entry.index }
                             }
-                            Ink {
-                                text: root.albums.length + (root.albums.length === 1 ? " album" : " albums")
-                                color: Theme.muted
-                                font.pixelSize: Theme.smallPx
-                                Layout.fillWidth: true
-                            }
-                        }
-                        Grid {
-                            visible: root.gridMode && root.albums.length > 0
-                            width: parent.width
-                            columns: root.tileCols(parent.width)
-                            columnSpacing: Theme.s4
-                            rowSpacing: Theme.s4
-                            Repeater {
-                                model: root.albums
-                                EntryCard {
-                                    required property var modelData
-                                    entry: modelData
-                                }
-                            }
-                        }
-                        Card {
-                            visible: !root.gridMode && root.albums.length > 0
-                            width: parent.width
-                            height: listCol2.height + Theme.s2
-                            Column {
-                                id: listCol2
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.margins: Theme.s1
-                                Repeater {
-                                    model: root.albums
-                                    EntryRow {
-                                        required property var modelData
-                                        entry: modelData
+                            Component {
+                                id: collection
+                                AbstractButton {
+                                    id: line
+                                    property bool keyControl: true
+                                    height: Theme.s16
+                                    Accessible.name: entry.title
+                                    hoverEnabled: true
+                                    onClicked: root.openEntry(entry, sleeve)
+                                    background: Rectangle {
+                                        radius: Theme.rButton
+                                        color: line.hovered ? Theme.hover : Theme.clear
+                                        border.width: line.visualFocus ? 2 : 0
+                                        border.color: Theme.mint
+                                    }
+                                    contentItem: RowLayout {
+                                        spacing: Theme.s3
+                                        Art { id: sleeve; visible: entry.kind === "album"; Layout.preferredWidth: Theme.s12; Layout.preferredHeight: Theme.s12; url: visible ? entry.cover : "" }
+                                        CollectionArt { visible: entry.kind !== "album"; Layout.preferredWidth: Theme.s12; Layout.preferredHeight: Theme.s12; likes: entry.kind === "liked"; songs: entry.data?.songs || [] }
+                                        Ink { Layout.fillWidth: true; text: entry.title; font.bold: true; font.pixelSize: Theme.cardPx }
+                                        Ink { Layout.fillWidth: true; text: entry.artist || ""; color: Theme.muted }
+                                        Ink { text: entry.sub; numeric: true; color: Theme.muted }
+                                        PlaylistTools { entry: chunk.modelData.entries[0]; visible: entry.kind === "playlist" }
+                                        Act { glyph: "arrow-right"; hint: "Open " + entry.title; onClicked: root.openEntry(entry, sleeve) }
                                     }
                                 }
                             }
-                        }
-                        EmptyCard {
-                            visible: root.albums.length === 0
-                            message: "Choose Alb on a song to save it here with its album."
-                            buttonText: "Search"
-                            onAction: win.focusSearch()
-                        }
-                    }
-                    // Only the Liked filter shows individual tracks.
-                    Column {
-                        width: parent.width
-                        spacing: Theme.s3
-                        visible: root.showLiked
-                        RowLayout {
-                            width: parent.width
-                            spacing: Theme.s2
-                            Ink {
-                                text: "Liked Songs"
-                                font.pixelSize: Theme.sectionPx
-                                font.bold: true
-                            }
-                            Ink {
-                                text: root.liked.length + (root.liked.length === 1 ? " song" : " songs")
-                                color: Theme.muted
-                                font.pixelSize: Theme.smallPx
-                                Layout.fillWidth: true
-                            }
-                            Act {
-                                visible: win.library.likes.length > 0
-                                text: "Open Liked Songs"
-                                glyph: "heart"
-                                outlined: true
-                                implicitHeight: 36
-                                onClicked: win.go("Liked Songs")
-                            }
-                        }
-                        Grid {
-                            visible: root.gridMode && root.liked.length > 0
-                            width: parent.width
-                            columns: root.tileCols(parent.width)
-                            columnSpacing: Theme.s4
-                            rowSpacing: Theme.s4
-                            Repeater {
-                                model: root.liked
-                                EntryCard {
-                                    required property var modelData
-                                    entry: modelData
-                                }
-                            }
-                        }
-                        Card {
-                            visible: !root.gridMode && root.liked.length > 0
-                            width: parent.width
-                            height: listCol3.height + Theme.s2
-                            Column {
-                                id: listCol3
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.top: parent.top
-                                anchors.margins: Theme.s1
-                                Repeater {
-                                    model: root.liked
-                                    EntryRow {
-                                        required property var modelData
-                                        entry: modelData
-                                    }
-                                }
-                            }
-                        }
-                        EmptyCard {
-                            visible: root.liked.length === 0
-                            message: "Like songs to keep them here, in one place."
-                            buttonText: "Search"
-                            onAction: win.focusSearch()
-                        }
-                    }
-                }
-            }
-            Rectangle {
-                id: fadeMask
-                anchors.fill: parent
-                visible: false
-                layer.enabled: true
-                    gradient: Gradient {
-                        GradientStop {
-                            position: 0
-                            color: scroll.atYBeginning ? "#ffffff" : "transparent"
-                        }
-                        GradientStop {
-                            position: 0.08
-                            color: "#ffffff"
-                        }
-                        GradientStop {
-                            position: 1 - Math.min(0.5, Theme.s6 / Math.max(1, fadeMask.height))
-                            color: "#ffffff"
-                        }
-                        GradientStop {
-                            position: 1
-                            color: scroll.atYEnd ? "#ffffff" : "transparent"
                         }
                     }
                 }
             }
         }
+    }
+    onGridModeChanged: switchView.restart()
+    onFilterChanged: scroll.positionViewAtBeginning()
+    ParallelAnimation {
+        id: switchView
+        NumberAnimation { target: scroll; property: "opacity"; from: 0.2; to: 1; duration: Theme.transitionMs }
+        NumberAnimation { target: scroll; property: "scale"; from: win.moving ? 0.99 : 1; to: 1; duration: Theme.transitionMs }
+    }
     Popup {
         id: sortMenu
+        focus: true
         parent: Overlay.overlay
         padding: Theme.s2
         width: 228

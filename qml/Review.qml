@@ -25,6 +25,46 @@ Item {
             win.send("search", win.query)
         }
     }
+    property var probe: null
+    property string releaseKey
+    property int beforeCount
+    property int probeStep: 0
+    function checkAlbum() {
+        const release = win.library.albums.find(a => a.key === releaseKey)
+        if (waits % 10 === 0) backend.report("step=" + probeStep + " count=" + win.screenItem?.view?.count + " saved=" + release?.songs.length + " pending=" + win.pending.length)
+        if (probeStep === 0) {
+            const choice = win.library.albums.find(a => a.all.length > a.songs.length && a.songs.length)
+            if (!choice) return
+            probe = choice.all.find(s => !win.albed(s) && s.artist === choice.songs[0].artist)
+            if (!probe) return
+            releaseKey = choice.key
+            beforeCount = choice.songs.length
+            win.openAlbum(choice, null)
+            backend.report("Testing " + choice.name + " / " + probe.title + ", initial saved=" + beforeCount)
+        } else if (probeStep === 1) {
+            if (win.expanded || win.screenItem.view.count !== beforeCount) return
+            win.toggleAlb(probe, null)
+        } else if (probeStep === 2) {
+            if (!release || release.songs.length !== beforeCount + 1 || !win.has(release.songs, probe.id)) return
+            if (win.screenItem.view.count !== beforeCount + 1) return
+            win.shot("alb-added")
+            win.screenItem.toggleSongs()
+        } else if (probeStep === 3) {
+            if (!win.expanded || win.screenItem.view.count !== release.all.length ||
+                win.screenItem.items.some((s,i) => s.id !== release.all[i].id)) return
+            backend.report("Show all songs: " + release.all.length + " in provider order")
+            win.shot("alb-expanded")
+            win.screenItem.toggleSongs()
+        } else if (probeStep === 4) {
+            if (win.expanded || win.screenItem.view.count !== beforeCount + 1) return
+            win.toggleAlb(probe, null)
+        } else {
+            if (win.albed(probe) || win.screenItem.view.count !== beforeCount) return
+            backend.report("PASS Alb, verified merge, saved view, Show all songs, Show saved only and removal")
+            Qt.quit()
+        }
+        probeStep++
+    }
     function route() {
         win.width = Number(size.split("x")[0])
         win.height = Number(size.split("x")[1])
@@ -65,6 +105,7 @@ Item {
                 Qt.quit()
                 return
             }
+            if (review.scene === "VerifyAlb") { review.checkAlbum(); return }
             if (!review.ready) {
                 if (!review.route()) return
                 review.ready = true
@@ -74,6 +115,7 @@ Item {
             if (review.waits < 2 || win.screenOpacity < 0.999) return
             const p = review.scene
             const page = win.screenItem
+            if (p === "Home" && review.waits < 6) return
             if (p === "Home" && !win.recommendations.length && win.feed.busy && review.waits < 12) return
             if (p === "Search" && !win.results.songs.length && review.waits < 20) return
             if (p === "Artist" && !win.artist.songs?.length && review.waits < 20) return

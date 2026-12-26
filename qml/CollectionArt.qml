@@ -6,7 +6,7 @@ Item {
     property bool likes: false
     property var songs: []
     property real rounding: width > 88 ? Theme.rCard : Theme.rSmall
-    readonly property var covers: songs.filter(s => !!s.cover).slice(0, 4)
+    readonly property var covers: songs.filter(s => !!s.cover).slice(0, 4).map(s => s.cover)
     layer.enabled: true
     layer.effect: MultiEffect {
         maskEnabled: true
@@ -20,7 +20,7 @@ Item {
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: Theme.blueDeep }
-            GradientStop { position: 1; color: Theme.selectedSolid }
+            GradientStop { position: 1; color: collection.likes ? Theme.jade : Theme.selectedSolid }
         }
         Matrix { anchors.fill: parent; mode: 2; visible: collection.likes; blue: Theme.ink }
     }

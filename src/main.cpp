@@ -11,6 +11,10 @@
 #include <QMutex>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQmlNetworkAccessManagerFactory>
+#include <QNetworkAccessManager>
+#include <QNetworkDiskCache>
+#include <QNetworkRequest>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QStandardPaths>
@@ -31,6 +35,33 @@ static void logHandler(QtMsgType type, const QMessageLogContext &, const QString
     logFile->write(QByteArray(kind) + ": " + msg.toUtf8() + "\n");
     logFile->flush();
 }
+
+// Artwork is requested at several sizes. Share encoded responses across views and
+// avoid HTTP/2 header compression failures seen with concurrent cover requests.
+class ArtworkNetwork final : public QNetworkAccessManager {
+public:
+    using QNetworkAccessManager::QNetworkAccessManager;
+protected:
+    QNetworkReply *createRequest(Operation op, const QNetworkRequest &original, QIODevice *outgoing) override {
+        auto request = original;
+        if (request.url().scheme() == "https") {
+            request.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
+            request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::PreferCache);
+        }
+        return QNetworkAccessManager::createRequest(op, request, outgoing);
+    }
+};
+class ArtworkFactory final : public QQmlNetworkAccessManagerFactory {
+public:
+    QNetworkAccessManager *create(QObject *parent) override {
+        auto *manager = new ArtworkNetwork(parent);
+        auto *cache = new QNetworkDiskCache(manager);
+        cache->setCacheDirectory(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/artwork");
+        cache->setMaximumCacheSize(96 * 1024 * 1024);
+        manager->setCache(cache);
+        return manager;
+    }
+};
 
 class Backend final : public QObject {
     Q_OBJECT
@@ -138,7 +169,9 @@ int main(int argc, char **argv) {
     }
     Backend backend(folder + "/library.json");
     backend.setVerbose(capture);
+    ArtworkFactory artwork;
     QQmlApplicationEngine engine;
+    engine.setNetworkAccessManagerFactory(&artwork);
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("capturing", capture);
     engine.load(QUrl("qrc:/qml/Main.qml"));

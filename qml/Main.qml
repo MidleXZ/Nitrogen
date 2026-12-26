@@ -178,6 +178,8 @@ ApplicationWindow {
         backend.send(action, JSON.stringify(data));
     }
     function albumFor(s) {
+        const saved = library.albums.find(a => has(a.songs, s.id) || has(a.all, s.id))
+        if (saved) { openAlbum(saved, null); return }
         selectedSong = s.id;
         albumKey = "";
         expanded = false;
@@ -195,7 +197,7 @@ ApplicationWindow {
             return;
         const index = (win.queue || []).length;
         send("enqueue", song);
-        toast("Added to queue · " + song.title, "remove", index);
+        win.toast("Added to queue · " + song.title, "remove", index);
     }
     function clearQueue() {
         if (!win.queue.length)
@@ -223,7 +225,7 @@ ApplicationWindow {
         if (!song) return
         const adding = !albed(song)
         send("alb", song)
-        toast(adding ? "Added to your Alb's" : "Removed from your Alb's", "alb", song)
+        win.toast(adding ? "Added to your Alb's" : "Removed from your Alb's", "alb", song)
     }
     function albed(s) {
         return !!s && library.albums.some(a => has(a.songs, s.id));
@@ -286,7 +288,7 @@ ApplicationWindow {
         go("Search");
     }
     function openSearchAlbum(song, name) {
-        const saved = library.albums.find(a => a.name === name) || library.albums.find(a => a.songs.some(s => s.id === song.id));
+        const saved = library.albums.find(a => has(a.songs, song.id) || has(a.all, song.id));
         if (saved)
             openAlbum(saved, null);
         else
@@ -329,6 +331,7 @@ ApplicationWindow {
             flying.url = cover.url;
             flight.restart();
         }
+        foundAlbum = null
         albumKey = a.key;
         selectedSong = a.songs[0].id;
         expanded = false;
@@ -443,8 +446,9 @@ ApplicationWindow {
                 else if (k === "notice") {
                     win.toast(patch[k]);
                 } else if (k === "foundAlbum") {
+                    if (patch[k].songId !== win.selectedSong || win.albumKey) continue
                     win.foundAlbum = patch[k];
-                    if (win.page === "Album")
+                    if (win.page === "Album" && !win.album?.songs.length)
                         win.expanded = !!patch[k].album;
                 } else if (k !== "artist" || patch[k].query === win.artistQuery)
                     win[k] = patch[k];
@@ -921,7 +925,7 @@ ApplicationWindow {
             anchors.centerIn: parent
             spacing: Theme.s4
             Ink {
-                id: toast
+                id: toastText
                 anchors.verticalCenter: parent.verticalCenter
                 text: win.notice
             }
