@@ -53,6 +53,7 @@ ApplicationWindow {
     property var pending: []
     property var genres: []
     property var artist: ({})
+    readonly property real playerBottom: frame.y + transport.y + transport.height
     property Item backdrop: field
     readonly property Item screenItem: screen.item
     readonly property real screenOpacity: screen.opacity
@@ -60,7 +61,7 @@ ApplicationWindow {
     signal shot(string name)
     Loader {
         active: capturing
-        source: "Capture.qml"
+        source: Qt.application.arguments.some(a => a.startsWith("--review=")) ? "Review.qml" : "Capture.qml"
     }
     property string notice
     property string undoAction
@@ -136,7 +137,8 @@ ApplicationWindow {
     property string backgroundName: names[prefs.kind]
     property real energy: playback.status === "Playing" && !playback.embed ? (playback.spectrum || []).reduce((a, b) => a + b, 0) / 32 : 0
     property real clock: 0
-    property color accent: Theme.mint
+    Binding { target: Theme; property: "tint"; value: prefs.tint }
+    property color accent: Theme.accent
     Behavior on accent {
         ColorAnimation {
             duration: win.moving ? 420 : 0
@@ -524,7 +526,7 @@ ApplicationWindow {
             win.page === "Home" ? body.forceActiveFocus() : win.back();
         }
     }
-    readonly property bool blocked: win.typing || dialog.opened || songMenu.opened
+    readonly property bool blocked: win.typing || dialog.opened || songMenu.opened || !!activeFocusItem?.horizontal
     FrameAnimation {
         running: win.moving
         onTriggered: win.clock += Math.min(frameTime, 0.05) * prefs.speed

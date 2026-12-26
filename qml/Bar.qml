@@ -7,7 +7,8 @@ Slider {
     property bool thick: false
     property color tone: win.accent
     readonly property bool lit: hovered || pressed || visualFocus
-    implicitHeight: 30
+    implicitHeight: Theme.target
+    property bool keyControl: true
     implicitWidth: 100
     leftPadding: Theme.s2
     rightPadding: Theme.s2

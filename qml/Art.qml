@@ -6,6 +6,7 @@ Item {
     property string url
     property real rounding: width >= 88 ? Theme.rCard : Theme.rButton
     property int pattern: 0
+    readonly property int pixels: Math.max(32, Math.min(1024, Math.ceil(width * Screen.devicePixelRatio / 32) * 32))
     property bool loaded: picture.status === Image.Ready
     layer.enabled: true
     layer.effect: MultiEffect {
@@ -41,7 +42,7 @@ Item {
         anchors.fill: parent
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
-        sourceSize: Qt.size(512, 512)
+        sourceSize: Qt.size(art.pixels, art.pixels)
     }
     Image {
         id: picture
@@ -66,7 +67,8 @@ Item {
         fillMode: Image.PreserveAspectCrop
         source: art.url
         asynchronous: true
-        sourceSize: Qt.size(512, 512)
+        sourceSize: Qt.size(art.pixels, art.pixels)
         retainWhileLoading: true
+        cache: true
     }
 }

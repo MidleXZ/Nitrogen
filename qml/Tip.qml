@@ -27,13 +27,13 @@ Popup {
         font.pixelSize: Theme.smallPx
         font.weight: Font.Bold
         font.bold: true
-        elide: Text.ElideNone
+        elide: Text.ElideRight
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
     }
     Timer {
         id: showTimer
-        interval: 550
+        interval: Theme.tipMs
         onTriggered: {
             if (!tip.wanted || !tip.target)
                 return;
@@ -56,6 +56,8 @@ Popup {
         const p = target.mapToItem(layer, target.width / 2, target.height + Theme.s2);
         let px = p.x - width / 2;
         let py = p.y;
+        if (target.Window.window === win && p.y < win.playerBottom + Theme.s2)
+            py = win.playerBottom + Theme.s2;
         if (py + height > layer.height - 6)
             py = target.mapToItem(layer, 0, -height - Theme.s2).y;
         tip.x = Math.max(6, Math.min(layer.width - width - 6, px));

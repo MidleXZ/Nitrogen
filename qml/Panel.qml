@@ -34,9 +34,21 @@ Item {
         id: captured
         anchors.fill: parent
         visible: false
-        live: true
+        live: false
+        textureSize: Qt.size(Math.max(1, panel.width / 3), Math.max(1, panel.height / 3))
+        function refresh() { if (panel.visible && panel.blurred) scheduleUpdate() }
+        onSourceRectChanged: refresh()
+        Connections {
+            target: prefs
+            function onTintChanged() { captured.refresh() }
+            function onKindChanged() { captured.refresh() }
+        }
+        Connections {
+            target: panel
+            function onVisibleChanged() { captured.refresh() }
+        }
         wrapMode: ShaderEffectSource.ClampToEdge
-        sourceItem: win.backdrop
+        sourceItem: panel.blurred ? win.backdrop : null
         sourceRect: {
             if (!win.backdrop)
                 return Qt.rect(0, 0, panel.width, panel.height);

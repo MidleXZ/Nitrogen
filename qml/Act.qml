@@ -3,6 +3,7 @@ import QtQuick.Controls
 
 Button {
     id: b
+    property bool loading: false
     property string glyph
     property string hint: text
     property bool chosen: false
@@ -21,21 +22,22 @@ Button {
     padding: 0
     hoverEnabled: true
     activeFocusOnTab: enabled
+    enabled: !loading
     focusPolicy: Qt.StrongFocus
     scale: popScale * (!win.moving ? 1 : down ? 0.95 : (hovered && enabled) ? 1.03 : 1)
     Behavior on scale {
         SpringAnimation {
-            spring: 4.5
-            damping: 0.34
+            spring: Theme.spring
+            damping: Theme.damping
             epsilon: 0.002
         }
     }
-    Accessible.name: hint
+    Accessible.name: hint || text
     opacity: enabled ? 1 : 0.42
     background: Rectangle {
         radius: b.pill || b.circle ? height / 2 : Theme.rButton
         color: b.bare ? (b.hovered ? Theme.hover : Theme.clear) : !b.enabled ? Theme.inset : b.primary ? (b.down ? Theme.primaryDown : b.hovered ? Theme.primaryHover : Theme.primary) : b.chosen ? (b.hovered ? Qt.lighter(Theme.selected, 1.18) : Theme.selected) : b.outlined ? (b.down ? Theme.pressed : b.hovered ? Theme.hover : Theme.inset) : b.down ? Theme.pressed : b.hovered ? Theme.hover : Theme.clear
-        border.width: b.bare ? 0 : b.visualFocus ? 2 : b.outlined || b.chosen ? 1 : 0
+        border.width: b.visualFocus ? 2 : b.outlined && !b.chosen ? 1 : 0
         border.color: b.visualFocus ? Theme.ink : b.chosen ? Theme.mint : b.outlined ? (b.hovered ? Theme.edgeStrong : Theme.edge) : Theme.clear
         Behavior on color {
             ColorAnimation {
@@ -46,7 +48,8 @@ Button {
     contentItem: Item {
         Row {
             id: row
-            spacing: 6
+            opacity: b.loading ? 0 : 1
+            spacing: Theme.s2
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: b.alignLeft ? parent.left : undefined
             anchors.leftMargin: b.alignLeft ? Theme.s3 : 0
@@ -65,13 +68,18 @@ Button {
                 text: b.text
                 font.bold: true
                 anchors.verticalCenter: parent.verticalCenter
-                color: !b.enabled ? Theme.muted : b.bare ? (b.chosen ? Theme.ink : Theme.muted) : Theme.ink
+                color: !b.enabled ? Theme.muted : b.chosen ? Theme.mint : b.bare ? Theme.muted : Theme.ink
             }
         }
+    }
+    Loader {
+        anchors.centerIn: parent
+        active: b.loading && b.visible
+        sourceComponent: BusyIndicator { width: Theme.s6; height: width }
     }
     Tip {
         target: b
         label: b.hint
-        wanted: b.hovered && !b.down && b.hint.length > 0 && b.enabled
+        wanted: !b.text && b.hovered && !b.down && b.hint.length > 0 && b.enabled
     }
 }

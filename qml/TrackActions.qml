@@ -3,11 +3,12 @@ import QtQuick
 Row {
     id: controls
     required property var song
+    property bool persist: false
     property bool compact: false
     property bool revealed: true
     property Item focusedChild: null
     spacing: 2
-    opacity: revealed ? 1 : 0
+    opacity: persist || revealed ? 1 : 0
     Behavior on opacity {
         NumberAnimation {
             duration: win.shortMs
@@ -16,7 +17,10 @@ Row {
     }
     Act {
         id: heart
-        glyph: "heart"
+        implicitWidth: Theme.control
+        opacity: !controls.persist || controls.revealed || chosen || activeFocus ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: win.shortMs } }
+        glyph: chosen ? "heart-on" : "heart"
         chosen: win.liked(controls.song)
         hint: chosen ? "Unlike" : "Like"
         onActiveFocusChanged: if (activeFocus)
@@ -40,21 +44,25 @@ Row {
                 property: "popScale"
                 from: 1
                 to: 1.38
-                duration: 130
+                duration: Theme.hoverMs
                 easing.type: Easing.OutQuad
             }
             NumberAnimation {
                 target: heart
                 property: "popScale"
                 to: 1
-                duration: 300
+                duration: Theme.transitionMs
                 easing.type: Easing.OutBack
             }
         }
     }
     Act {
         id: alb
+        implicitWidth: Theme.control
+        opacity: !controls.persist || controls.revealed || chosen || activeFocus ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: win.shortMs } }
         text: "Alb"
+        font.bold: true
         chosen: win.albed(controls.song)
         hint: chosen ? "Un-Alb this song" : "Alb this song"
         onActiveFocusChanged: if (activeFocus)
@@ -72,6 +80,9 @@ Row {
     }
     Act {
         id: add
+        implicitWidth: Theme.control
+        opacity: !controls.persist || controls.revealed || chosen || activeFocus ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: win.shortMs } }
         glyph: "list-plus"
         hint: "Add to playlist or queue"
         visible: !controls.compact
