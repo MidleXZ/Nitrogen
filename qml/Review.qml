@@ -55,7 +55,7 @@ Item {
         return true
     }
     Timer {
-        interval: 400
+        interval: 300
         repeat: true
         running: true
         onTriggered: {

@@ -329,24 +329,15 @@ Item {
                 win.height = 860;
                 win.go("Home");
             } else if (step === 37) {
-                const home = win.screenItem.item;
-                const view = home && home.view ? home.view : null;
-                const st = view ? view.contentItem.children[0] : null;
-                if (!st || st.children.length < 8)
-                    return;
-                view.contentY = st.children[2].y - 12;
-                win.shot("home-shelves");
+                win.screenItem.item.view.contentY = win.screenItem.item.shelfOffset
+                win.shot("home-shelves")
             } else if (step === 38) {
-                const home = win.screenItem.item;
-                const st = home.view.contentItem.children[0];
-                home.view.contentY = st.children[5].y - 12;
-                win.shot("home-genres");
+                win.screenItem.item.view.contentY = win.screenItem.item.genreOffset
+                win.shot("home-genres")
             } else if (step === 39) {
-                const home = win.screenItem.item;
-                const st = home.view.contentItem.children[0];
-                backend.report("home children=" + st.children.length + " shelf y=" + st.children[2].y + " genres y=" + st.children[5].y + " gems y=" + st.children[6].y + " ch=" + home.view.contentHeight);
-                home.view.contentY = st.children[6].y - 12;
-                win.shot("home-gems");
+                const v = win.screenItem.item.view
+                v.contentY = Math.max(0, v.contentHeight - v.height - 480)
+                win.shot("home-gems")
                 step = 39.5;
                 return;
             } else if (step === 39.5) {

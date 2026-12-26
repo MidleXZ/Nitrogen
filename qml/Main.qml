@@ -219,6 +219,12 @@ ApplicationWindow {
         const total = album.all?.length || 0;
         return album.songs.length + (total ? " of " + total : "") + " saved";
     }
+    function toggleAlb(song, source) {
+        if (!song) return
+        const adding = !albed(song)
+        send("alb", song)
+        toast(adding ? "Added to your Alb's" : "Removed from your Alb's", "alb", song)
+    }
     function albed(s) {
         return !!s && library.albums.some(a => has(a.songs, s.id));
     }

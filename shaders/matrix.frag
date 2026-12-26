@@ -46,10 +46,11 @@ void main() {
         float f=exp(-abs(u)*6.);
         float g=exp(-abs(p.y-.46-.18*cos(7.*x-t*.65))*9.);
         float flow=.5+.5*cos(22.*u+3.*sin(x*8.+t));
-        float power=clamp(f*(.72+.55*flow)+.58*g,0.,1.);
-        a=(.12*power+(.2+.8*power)*(1.-smoothstep(.37*power,.37*power+.13,d)));
-        a*=smoothstep(.01,.38,x)*(1.-smoothstep(.83,1.,x))*smoothstep(0.,.16,p.y)*(1.-smoothstep(.84,1.,p.y));
-        c=mix(blue.rgb,mint.rgb,clamp(x*.77+.31*sin(x*7.+u*4.+t),0.,1.));
+        float echo=exp(-abs(p.y-.56-.26*sin(x*5.5+t+.8))*23.);
+        float power=clamp(f*(.62+.62*flow)+.62*g+.65*echo,0.,1.);
+        a=(.065*power+(.2+.8*power)*(1.-smoothstep(.37*power,.37*power+.13,d)));
+        a*=smoothstep(.03,.28,x)*(1.-smoothstep(.83,1.,x))*smoothstep(0.,.16,p.y)*(1.-smoothstep(.84,1.,p.y));
+        c=mix(blue.rgb,mint.rgb,clamp(x*1.15+.2*sin(x*7.+u*4.+t),0.,1.));
         a*=.86+.14*order;
     }
     vec2 delta=abs(px-resolution*.5)-resolution*.5+radius;
