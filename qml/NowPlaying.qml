@@ -1,375 +1,133 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 import QtQuick.Layouts
+import QtQuick.Effects
 
-// Now Playing: large cover with title and artist below on the left; Lyrics and Queue tabs on the right.
 Item {
     id: root
     readonly property alias lyricView: lyricPane
     property int tab: 0
+    readonly property bool narrow: width < 960
     Component.onCompleted: win.nowCover = big
-    Component.onDestruction: if (win.nowCover === big)
-        win.nowCover = null
-    readonly property var queue: win.queue || []
-    readonly property int currentIndex: win.playback.index ?? -1
-    readonly property bool playing: win.playback.status === "Playing"
+    Component.onDestruction: if (win.nowCover === big) win.nowCover = null
     RowLayout {
-        anchors.fill: parent
-        spacing: Theme.s8
-        // Left: cover and track identity
-        ColumnLayout {
-            Layout.preferredWidth: Math.min(420, root.width * 0.44)
-            Layout.fillWidth: false
-            Layout.fillHeight: true
-            spacing: Theme.s3
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.s2
-                Act {
-                    glyph: "arrow-left"
-                    hint: "Back"
-                    onClicked: win.back()
-                }
-                Ink {
-                    text: "Now Playing"
-                    font.pixelSize: Theme.sectionPx - 2
-                    font.bold: true
-                    Layout.fillWidth: true
-                }
+        id: top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        spacing: Theme.s3
+        Act { glyph: "arrow-left"; hint: "Back"; onClicked: win.back() }
+        Ink { Layout.fillWidth: true; text: "Now Playing"; font.bold: true; font.pixelSize: Theme.titlePx }
+        Act {
+            glyph: "maximize-2"
+            text: win.focusMode ? "Exit focus" : "Focus"
+            chosen: win.focusMode
+            pill: true
+            onClicked: win.focusMode = !win.focusMode
+        }
+    }
+    Item {
+        id: identity
+        x: root.narrow ? 0 : Math.max(0, (root.width - 1520) / 2)
+        width: root.narrow ? root.width : Math.min(540, root.width * 0.4)
+        height: root.narrow ? Math.min(168, root.height * 0.25) : root.height - top.height - Theme.s16
+        y: top.height + (root.narrow ? Theme.s3 : Theme.s8)
+        Art {
+            id: big
+            width: root.narrow ? identity.height : Math.min(identity.width, Math.max(180, identity.height - meta.height - Theme.s6))
+            height: width
+            x: root.narrow ? 0 : (identity.width - width) / 2
+            y: root.narrow ? 0 : Math.max(0, (identity.height - height - meta.height - Theme.s6) / 2)
+            url: win.now?.cover || ""
+            opacity: win.coverFlying ? 0 : 1
+        }
+        Column {
+            id: meta
+            x: root.narrow ? big.width + Theme.s6 : big.x
+            y: root.narrow ? Math.max(0, (big.height - height) / 2) : big.y + big.height + Theme.s4
+            width: root.narrow ? identity.width - x : big.width
+            spacing: Theme.s2
+            Ink {
+                width: parent.width
+                text: win.now?.title || "Nothing playing"
+                font.pixelSize: root.narrow ? Theme.sectionPx : Theme.titlePx
+                font.bold: true
+                maximumLineCount: root.narrow ? 1 : 2
+                wrapMode: Text.Wrap
             }
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumHeight: 150
-                // Faint glow behind the cover only.
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: Math.min(parent.width, parent.height) * 0.86
-                    height: width
-                    radius: width / 2
-                    color: Theme.mint
-                    opacity: 0.08
-                }
-                Art {
-                    id: big
-                    anchors.centerIn: parent
-                    width: Math.min(parent.width, parent.height)
-                    height: width
-                    rounding: Theme.rCard
-                    url: win.now?.cover || ""
-                }
+            Ink {
+                width: parent.width
+                text: win.now ? [win.now.artist, win.now.album].filter(Boolean).join("  ·  ") : "Choose a song to start listening."
+                color: Theme.muted
+                font.pixelSize: Theme.cardPx
+                TapHandler { enabled: !!win.now; onTapped: win.artistPage(win.now.artist, win.now.artist) }
             }
-            ColumnLayout {
+            TrackActions { song: win.now; visible: !!win.now }
+            Act { text: "Find songs"; visible: !win.now; glyph: "search"; outlined: true; onClicked: win.focusSearch() }
+        }
+    }
+    Item {
+        id: panel
+        x: root.narrow ? 0 : identity.x + identity.width + Theme.s12
+        y: root.narrow ? identity.y + identity.height + Theme.s3 : top.height + Theme.s8
+        width: Math.min(root.width - x, root.narrow ? root.width : 880)
+        height: root.height - y - Theme.s6
+        RowLayout {
+            id: tabs
+            width: parent.width
+            Segments { options: ["Lyrics", "Queue"]; current: root.tab; onPicked: index => root.tab = index }
+            Ink {
                 Layout.fillWidth: true
-                spacing: Theme.s1
-                Ink {
-                    Layout.fillWidth: true
-                    font.pixelSize: 26
-                    font.bold: true
-                    text: win.now?.title || "Nothing playing"
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.s2
-                    Ink {
-                        id: artistInk
-                        Layout.fillWidth: true
-                        color: Theme.muted
-                        font.pixelSize: Theme.cardPx
-                        font.bold: true
-                        text: win.now ? win.now.artist : "Choose a song from Home or search."
-                        TapHandler {
-                            enabled: !!win.now
-                            onTapped: win.artistPage(win.now.artist, win.now.artist)
-                        }
-                        HoverHandler {
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        }
-                    }
-                    Ink {
-                        Layout.preferredWidth: Math.min(implicitWidth, 150)
-                        visible: !!win.now?.album
-                        color: Theme.muted
-                        font.pixelSize: Theme.smallPx
-                        text: win.now?.album || ""
-                    }
-                }
+                horizontalAlignment: Text.AlignRight
+                font.pixelSize: Theme.smallPx
+                color: Theme.muted
+                text: root.tab ? win.queue.length + (win.queue.length === 1 ? " track" : " tracks") : win.lyrics.credit || ""
             }
-            TrackActions {
-                song: win.now
-                enabled: !!win.now
-                Layout.alignment: Qt.AlignLeft
+            Act {
+                visible: root.tab === 1
+                text: "Full queue"
+                glyph: "list-music"
+                onClicked: win.go("Queue")
             }
         }
-        // Right: lyrics and queue tabs
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: Theme.s4
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.s3
-                Rectangle {
-                    id: tabShell
-                    Layout.preferredWidth: 248
-                    Layout.preferredHeight: 42
-                    radius: Theme.rPill
-                    color: Theme.inset
-                    border.width: tabLyrics.activeFocus || tabQueue.activeFocus ? 2 : 0
-                    border.color: Theme.ink
-                    Rectangle {
-                        id: tabPill
-                        x: root.tab === 0 ? 3 : tabShell.width / 2 + 1
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: (tabShell.width - 6) / 2
-                        height: tabShell.height - 6
-                        radius: Theme.rPill
-                        color: Theme.selected
-                        Behavior on x {
-                            enabled: win.moving
-                            NumberAnimation {
-                                duration: Theme.pageMs - 40
-                                easing.type: Easing.OutCubic
-                            }
-                        }
-                    }
-                    Row {
-                        anchors.fill: parent
-                        anchors.margins: 3
-                        Act {
-                            id: tabLyrics
-                            width: parent.width / 2
-                            height: parent.height
-                            bare: true
-                            text: "Lyrics"
-                            glyph: "mic-vocal"
-                            chosen: root.tab === 0
-                            hint: "Lyrics"
-                            onClicked: root.tab = 0
-                        }
-                        Act {
-                            id: tabQueue
-                            width: parent.width / 2
-                            height: parent.height
-                            bare: true
-                            text: "Queue"
-                            glyph: "list-music"
-                            chosen: root.tab === 1
-                            hint: "Queue"
-                            onClicked: root.tab = 1
-                        }
-                    }
-                }
-                Ink {
-                    Layout.fillWidth: true
-                    visible: root.tab === 0 && !!win.now
-                    color: Theme.muted
-                    font.pixelSize: Theme.smallPx
-                    horizontalAlignment: Text.AlignRight
-                    text: win.lyrics.credit || ""
+        LyricsView {
+            id: lyricPane
+            anchors.top: tabs.bottom
+            anchors.topMargin: Theme.s2
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            visible: root.tab === 0
+            hero: true
+        }
+        Item {
+            anchors.fill: lyricPane
+            visible: root.tab === 1
+            EdgeMask { id: fade; view: nextList }
+            ListView {
+                id: nextList
+                anchors.fill: parent
+                clip: true
+                model: win.queue
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: VBar {}
+                layer.enabled: contentHeight > height
+                layer.effect: MultiEffect { maskEnabled: true; maskSource: fade; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+                footer: Item { width: 1; height: Theme.s8 }
+                delegate: SongRow {
+                    required property var modelData
+                    required property int index
+                    position: index
+                    width: nextList.width - Theme.s3
+                    queued: true
+                    song: modelData
                 }
             }
-            LyricsView {
-                id: lyricPane
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                visible: root.tab === 0
-                compact: false
-                hero: true
-            }
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                visible: root.tab === 1
-                spacing: Theme.s3
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.s2
-                    Ink {
-                        text: "Queue"
-                        font.pixelSize: Theme.cardPx + 2
-                        font.bold: true
-                    }
-                    Ink {
-                        text: root.queue.length + (root.queue.length === 1 ? " track" : " tracks")
-                        color: Theme.muted
-                        font.pixelSize: Theme.smallPx
-                        Layout.fillWidth: true
-                    }
-                    Act {
-                        glyph: "list-music"
-                        text: "Full queue"
-                        outlined: true
-                        pill: true
-                        hint: "Open the full queue"
-                        onClicked: win.go("Queue")
-                    }
-                }
-                Rectangle {
-                    id: queueMask
-                    x: nextList.x
-                    y: nextList.y
-                    width: nextList.width
-                    height: nextList.height
-                    visible: false
-                    layer.enabled: true
-                    gradient: Gradient {
-                        GradientStop {
-                            position: 0
-                            color: nextList.atYBeginning ? "#ffffff" : "transparent"
-                        }
-                        GradientStop {
-                            position: 0.08
-                            color: "#ffffff"
-                        }
-                        GradientStop {
-                            position: 1 - Math.min(0.5, Theme.s6 / Math.max(1, queueMask.height))
-                            color: "#ffffff"
-                        }
-                        GradientStop {
-                            position: 1
-                            color: nextList.atYEnd ? "#ffffff" : "transparent"
-                        }
-                    }
-                }
-                ListView {
-                    id: nextList
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    layer.enabled: contentHeight > height + 1
-                    layer.effect: MultiEffect {
-                        maskEnabled: true
-                        maskSource: queueMask
-                        maskThresholdMin: 0.5
-                        maskSpreadAtMin: 1
-                    }
-                    spacing: Theme.s1
-                    model: root.queue
-                    boundsBehavior: Flickable.StopAtBounds
-                    ScrollBar.vertical: VBar {}
-                    footer: Item {
-                        width: 1
-                        height: Theme.s2
-                    }
-                    delegate: Rectangle {
-                        id: qLine
-                        required property var modelData
-                        required property int index
-                        property bool active: index === root.currentIndex
-                        width: nextList.width - 10
-                        height: 58
-                        radius: Theme.rButton
-                        color: qLine.active ? Theme.selected : qHover.hovered ? Theme.inset : Theme.clear
-                        Behavior on color {
-                            ColorAnimation {
-                                duration: win.shortMs
-                            }
-                        }
-                        HoverHandler {
-                            id: qHover
-                        }
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
-                            onTapped: (eventPoint) => win.showSongMenu(qLine.modelData, eventPoint.scenePosition.x, eventPoint.scenePosition.y)
-                        }
-                        Rectangle {
-                            visible: qLine.active
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 3
-                            height: 24
-                            radius: 1.5
-                            color: Theme.mint
-                        }
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.s3
-                            anchors.rightMargin: Theme.s2
-                            spacing: Theme.s3
-                            Item {
-                                Layout.preferredWidth: 20
-                                Layout.preferredHeight: 20
-                                NowBars {
-                                    anchors.centerIn: parent
-                                    active: qLine.active
-                                    playing: root.playing
-                                }
-                                Ink {
-                                    visible: !qLine.active
-                                    anchors.centerIn: parent
-                                    numeric: true
-                                    color: Theme.muted
-                                    font.pixelSize: Theme.smallPx
-                                    text: String(qLine.index + 1).padStart(2, "0")
-                                }
-                            }
-                            Art {
-                                Layout.preferredWidth: 42
-                                Layout.preferredHeight: 42
-                                rounding: Theme.rSmall
-                                url: qLine.modelData.cover
-                                pattern: qLine.index
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 0
-                                Ink {
-                                    Layout.fillWidth: true
-                                    text: qLine.modelData.title
-                                    font.bold: true
-                                    font.pixelSize: Theme.bodyPx
-                                }
-                                Ink {
-                                    Layout.fillWidth: true
-                                    text: qLine.modelData.artist
-                                    color: Theme.muted
-                                    font.pixelSize: Theme.smallPx
-                                }
-                            }
-                            Ink {
-                                text: qLine.modelData.duration ? win.time(qLine.modelData.duration / 1000) : ""
-                                numeric: true
-                                color: Theme.muted
-                                font.pixelSize: Theme.smallPx
-                            }
-                            Act {
-                                glyph: qLine.active && root.playing ? "pause" : "play"
-                                hint: qLine.active ? (root.playing ? "Pause" : "Play") : "Play now"
-                                onClicked: qLine.active ? win.send("toggle") : win.send("at", qLine.index)
-                            }
-                            Act {
-                                id: qMore
-                                glyph: "ellipsis"
-                                hint: "More actions"
-                                onClicked: {
-                                    const p = qMore.mapToItem(Overlay.overlay, qMore.width, qMore.height);
-                                    win.showSongMenu(qLine.modelData, p.x, p.y);
-                                }
-                            }
-                        }
-                    }
-                    Column {
-                        anchors.centerIn: parent
-                        width: parent.width - Theme.s12
-                        spacing: Theme.s3
-                        visible: nextList.count === 0
-                        Ink {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            color: Theme.muted
-                            text: "The queue is empty."
-                        }
-                        Act {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            visible: !win.queue.length
-                            text: "Search songs"
-                            glyph: "search"
-                            outlined: true
-                            onClicked: win.focusSearch()
-                        }
-                    }
-                }
+            StateMessage {
+                anchors.centerIn: parent
+                width: parent.width - Theme.s8
+                visible: !win.queue.length
+                message: "Your queue is empty."
+                onTriggered: win.focusSearch()
             }
         }
     }

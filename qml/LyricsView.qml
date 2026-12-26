@@ -6,6 +6,9 @@ import QtQuick.Layouts
 // Synced lyrics: large, left-aligned lines with the active line bright and bold, auto-centered; click a line to seek.
 Item {
     id: view
+    property bool manual: false
+    readonly property bool gap: lines.length > 0 && (current < 0 || !lines[current]?.text ||
+        (current + 1 < lines.length && lines[current + 1].time - lines[current].time > 9 && win.playback.position > lines[current].time + 5))
     property bool compact: false
     property bool hero: false
     property var lines: win.lyrics.lines || []
@@ -16,12 +19,12 @@ Item {
     property bool loading: !!win.now && (win.lyrics.message === "Looking for lyrics…" || (!win.lyrics.message && !(win.lyrics.lines || []).length && !(win.lyrics.plain || "").length))
     property bool instrumental: !!win.now && win.lyrics.message === "Instrumental"
     property bool unavailable: !!win.now && !loading && !lines.length && !hasPlain && !instrumental
-    property real textSize: view.hero ? 25 : view.compact ? 18 : 22
+    property real textSize: width < 580 ? 28 : Theme.lyricPx
     readonly property bool wide: !view.compact
     readonly property real sidePad: view.wide ? Theme.s6 : Theme.s2
 
     function resync(animate) {
-        if (!visible || !flick.height || !lines.length)
+        if (manual || !visible || !flick.height || !lines.length)
             return;
         column.forceLayout();
         const item = delegates.itemAt(Math.max(0, current));
@@ -39,6 +42,7 @@ Item {
     }
     function alignNow() { resync(false); }
     function followLine() { resync(true); }
+    onLinesChanged: { manual = false; Qt.callLater(alignNow) }
     onCurrentChanged: Qt.callLater(followLine)
     onVisibleChanged: if (visible) Qt.callLater(alignNow)
     onWidthChanged: Qt.callLater(alignNow)
@@ -53,22 +57,22 @@ Item {
         contentWidth: width
         contentHeight: column.height
         boundsBehavior: Flickable.StopAtBounds
-        onMovementStarted: follow.stop()
-        onMovementEnded: view.resync(true)
-        ScrollBar.vertical: VBar {}
+        onMovementStarted: { follow.stop(); view.manual = true }
+        ScrollBar.vertical: VBar { onPressedChanged: if (pressed) { follow.stop(); view.manual = true } }
         layer.enabled: true
         layer.effect: MultiEffect {
             maskEnabled: true
             maskSource: fadeMask
-            maskThresholdMin: 0.25
+            maskThresholdMin: 0.5
             maskSpreadAtMin: 0.5
         }
-        NumberAnimation {
+        SpringAnimation {
             id: follow
             target: flick
             property: "contentY"
-            duration: win.moving ? 260 : 0
-            easing.type: Easing.OutCubic
+            spring: Theme.spring
+            damping: Theme.damping
+            epsilon: 0.5
         }
         Column {
             id: column
@@ -86,6 +90,23 @@ Item {
                     required property var modelData
                     required property int index
                     property bool active: index === view.current
+                    property bool keyControl: true
+                    activeFocusOnTab: !!modelData.text
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.text || "Instrumental"
+                    function seek() {
+                        view.manual = false
+                        win.send("seek", modelData.time)
+                        Qt.callLater(view.followLine)
+                    }
+                    Keys.onReturnPressed: seek()
+                    Keys.onSpacePressed: seek()
+                    onActiveFocusChanged: if (activeFocus) {
+                        view.manual = true
+                        follow.stop()
+                        flick.contentY = y + (height - flick.height) / 2
+                    }
+                    Rectangle { anchors.fill: parent; color: Theme.clear; radius: Theme.rButton; border.width: row.activeFocus ? 2 : 0; border.color: Theme.mint }
                     width: column.width
                     height: lineText.implicitHeight + (view.hero ? 26 : view.compact ? 12 : 20)
                     Ink {
@@ -98,8 +119,11 @@ Item {
                         elide: Text.ElideNone
                         font.pixelSize: view.textSize
                         font.weight: row.active ? Font.Bold : Font.Medium
-                        text: row.modelData.text || "♪"
-                        color: row.active ? Theme.mint : rowHover.hovered ? Theme.ink : Theme.muted
+                        scale: row.active && win.moving ? 1.035 : 1
+                        transformOrigin: Item.Left
+                        Behavior on scale { NumberAnimation { duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+                        text: row.modelData.text || ""
+                        color: row.active ? Theme.mint : rowHover.hovered ? Theme.ink : row.index < view.current ? Theme.faint : Theme.muted
                         Behavior on color {
                             ColorAnimation {
                                 duration: win.shortMs
@@ -112,7 +136,7 @@ Item {
                     }
                     TapHandler {
                         enabled: !!row.modelData.text
-                        onTapped: win.send("seek", row.modelData.time)
+                        onTapped: row.seek()
                     }
                 }
             }
@@ -120,6 +144,21 @@ Item {
                 width: 1
                 height: flick.height / 2
             }
+        }
+    }
+    Act {
+        visible: view.manual && view.lines.length > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Theme.s3
+        text: "Back to current line"
+        glyph: "audio-lines"
+        pill: true
+        primary: true
+        onClicked: {
+            view.manual = false
+            flick.cancelFlick()
+            view.resync(true)
         }
     }
     Rectangle {
@@ -130,19 +169,19 @@ Item {
         gradient: Gradient {
             GradientStop {
                 position: 0.0
-                color: "transparent"
+                color: Theme.clear
             }
             GradientStop {
-                position: Math.min(0.5, Theme.s6 / Math.max(1, flick.height))
-                color: "#ff000000"
+                position: Math.min(0.5, Theme.s16 / Math.max(1, flick.height))
+                color: Theme.mask
             }
             GradientStop {
-                position: 1 - Math.min(0.5, Theme.s6 / Math.max(1, flick.height))
-                color: "#ff000000"
+                position: 1 - Math.min(0.5, Theme.s16 / Math.max(1, flick.height))
+                color: Theme.mask
             }
             GradientStop {
                 position: 1.0
-                color: "transparent"
+                color: Theme.clear
             }
         }
     }
@@ -178,7 +217,7 @@ Item {
             wrapMode: Text.Wrap
             elide: Text.ElideNone
             horizontalAlignment: view.wide ? Text.AlignLeft : Text.AlignHCenter
-            font.pixelSize: view.hero ? 21 : view.compact ? 16 : 19
+            font.pixelSize: view.textSize
             lineHeight: 1.35
             color: Theme.ink
             text: win.lyrics.plain || ""
@@ -216,12 +255,21 @@ Item {
             onClicked: win.send("toggle")
         }
     }
-    Ink {
-        anchors.centerIn: parent
-        visible: view.instrumental && !view.loading && !view.lines.length
-        font.pixelSize: view.compact ? 20 : 24
-        font.bold: true
-        color: Theme.ink
-        text: "Instrumental"
+    Row {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: view.lines.length ? Theme.s2 : (view.height - height) / 2
+        visible: !view.manual && (view.gap || view.instrumental)
+        spacing: Theme.s2
+        Repeater {
+            model: 3
+            Rectangle {
+                required property int index
+                width: Theme.s2
+                height: width
+                radius: width / 2
+                color: Theme.mint
+                opacity: visible && win.moving ? 0.62 + 0.36 * Math.sin(win.clock * 3 - index) : 1
+            }
+        }
     }
 }

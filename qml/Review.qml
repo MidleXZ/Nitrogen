@@ -11,8 +11,10 @@ Item {
     property int step: 0
     property int waits: 0
     property bool ready: false
+    property bool started: false
     readonly property string scene: pages[Math.floor(step / sizes.length)] || ""
     readonly property string size: sizes[step % sizes.length]
+    property var testSong: null
     Component.onCompleted: {
         prefs.reduce = false
         prefs.kind = 5
@@ -70,7 +72,38 @@ Item {
         win.height = Number(size.split("x")[1])
         const album = win.library.albums.find(a => a.all.length > 1)
         const p = scene
-        if (p === "Album" || p === "All" || p === "Sticky") {
+        const nowScenes = ["Now", "Gap", "Manual", "Focus", "Quiet"]
+        const mockScenes = ["MockNow", "MockGap", "MockManual", "MockFocus", "MockQuiet"]
+        if (mockScenes.includes(p)) {
+            win.go("Now")
+            win.focusMode = p === "MockFocus" || p === "MockQuiet"
+        } else if (nowScenes.includes(p)) {
+            if (!review.started) {
+                if (!win.library.likes.length) return false
+                review.started = true
+                review.testSong = win.library.likes[0]
+                win.send("volume", 0.04)
+                win.send("play", review.testSong)
+            }
+            win.go("Now")
+            win.focusMode = p === "Focus" || p === "Quiet"
+        } else if (p === "FilterSongs" || p === "FilterArtists" || p === "FilterAlbums") {
+            search.text = "Daft Punk"
+            win.query = search.text
+            win.send("search", win.query)
+            win.go("Search")
+        } else if (p === "SearchError" || p === "SearchBusy" || p === "SearchEmpty") {
+            search.text = p === "SearchEmpty" ? "qzxvbnm plokij" : "Daft Punk"
+            win.query = search.text
+            win.go("Search")
+        } else if (p === "Recents") {
+            if (!win.recentSearches.length)
+                win.recentSearches = ["Daft Punk", "Discovery", "Get Lucky"]
+            search.text = ""
+            win.query = ""
+            win.go("Home")
+            Qt.callLater(() => win.focusSearch())
+        } else if (p === "Album" || p === "All" || p === "Sticky") {
             if (!album) return false
             win.openAlbum(album, null)
             win.expanded = p !== "Album"
@@ -80,6 +113,8 @@ Item {
             prefs.libFilter = p === "Liked" ? "liked" : "all"
             win.go("Library")
         } else if (p === "Next") {
+            win.focusMode = false
+            win.wake()
             win.go("Now")
             win.screenItem.tab = 1
         } else if (p === "Suggest") win.focusSearch()
@@ -117,6 +152,105 @@ Item {
             const page = win.screenItem
             if (p === "Home" && review.waits < 6) return
             if (p === "Home" && !win.recommendations.length && win.feed.busy && review.waits < 12) return
+            const constLines = (p === "MockNow" || p === "MockGap" || p === "MockManual" || p === "MockFocus" || p === "MockQuiet") ? [
+                { time: 1000, text: "Like the legend of the phoenix, huh" },
+                { time: 8000, text: "Our ends were beginnings" },
+                { time: 15000, text: "What keeps the planet spinning? Ah" },
+                { time: 22000, text: "The force from the beginning" },
+                { time: 28000, text: "Look" },
+                { time: 34000, text: "We've come too far" },
+                { time: 42000, text: "To give up who we are" },
+                { time: 50000, text: "So let's raise the bar" },
+                { time: 55000, text: "And our cups to the stars" },
+                { time: 62000, text: "She's all night 'til the sun" },
+                { time: 68000, text: "I'm up all night to get some" },
+                { time: 74000, text: "She's up all night for good fun" }
+            ] : null
+            if (constLines) {
+                if (review.waits === 2) {
+                    const song = win.library.likes[0]
+                    win.playback = {
+                        song: song,
+                        status: "Playing",
+                        position: p === "MockGap" ? 1200 : 54500,
+                        duration: song.duration || 370000,
+                        line: p === "MockGap" ? -1 : 6,
+                        volume: 0.04,
+                        index: 0,
+                        spectrum: Array.from({ length: 32 }, (_, i) => 0.25 + 0.2 * Math.sin(i * 0.4))
+                    }
+                    win.lyrics = { lines: constLines, message: "" }
+                    if (!win.queue.length)
+                        win.queue = [song]
+                }
+                if (review.waits < 5) return
+                if (p === "MockManual" && win.screenItem?.lyricView && !win.screenItem.lyricView.manual) {
+                    win.screenItem.lyricView.manual = true
+                    return
+                }
+                if (p === "MockFocus" && win.quiet) {
+                    win.wake()
+                    return
+                }
+                if (p === "MockQuiet" && !win.quiet && review.waits < 30)
+                    return
+            }
+            const nowScene = p === "Now" || p === "Gap" || p === "Manual" || p === "Focus" || p === "Quiet"
+            if (nowScene) {
+                if (p !== "Manual" && win.screenItem?.lyricView?.manual) {
+                    win.screenItem.lyricView.manual = false
+                    win.screenItem.lyricView.followLine()
+                    return
+                }
+                const playing = win.playback.status === "Playing"
+                if (win.playback.status === "Failed" && review.waits < 90) {
+                    if (review.waits % 10 === 0) {
+                        backend.report("Now retry " + review.waits + " " + (win.playback.error || ""))
+                        win.send("play", review.testSong)
+                    }
+                    return
+                }
+                if ((!playing || !win.lyrics.lines?.length) && review.waits < 30)
+                    return
+                const seekTarget = p === "Gap" ? -1 : 54
+                if (seekTarget >= 0 && playing && win.lyrics.lines?.length && win.playback.position < seekTarget) {
+                    if (win.playback.position < seekTarget - 4 && review.waits > 1)
+                        win.send("seek", seekTarget)
+                    return
+                }
+                if (p === "Manual" && win.screenItem.lyricView && !win.screenItem.lyricView.manual && win.playback.position >= 54) {
+                    win.screenItem.lyricView.manual = true
+                    return
+                }
+                if (p === "Focus" && win.quiet) {
+                    win.wake()
+                    return
+                }
+                if (p === "Quiet" && !win.quiet && review.waits < 40)
+                    return
+                if (review.waits < 4)
+                    return
+            }
+            if (p.indexOf("Filter") === 0) {
+                if (!win.results.songs?.length && review.waits < 30) return
+                const f = p === "FilterSongs" ? 1 : p === "FilterArtists" ? 2 : 3
+                if (win.screenItem.filter !== f && win.results.songs?.length) {
+                    win.screenItem.filter = f
+                    return
+                }
+                if (review.waits < 5) return
+            }
+            if (p === "SearchEmpty") {
+                if (review.waits === 2)
+                    win.results = { query: win.query, busy: false, failed: false, songs: [] }
+                if (review.waits < 4) return
+            }
+            if (p === "SearchError" || p === "SearchBusy") {
+                if (review.waits === 2)
+                    win.results = { query: win.query, busy: p === "SearchBusy", failed: p === "SearchError", songs: [] }
+                if (review.waits < 4) return
+            }
+            if (p === "Recents" && review.waits < 4) return
             if (p === "Search" && !win.results.songs.length && review.waits < 20) return
             if (p === "Artist" && !win.artist.songs?.length && review.waits < 20) return
             if (review.waits === 2) {
@@ -131,6 +265,8 @@ Item {
                 }
             }
             backend.report(p + " " + win.width + "x" + win.height + " " + (win.album?.name || "") + " rows=" + (page.items?.length ?? ""))
+            if (nowScene)
+                backend.report(p + " status=" + win.playback.status + " pos=" + win.playback.position.toFixed(1) + " line=" + win.screenItem.lyricView.current + " quiet=" + win.quiet + " error=" + (win.playback.error || ""))
             win.shot(p + "-" + review.size)
             review.ready = false
             review.waits = 0

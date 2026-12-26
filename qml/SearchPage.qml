@@ -18,10 +18,9 @@ Item {
     readonly property var rest: matched && songs.length > 1 ? songs.slice(1) : []
     readonly property var artists: groupArtists(songs)
     readonly property var albums: groupAlbums(songs)
-    readonly property int gridCols: grid.width >= 760 ? 3 : grid.width >= 500 ? 2 : 1
 
     function groupArtists(list) {
-        const seen = {};
+        const seen = Object.create(null);
         const out = [];
         for (const s of list || []) {
             const name = (s.artist || "").trim();
@@ -43,7 +42,7 @@ Item {
         return out;
     }
     function groupAlbums(list) {
-        const seen = {};
+        const seen = Object.create(null);
         const out = [];
         for (const s of list || []) {
             const name = (s.album || "").trim();
@@ -62,726 +61,208 @@ Item {
         }
         return out;
     }
-    function openResult(entry, cover) {
-        if (!entry)
-            return;
-        const saved = win.library.albums.find(a => a.name === entry.name && (a.songs[0]?.artist || a.all[0]?.artist || "") === entry.artist) || win.library.albums.find(a => a.name === entry.name);
-        if (saved)
-            win.openAlbum(saved, cover && cover.loaded ? cover : null);
-        else
-            win.albumFor(entry.song);
+    property int filter: 0
+    readonly property int heroSize: win.height < 800 ? 188 : 216
+    readonly property var visibleSongs: filter === 0 ? rest : filter === 1 ? songs : []
+    onTermChanged: {
+        filter = 0
+        scroller.contentY = 0
     }
-    Connections {
-        target: win
-        function onQueryChanged() {
-            scroller.contentY = 0;
+    onFilterChanged: scroller.contentY = 0
+    component ResultsGrid: Grid {
+        id: grid
+        required property var entries
+        property bool performers: false
+        width: parent.width
+        spacing: Theme.s4
+        columns: Theme.columns(width)
+        Repeater {
+            model: grid.entries
+            ReleaseCard {
+                id: cell
+                required property var modelData
+                width: (grid.width + Theme.s4) / grid.columns - Theme.s4
+                artist: grid.performers
+                cover: modelData.cover
+                title: modelData.name
+                subtitle: artist ? modelData.count + (modelData.count === 1 ? " song" : " songs") : modelData.artist
+                song: modelData.song || null
+                onOpened: artist ? win.artistPage(title, title) : win.openSearchAlbum(song, title)
+                onPlay: artist ? opened() : win.send("play", song)
+            }
         }
     }
     ColumnLayout {
         anchors.fill: parent
         spacing: Theme.s4
-        // Fixed header
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.s3
-            Act {
-                glyph: "arrow-left"
-                hint: "Back"
-                onClicked: win.back()
-            }
-            ColumnLayout {
+            Act { glyph: "arrow-left"; hint: "Back"; onClicked: win.back() }
+            Ink {
                 Layout.fillWidth: true
-                spacing: 0
-                Ink {
-                    Layout.fillWidth: true
-                    font.pixelSize: Theme.titlePx
-                    font.bold: true
-                    text: root.term.length ? "Results for “" + root.term + "”" : "Search"
-                }
-                Ink {
-                    Layout.fillWidth: true
-                    color: Theme.muted
-                    font.pixelSize: Theme.smallPx
-                    text: {
-                        if (root.waiting)
-                            return "Searching…";
-                        if (root.failed)
-                            return "Couldn't load results.";
-                        if (root.empty)
-                            return "No results.";
-                        return root.songs.length + (root.songs.length === 1 ? " song" : " songs") + "  ·  " + root.artists.length + (root.artists.length === 1 ? " artist" : " artists") + "  ·  " + root.albums.length + (root.albums.length === 1 ? " album" : " albums");
-                    }
-                }
+                font.pixelSize: Theme.titlePx
+                font.bold: true
+                text: root.term || "Search"
             }
-            Act {
-                visible: root.songs.length > 0
-                text: "Play all"
-                glyph: "play"
-                primary: true
-                implicitHeight: 40
-                hint: "Play all songs in these results"
-                onClicked: win.send("queue", root.songs)
-            }
-            Act {
-                visible: root.songs.length > 0
-                glyph: "search"
-                hint: "Search again"
-                onClicked: win.focusSearch()
+            Act { text: "Play all"; glyph: "play"; primary: true; pill: true; visible: root.songs.length > 0; onClicked: win.send("queue", root.songs) }
+            Act { glyph: "search"; hint: "Edit search"; onClicked: win.focusSearch() }
+        }
+        Row {
+            spacing: Theme.s2
+            visible: root.songs.length > 0
+            Repeater {
+                model: ["All", "Songs", "Artists", "Albums"]
+                Act {
+                    required property string modelData
+                    required property int index
+                    text: modelData
+                    pill: true
+                    chosen: root.filter === index
+                    outlined: !chosen
+                    enabled: index < 2 || (index === 2 ? root.artists.length : root.albums.length) > 0
+                    onClicked: root.filter = index
+                }
             }
         }
-        Item {
+        ScrollPage {
+            id: scroller
             Layout.fillWidth: true
             Layout.fillHeight: true
-            // Skeleton loading
-            ColumnLayout {
-                anchors.fill: parent
-                visible: root.waiting
-                spacing: Theme.s3
-                Card {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 204
-                    radius: Theme.rPanel
-                    Row {
-                        anchors.fill: parent
-                        anchors.margins: Theme.s4
-                        spacing: Theme.s6
-                        Skeleton {
-                            width: 172
-                            height: 172
-                            radius: Theme.rCard
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                        Column {
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: Theme.s3
-                            Skeleton {
-                                width: 110
-                                height: 11
-                                radius: 5
-                            }
-                            Skeleton {
-                                width: 320
-                                height: 28
-                                radius: 9
-                            }
-                            Skeleton {
-                                width: 220
-                                height: 14
-                                radius: 7
-                            }
-                            Skeleton {
-                                width: 180
-                                height: 40
-                                radius: Theme.rButton
-                            }
-                        }
-                    }
-                }
-                Repeater {
-                    model: 5
-                    Rectangle {
-                        required property int index
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 64
-                        radius: Theme.rButton
-                        color: Theme.inset
+            contentHeight: stack.height + Theme.s16
+            Column {
+                id: stack
+                width: scroller.width - Theme.s3
+                spacing: Theme.s6
+                Column {
+                    width: parent.width
+                    visible: root.waiting
+                    spacing: Theme.s4
+                    Item {
+                        width: parent.width
+                        height: root.heroSize
                         Row {
-                            anchors.fill: parent
-                            anchors.margins: Theme.s2
-                            spacing: Theme.s3
-                            Skeleton {
-                                width: 48
-                                height: 48
-                                radius: Theme.rButton
-                            }
+                            spacing: Theme.s6
+                            Skeleton { width: root.heroSize; height: root.heroSize; radius: Theme.rCard }
                             Column {
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: Theme.s2
-                                Skeleton {
-                                    width: 240 + (index % 3) * 60
-                                    height: 14
-                                    radius: 7
-                                }
-                                Skeleton {
-                                    width: 140
-                                    height: 11
-                                    radius: 5
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            // Error state
-            Card {
-                anchors.centerIn: parent
-                width: Math.min(parent.width - Theme.s8, 560)
-                height: 196
-                radius: Theme.rPanel
-                visible: root.failed
-                Column {
-                    anchors.centerIn: parent
-                    width: parent.width - Theme.s8
-                    spacing: Theme.s3
-                    Row {
-                        spacing: Theme.s2
-                        Image {
-                            source: "qrc:/icons/refresh-cw.svg"
-                            sourceSize: Qt.size(44, 44)
-                            width: 22
-                            height: 22
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                        Ink {
-                            text: "Couldn't load results"
-                            font.pixelSize: Theme.sectionPx
-                            font.bold: true
-                        }
-                    }
-                    Ink {
-                        width: parent.width
-                        text: "Check your connection and try again. Your search text is kept."
-                        color: Theme.muted
-                        wrapMode: Text.WordWrap
-                        elide: Text.ElideNone
-                    }
-                    Row {
-                        spacing: Theme.s3
-                        Act {
-                            text: "Retry"
-                            glyph: "refresh-cw"
-                            primary: true
-                            implicitHeight: 40
-                            onClicked: win.send("search", win.query)
-                        }
-                        Act {
-                            text: "Edit search"
-                            glyph: "search"
-                            outlined: true
-                            implicitHeight: 40
-                            onClicked: win.focusSearch()
-                        }
-                    }
-                }
-            }
-            // Empty state
-            Card {
-                anchors.centerIn: parent
-                width: Math.min(parent.width - Theme.s8, 560)
-                height: 196
-                radius: Theme.rPanel
-                visible: root.empty
-                Column {
-                    anchors.centerIn: parent
-                    width: parent.width - Theme.s8
-                    spacing: Theme.s3
-                    Ink {
-                        width: parent.width
-                        text: "No results for “" + root.term + "”"
-                        font.pixelSize: Theme.sectionPx
-                        font.bold: true
-                    }
-                    Ink {
-                        width: parent.width
-                        text: "Check the spelling, or try a song, artist or album name."
-                        color: Theme.muted
-                        wrapMode: Text.WordWrap
-                        elide: Text.ElideNone
-                    }
-                    Row {
-                        spacing: Theme.s3
-                        Act {
-                            text: "Retry"
-                            glyph: "refresh-cw"
-                            primary: true
-                            implicitHeight: 40
-                            onClicked: win.send("search", win.query)
-                        }
-                        Act {
-                            text: "Search again"
-                            glyph: "search"
-                            outlined: true
-                            implicitHeight: 40
-                            onClicked: win.focusSearch()
-                        }
-                    }
-                }
-            }
-            // Results
-            Flickable {
-                id: scroller
-                anchors.fill: parent
-                visible: root.matched && root.songs.length > 0
-                clip: true
-                layer.enabled: visible && contentHeight > height + 1
-                layer.effect: MultiEffect {
-                    maskEnabled: true
-                    maskSource: searchMask
-                    maskThresholdMin: 0.5
-                    maskSpreadAtMin: 1
-                }
-                contentWidth: width
-                contentHeight: col.implicitHeight + Theme.s8
-                boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: VBar {}
-                ColumnLayout {
-                    id: col
-                    width: scroller.width - 14
-                    spacing: Theme.s6
-                    // Top result
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: !!root.best
-                        spacing: Theme.s3
-                        Ink {
-                            text: "Top result"
-                            font.pixelSize: Theme.sectionPx
-                            font.bold: true
-                        }
-                        Card {
-                            id: topCard
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 204
-                            radius: Theme.rPanel
-                            borderColor: topHover.hovered ? Theme.edgeStrong : Theme.clear
-                            topColor: topHover.hovered ? Qt.rgba(Theme.edge.r, Theme.edge.g, Theme.edge.b, 0.14) : Theme.raisedTop
-                            HoverHandler {
-                                id: topHover
-                            }
-                            TapHandler {
-                                acceptedButtons: Qt.RightButton
-                                onTapped: (eventPoint) => {
-                                    if (root.best)
-                                        win.showSongMenu(root.best, eventPoint.scenePosition.x, eventPoint.scenePosition.y);
-                                }
-                            }
-                            Item {
-                                anchors.fill: parent
-                                anchors.margins: Theme.s4
-                                Art {
-                                    id: topArt
-                                    width: 172
-                                    height: 172
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    rounding: Theme.rCard
-                                    url: root.best?.cover || ""
-                                    pattern: 0
-                                }
-                                Column {
-                                    anchors.left: topArt.right
-                                    anchors.leftMargin: Theme.s6
-                                    anchors.right: parent.right
-                                    anchors.verticalCenter: parent.verticalCenter
+                                y: (root.heroSize - height) / 2
+                                width: Math.max(160, stack.width - root.heroSize - Theme.s6 - Theme.s3)
+                                spacing: Theme.s3
+                                Skeleton { width: parent.width * 0.28; height: 14; radius: 7 }
+                                Skeleton { width: parent.width * 0.72; height: 28; radius: 9 }
+                                Skeleton { width: parent.width * 0.34; height: 14; radius: 7 }
+                                Row {
                                     spacing: Theme.s2
-                                    Row {
-                                        spacing: Theme.s2
-                                        Rectangle {
-                                            width: 8
-                                            height: 8
-                                            radius: 4
-                                            color: Theme.mint
-                                            anchors.verticalCenter: parent.verticalCenter
-                                        }
-                                        Ink {
-                                            text: "TOP RESULT"
-                                            color: Theme.mint
-                                            font.pixelSize: Theme.smallPx
-                                            font.bold: true
-                                            font.letterSpacing: 1.2
-                                        }
-                                    }
-                                    Ink {
-                                        width: parent.width
-                                        text: root.best?.title || ""
-                                        font.pixelSize: 28
-                                        font.bold: true
-                                    }
-                                    RowLayout {
-                                        id: topMeta
-                                        width: parent.width
-                                        spacing: Theme.s2
-                                        Ink {
-                                            Layout.maximumWidth: 220
-                                            text: root.best?.artist || ""
-                                            color: Theme.muted
-                                            font.pixelSize: Theme.cardPx
-                                            font.bold: true
-                                            TapHandler {
-                                                onTapped: if (root.best)
-                                                    win.artistPage(root.best.artist, root.best.artist)
-                                            }
-                                            HoverHandler {
-                                                cursorShape: Qt.PointingHandCursor
-                                            }
-                                        }
-                                        Ink {
-                                            visible: !!root.best?.album
-                                            text: "·"
-                                            color: Theme.muted
-                                            font.pixelSize: Theme.cardPx
-                                        }
-                                        Ink {
-                                            Layout.fillWidth: true
-                                            visible: !!root.best?.album
-                                            text: root.best?.album || ""
-                                            color: Theme.muted
-                                            font.pixelSize: Theme.smallPx
-                                        }
-                                    }
-                                    Item {
-                                        width: 1
-                                        height: Theme.s1
-                                    }
-                                    Row {
-                                        spacing: Theme.s2
-                                        Act {
-                                            text: "Play"
-                                            glyph: "play"
-                                            primary: true
-                                            implicitHeight: 42
-                                            onClicked: if (root.best)
-                                                win.send("play", root.best)
-                                        }
-                                        Act {
-                                            text: "Artist"
-                                            glyph: "mic-vocal"
-                                            outlined: true
-                                            implicitHeight: 42
-                                            onClicked: if (root.best)
-                                                win.artistPage(root.best.artist, root.best.artist)
-                                        }
-                                        Item {
-                                            width: 1
-                                            height: 42
-                                        }
-                                        TrackActions {
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            song: root.best
-                                        }
-                                    }
+                                    Skeleton { width: 86; height: 36; radius: Theme.rButton }
+                                    Skeleton { width: 36; height: 36; radius: Theme.rButton }
+                                    Skeleton { width: 36; height: 36; radius: Theme.rButton }
                                 }
                             }
                         }
                     }
-                    // Songs
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: root.rest.length > 0
-                        spacing: Theme.s3
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.s2
-                            Ink {
-                                text: "Songs"
-                                font.pixelSize: Theme.sectionPx
-                                font.bold: true
-                            }
-                            Ink {
-                                text: root.rest.length + (root.rest.length === 1 ? " song" : " songs")
-                                color: Theme.muted
-                                font.pixelSize: Theme.smallPx
-                                Layout.fillWidth: true
-                            }
-                        }
-                        Column {
-                            Layout.fillWidth: true
-                            spacing: Theme.s2
-                            Repeater {
-                                model: root.rest
-                                Rectangle {
-                                    id: songRow
-                                    required property var modelData
-                                    required property int index
-                                    width: col.width
-                                    height: 64
-                                    radius: Theme.rButton
-                                    color: songHover.hovered ? Theme.inset : Theme.clear
-                                    border.width: 0
-                                    Behavior on color {
-                                        ColorAnimation {
-                                            duration: win.shortMs
-                                        }
-                                    }
-                                    HoverHandler {
-                                        id: songHover
-                                    }
-                                    TapHandler {
-                                        acceptedButtons: Qt.RightButton
-                                        onTapped: (eventPoint) => win.showSongMenu(songRow.modelData, eventPoint.scenePosition.x, eventPoint.scenePosition.y)
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        onClicked: win.send("play", songRow.modelData)
-                                    }
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: Theme.s2
-                                        anchors.rightMargin: Theme.s2
-                                        spacing: Theme.s3
-                                        Art {
-                                            Layout.preferredWidth: 46
-                                            Layout.preferredHeight: 46
-                                            rounding: Theme.rButton
-                                            url: songRow.modelData.cover || ""
-                                            pattern: songRow.index + 1
-                                        }
-                                        Act {
-                                            glyph: "play"
-                                            hint: "Play " + songRow.modelData.title
-                                            onClicked: win.send("play", songRow.modelData)
-                                        }
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 0
-                                            Ink {
-                                                Layout.fillWidth: true
-                                                text: songRow.modelData.title
-                                                font.pixelSize: Theme.cardPx
-                                                font.bold: true
-                                                color: win.now?.id === songRow.modelData.id ? win.accent : Theme.ink
-                                            }
-                                            Ink {
-                                                Layout.fillWidth: true
-                                                text: songRow.modelData.artist
-                                                color: Theme.muted
-                                                font.pixelSize: Theme.smallPx
-                                            }
-                                        }
-                                        Ink {
-                                            Layout.preferredWidth: Math.min(190, col.width * 0.2)
-                                            visible: col.width > 640
-                                            text: songRow.modelData.album || ""
-                                            color: Theme.muted
-                                            font.pixelSize: Theme.smallPx
-                                        }
-                                        Ink {
-                                            text: songRow.modelData.duration ? win.time(songRow.modelData.duration / 1000) : ""
-                                            numeric: true
-                                            color: Theme.muted
-                                            font.pixelSize: Theme.smallPx
-                                        }
-                                        TrackActions {
-                                            song: songRow.modelData
-                                        }
-                                        Act {
-                                            id: songMore
-                                            glyph: "ellipsis"
-                                            hint: "More actions"
-                                            onClicked: {
-                                                const p = songMore.mapToItem(Overlay.overlay, songMore.width, songMore.height);
-                                                win.showSongMenu(songRow.modelData, p.x, p.y);
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    Skeleton {
+                        width: 132
+                        height: 22
+                        radius: 8
                     }
-                    // Artists
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: root.artists.length > 0
-                        spacing: Theme.s3
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.s2
-                            Ink {
-                                text: "Artists"
-                                font.pixelSize: Theme.sectionPx
-                                font.bold: true
-                            }
-                            Ink {
-                                text: root.artists.length + (root.artists.length === 1 ? " artist" : " artists")
-                                color: Theme.muted
-                                font.pixelSize: Theme.smallPx
-                                Layout.fillWidth: true
-                            }
-                        }
-                        Grid {
-                            id: grid
-                            Layout.fillWidth: true
-                            columns: root.gridCols
-                            columnSpacing: Theme.s4
-                            rowSpacing: Theme.s3
-                            Repeater {
-                                model: root.artists
-                                Card {
-                                    id: artistCard
-                                    required property var modelData
-                                    required property int index
-                                    property bool hot: artistHover.hovered || artistOpen.hovered || artistOpen.activeFocus
-                                    width: (grid.width - (grid.columns - 1) * grid.columnSpacing) / grid.columns
-                                    height: 84
-                                    radius: Theme.rCard
-                                    borderColor: artistCard.hot ? Theme.edgeStrong : Theme.clear
-                                    topColor: artistCard.hot ? Qt.rgba(Theme.edge.r, Theme.edge.g, Theme.edge.b, 0.14) : Theme.raisedTop
-                                    HoverHandler {
-                                        id: artistHover
-                                        cursorShape: Qt.PointingHandCursor
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        onClicked: win.artistPage(artistCard.modelData.name, artistCard.modelData.name)
-                                    }
-                                    Row {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: Theme.s3
-                                        anchors.rightMargin: Theme.s2
-                                        spacing: Theme.s3
-                                        Art {
-                                            width: 60
-                                            height: 60
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            rounding: 30
-                                            url: artistCard.modelData.cover || ""
-                                            pattern: artistCard.index
-                                        }
-                                        Column {
-                                            width: parent.width - 60 - Theme.s3 - 44 - Theme.s3
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            spacing: 1
-                                            Ink {
-                                                width: parent.width
-                                                text: artistCard.modelData.name
-                                                font.pixelSize: Theme.cardPx
-                                                font.bold: true
-                                            }
-                                            Ink {
-                                                width: parent.width
-                                                text: "Artist  ·  " + artistCard.modelData.count + (artistCard.modelData.count === 1 ? " song" : " songs")
-                                                color: Theme.muted
-                                                font.pixelSize: Theme.smallPx
-                                            }
-                                        }
-                                        Act {
-                                            id: artistOpen
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            glyph: "arrow-right"
-                                            hint: "Open " + artistCard.modelData.name
-                                            onClicked: win.artistPage(artistCard.modelData.name, artistCard.modelData.name)
-                                        }
-                                    }
+                    Repeater {
+                        model: 4
+                        Item {
+                            width: stack.width
+                            height: 48
+                            Row {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: Theme.s3
+                                Skeleton { width: 44; height: 44; radius: Theme.rSmall }
+                                Column {
+                                    y: (44 - height) / 2
+                                    spacing: 6
+                                    Skeleton { width: 240; height: 15; radius: 7 }
+                                    Skeleton { width: 110; height: 12; radius: 6 }
                                 }
-                            }
-                        }
-                    }
-                    // Albums
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: root.albums.length > 0
-                        spacing: Theme.s3
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.s2
-                            Ink {
-                                text: "Albums"
-                                font.pixelSize: Theme.sectionPx
-                                font.bold: true
-                            }
-                            Ink {
-                                text: root.albums.length + (root.albums.length === 1 ? " album" : " albums")
-                                color: Theme.muted
-                                font.pixelSize: Theme.smallPx
-                                Layout.fillWidth: true
-                            }
-                        }
-                        Grid {
-                            id: albumGrid
-                            Layout.fillWidth: true
-                            columns: root.gridCols
-                            columnSpacing: Theme.s4
-                            rowSpacing: Theme.s3
-                            Repeater {
-                                model: root.albums
-                                Card {
-                                    id: albumCard
-                                    required property var modelData
-                                    required property int index
-                                    property bool hot: albumHover.hovered || albumOpen.hovered || albumOpen.activeFocus
-                                    width: (albumGrid.width - (albumGrid.columns - 1) * albumGrid.columnSpacing) / albumGrid.columns
-                                    height: 92
-                                    radius: Theme.rCard
-                                    borderColor: albumCard.hot ? Theme.edgeStrong : Theme.clear
-                                    topColor: albumCard.hot ? Qt.rgba(Theme.edge.r, Theme.edge.g, Theme.edge.b, 0.14) : Theme.raisedTop
-                                    HoverHandler {
-                                        id: albumHover
-                                        cursorShape: Qt.PointingHandCursor
-                                    }
-                                    TapHandler {
-                                        acceptedButtons: Qt.RightButton
-                                        onTapped: (eventPoint) => win.showSongMenu(albumCard.modelData.song, eventPoint.scenePosition.x, eventPoint.scenePosition.y)
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        onClicked: root.openResult(albumCard.modelData, albumArt)
-                                    }
-                                    Row {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: Theme.s3
-                                        anchors.rightMargin: Theme.s2
-                                        spacing: Theme.s3
-                                        Art {
-                                            id: albumArt
-                                            width: 68
-                                            height: 68
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            rounding: Theme.rButton
-                                            url: albumCard.modelData.cover || ""
-                                            pattern: albumCard.index + 2
-                                        }
-                                        Column {
-                                            width: parent.width - 68 - Theme.s3 - 44 - Theme.s3
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            spacing: 1
-                                            Ink {
-                                                width: parent.width
-                                                text: albumCard.modelData.name
-                                                font.pixelSize: Theme.cardPx
-                                                font.bold: true
-                                            }
-                                            Ink {
-                                                width: parent.width
-                                                text: albumCard.modelData.artist
-                                                color: Theme.muted
-                                                font.pixelSize: Theme.smallPx
-                                            }
-                                        }
-                                        Act {
-                                            id: albumOpen
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            glyph: "arrow-right"
-                                            hint: "Open " + albumCard.modelData.name
-                                            onClicked: root.openResult(albumCard.modelData, albumArt)
-                                        }
-                                    }
+                                Skeleton {
+                                    visible: stack.width > 740
+                                    y: (44 - height) / 2
+                                    width: 150
+                                    height: 12
+                                    radius: 6
                                 }
                             }
                         }
                     }
                 }
-            }
-            Rectangle {
-                id: searchMask
-                anchors.fill: parent
-                visible: false
-                layer.enabled: true
-                gradient: Gradient {
-                    GradientStop {
-                        position: 0
-                        color: scroller.atYBeginning ? "#ffffff" : "transparent"
+                Item {
+                    visible: root.empty || root.failed
+                    width: parent.width
+                    height: Math.max(240, scroller.height - Theme.s12)
+                    StateMessage {
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width, 620)
+                        message: root.failed ? "Search couldn’t connect. Check your connection and retry." : "No matches for “" + root.term + "”. Try another song or artist."
+                        glyph: root.failed ? "refresh-cw" : "search"
+                        action: root.failed ? "Retry" : "Search again"
+                        onTriggered: root.failed ? win.runSearch() : win.focusSearch()
                     }
-                    GradientStop {
-                        position: 0.08
-                        color: "#ffffff"
+                }
+                Item {
+                    visible: root.filter === 0 && !!root.best
+                    width: parent.width
+                    height: Math.max(root.heroSize, topInfo.implicitHeight + Theme.s4)
+                    Matrix { anchors.right: parent.right; width: parent.width * 0.35; height: parent.height }
+                    Art { id: bestArt; height: parent.height; width: height; url: root.best?.cover || "" }
+                    Column {
+                        id: topInfo
+                        x: bestArt.width + Theme.s6
+                        width: Math.min(740, parent.width * 0.71 - x)
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: win.height < 800 ? Theme.s1 + 2 : Theme.s2
+                        Ink { text: "Top result"; color: Theme.mint; font.bold: true }
+                        Ink {
+                            width: parent.width
+                            text: root.best?.title || ""
+                            font.bold: true
+                            font.pixelSize: win.height < 800 ? Theme.sectionLine : Theme.titlePx
+                            maximumLineCount: 2
+                            wrapMode: Text.Wrap
+                        }
+                        Ink { width: parent.width; text: root.best?.artist || ""; color: Theme.muted; font.pixelSize: Theme.cardPx }
+                        Row {
+                            spacing: Theme.s2
+                            Act { text: "Play"; glyph: "play"; primary: true; pill: true; onClicked: win.send("play", root.best) }
+                            Act { text: "Artist"; glyph: "mic-vocal"; onClicked: win.artistPage(root.best.artist, root.best.artist) }
+                            TrackActions { song: root.best }
+                        }
                     }
-                    GradientStop {
-                        position: 1 - Math.min(0.5, Theme.s6 / Math.max(1, searchMask.height))
-                        color: "#ffffff"
+                }
+                Column {
+                    width: parent.width
+                    visible: root.visibleSongs.length > 0
+                    spacing: Theme.s1
+                    SectionTitle { text: "Songs" }
+                    Repeater {
+                        model: root.visibleSongs
+                        SongRow {
+                            required property int index
+                            required property var modelData
+                            width: stack.width
+                            position: index
+                            song: modelData
+                        }
                     }
-                    GradientStop {
-                        position: 1
-                        color: scroller.atYEnd ? "#ffffff" : "transparent"
-                    }
+                }
+                Column {
+                    width: parent.width
+                    visible: (root.filter === 0 || root.filter === 2) && root.artists.length
+                    spacing: Theme.s2
+                    SectionTitle { text: "Artists" }
+                    ResultsGrid { entries: parent.visible ? root.artists : []; performers: true }
+                }
+                Column {
+                    width: parent.width
+                    visible: (root.filter === 0 || root.filter === 3) && root.albums.length
+                    spacing: Theme.s2
+                    SectionTitle { text: "Albums" }
+                    ResultsGrid { entries: parent.visible ? root.albums : [] }
                 }
             }
         }

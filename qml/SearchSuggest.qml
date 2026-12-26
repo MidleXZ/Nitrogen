@@ -49,7 +49,7 @@ Item {
         }
         if (!live || !songs || !songs.length)
             return out;
-        const seenTitle = {};
+        const seenTitle = Object.create(null);
         let songN = 0;
         for (const s of songs) {
             if (songN >= 4)
@@ -67,7 +67,7 @@ Item {
             });
             songN++;
         }
-        const seenArtist = {};
+        const seenArtist = Object.create(null);
         let artistN = 0;
         for (const s of songs) {
             if (artistN >= 2)
@@ -87,7 +87,7 @@ Item {
             });
             artistN++;
         }
-        const seenAlbum = {};
+        const seenAlbum = Object.create(null);
         let albumN = 0;
         for (const s of songs) {
             if (albumN >= 2)

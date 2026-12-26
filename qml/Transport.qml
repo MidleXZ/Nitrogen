@@ -315,14 +315,14 @@ Panel {
                     Act {
                         glyph: "mic-vocal"
                         hint: "Lyrics"
-                        chosen: win.page === "Lyrics"
-                        onClicked: chosen ? win.back() : win.go("Lyrics")
+                        chosen: win.page === "Now" && win.screenItem?.tab === 0
+                        onClicked: win.go("Lyrics")
                     }
                     Act {
                         glyph: "list-music"
                         hint: "Queue"
-                        chosen: win.page === "Queue"
-                        onClicked: chosen ? win.back() : win.go("Queue")
+                        chosen: win.page === "Queue" || (win.page === "Now" && win.screenItem?.tab === 1)
+                        onClicked: win.openNow(art, 1)
                     }
                     Act {
                         glyph: "list-plus"

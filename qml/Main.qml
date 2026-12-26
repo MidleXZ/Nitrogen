@@ -97,6 +97,19 @@ ApplicationWindow {
     property var foundAlbum: null
     property var album: library.albums.find(a => a.key === albumKey) || library.albums.find(a => has(a.songs, selectedSong)) || (foundAlbum && foundAlbum.songId === selectedSong ? foundAlbum.album : null)
     property bool typing: false
+    property bool focusMode: false
+    property bool quiet: false
+    function wake() {
+        quiet = false
+        if (focusMode) idle.restart()
+        else idle.stop()
+    }
+    onFocusModeChanged: wake()
+    onActiveFocusItemChanged: if (focusMode) wake()
+    HoverHandler { onPointChanged: if (win.focusMode) win.wake() }
+    TapHandler { onPressedChanged: if (win.focusMode) win.wake() }
+    WheelHandler { target: null; blocking: false; onWheel: if (win.focusMode) win.wake() }
+    Timer { id: idle; interval: 3000; onTriggered: win.quiet = win.focusMode && win.page === "Now" }
     property bool miniOpen: false
     property Item nowCover: null
     property rect coverTo: Qt.rect(0, 0, 0, 0)
@@ -107,11 +120,19 @@ ApplicationWindow {
         raise();
         requestActivate();
     }
-    function openNow(source) {
-        if (page === "Now")
+    function openNow(source, tab = -1) {
+        if (page === "Now") {
+            if (tab >= 0 && screen.item)
+                screen.item.tab = tab;
             return;
+        }
         const from = source && moving ? source.mapToItem(contentItem, 0, 0) : null;
         go("Now");
+        if (tab >= 0)
+            Qt.callLater(() => {
+                if (page === "Now" && screen.item)
+                    screen.item.tab = tab;
+            });
         if (!from)
             return;
         flying.url = source.url;
@@ -235,6 +256,11 @@ ApplicationWindow {
         return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
     }
     function go(target) {
+        if (target === "Lyrics") {
+            openNow(transport.cover, 0)
+            return
+        }
+        if (target !== "Now") focusMode = false
         if (page === target)
             return;
         if (target === "Home" || target === "Library")
@@ -286,6 +312,7 @@ ApplicationWindow {
             send("search", q);
         }
         go("Search");
+        body.forceActiveFocus();
     }
     function openSearchAlbum(song, name) {
         const saved = library.albums.find(a => has(a.songs, song.id) || has(a.all, song.id));
@@ -518,6 +545,7 @@ ApplicationWindow {
         sequence: "Escape"
         enabled: !dialog.opened && !songMenu.opened
         onActivated: {
+            if (win.focusMode) { win.focusMode = false; return }
             if (win.suggestOpen) {
                 win.suggestOpen = false;
                 return;
@@ -693,6 +721,9 @@ ApplicationWindow {
         width: parent.width - 2 * win.gap
         Transport {
             id: transport
+            opacity: win.quiet ? 0 : 1
+            enabled: !win.quiet
+            Behavior on opacity { NumberAnimation { duration: Theme.transitionMs } }
             anchors.top: parent.top
             anchors.topMargin: Theme.s2
             anchors.horizontalCenter: parent.horizontalCenter
@@ -700,6 +731,9 @@ ApplicationWindow {
         }
         Panel {
             id: rail
+            opacity: win.quiet ? 0 : 1
+            enabled: !win.quiet
+            Behavior on opacity { NumberAnimation { duration: Theme.transitionMs } }
             anchors.right: parent.right
             anchors.verticalCenter: body.verticalCenter
             width: 76
@@ -765,7 +799,7 @@ ApplicationWindow {
             anchors.right: rail.left
             anchors.rightMargin: win.gap
             anchors.top: transport.bottom
-            anchors.topMargin: Theme.s6
+            anchors.topMargin: win.quiet ? -transport.height : Theme.s6
             anchors.bottom: parent.bottom
             Loader {
                 id: screen
@@ -775,7 +809,7 @@ ApplicationWindow {
                 anchors.fill: parent
                 anchors.margins: 0
                 anchors.bottomMargin: 0
-                source: win.page === "Settings" ? "Appearance.qml" : win.page === "Lyrics" ? "Lyrics.qml" : win.page === "Now" ? "NowPlaying.qml" : win.page === "Search" ? "SearchPage.qml" : win.page === "Home" || win.page === "Library" ? "Browse.qml" : "Tracks.qml"
+                source: win.page === "Settings" ? "Appearance.qml" : win.page === "Now" ? "NowPlaying.qml" : win.page === "Search" ? "SearchPage.qml" : win.page === "Home" || win.page === "Library" ? "Browse.qml" : "Tracks.qml"
             }
         }
         // Suggestions drop down under the search bar, above the player and pages.
