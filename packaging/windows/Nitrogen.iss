@@ -1,5 +1,5 @@
 #define MyAppName "Nitrogen"
-#define MyAppVersion "1.0 beta"
+#define MyAppVersion "1.1 beta"
 #define MyAppPublisher "Nitrogen"
 #define MyAppExeName "Nitrogen.exe"
 

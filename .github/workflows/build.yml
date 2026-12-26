@@ -128,7 +128,7 @@ jobs:
           pkgbuild --component Universal.app \
             --install-location /Applications \
             --identifier com.midlexz.nitrogen \
-            --version 1.0.0 \
+            --version 1.1.0 \
             dist/Nitrogen-macos-universal.pkg
 
       - name: Upload macOS installer
