@@ -17,8 +17,11 @@ Item {
     property var testSong: null
     Component.onCompleted: {
         prefs.reduce = false
+        prefs.animateBackground = true
         prefs.kind = 5
         prefs.tint = Theme.blue
+        prefs.volumeStep = 0.05
+        prefs.seekStep = 5
         prefs.libView = "grid"
         prefs.libFilter = "all"
         if (pages.includes("Search") || pages.includes("Suggest")) {
@@ -121,11 +124,17 @@ Item {
         else if (p === "Bottom" || p === "Light") {
             if (p === "Light") prefs.tint = Theme.swatches[Theme.swatches.length - 1]
             win.go("Settings")
+        } else if (p === "Settings" || p === "SettingsBackground" || p === "SettingsMotion" || p === "SettingsPlayback" || p === "SettingsGalleryBottom") {
+            if (p === "SettingsBackground" || p === "SettingsGalleryBottom") prefs.tint = Theme.blue
+            win.go("Settings")
+            const tab = p === "SettingsBackground" || p === "SettingsGalleryBottom" ? 1 : p === "SettingsMotion" ? 2 : p === "SettingsPlayback" ? 3 : 0
+            Qt.callLater(() => { if (win.page === "Settings" && win.screenItem) win.screenItem.tab = tab; })
         } else if (p === "Genres" || p === "Recent" || p === "Shelves") win.go("Home")
         else if (p === "Artist") win.artistPage("Daft Punk", "Daft Punk")
         else if (win.names.includes(p)) {
             prefs.kind = win.names.indexOf(p)
             win.go("Settings")
+            Qt.callLater(() => { if (win.page === "Settings" && win.screenItem) win.screenItem.tab = 0; })
         } else win.go(p)
         return true
     }
@@ -254,7 +263,7 @@ Item {
             if (p === "Search" && !win.results.songs.length && review.waits < 20) return
             if (p === "Artist" && !win.artist.songs?.length && review.waits < 20) return
             if (review.waits === 2) {
-                if (p === "Bottom" || p === "Sticky" || p === "Recent") {
+                if (p === "Bottom" || p === "Sticky" || p === "Recent" || p === "SettingsGalleryBottom") {
                     const v = (page.item || page).view
                     v.contentY = v.originY + Math.max(0, v.contentHeight - v.height)
                     return

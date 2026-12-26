@@ -33,7 +33,8 @@ Use [Theme.qml](qml/Theme.qml) for shared values. The old UI used 12 px spacing 
 | Queue, artist and genre | Repeated play buttons compete with one flat wall of actions. | Use one row pattern with current playback, persistent saved states and contextual actions. |
 | Search | A boxed first result repeats its label. Finding an album means scrolling past every song. | Use an open spotlight, result filters, predictable keyboard paths and a query-aware suggestions menu. |
 | Now Playing and Lyrics | Two separate lyric routes compete. Manual scrolling immediately resets. | Merge them into one listening view with tabs, temporary manual reading, a return action and an idle focus mode. |
-| Settings | Custom colour controls occupy an extra row. The bottom names fall below the fold. A cover sampler lives at the window origin. | Group appearance, scenes, motion and playback. Use one colour row, an on-demand picker, an unobstructed preview and explicit bottom clearance. Remove stray sampled artwork. |
+| Settings | Custom colour controls occupied an extra row, the bottom names fell below the fold and a cover sampler lived at the window origin. | Keep a live scene preview beside tabbed Appearance, Background, Motion and Playback controls. Use one tidy colour row with swatches, a picker and inline hex, sliders with values and reset, and a named gallery of all fifteen scenes. Textures and previews share the real scene shade. |
+| Background scenes | Each scene was a variation of the same glow. | Fifteen distinct layered compositions built from ordered 8×8 Bayer dots: Sunrise, Horizon, Beam, Band, Sun, Aurora, Tide, Dunes, Orbit, Ripple, Constellation, Rain, Ridgeline, Nebula and Bloom. |
 
 ## Guardrails
 

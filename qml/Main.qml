@@ -180,6 +180,7 @@ ApplicationWindow {
         } catch (e) {
             recentSearches = [];
         }
+        send("volume", prefs.volume);
     }
     Settings {
         id: prefs
@@ -190,6 +191,10 @@ ApplicationWindow {
         property real strength: 0.55
         property real speed: 1
         property bool reduce: false
+        property bool animateBackground: true
+        property real volume: 0.6
+        property real volumeStep: 0.05
+        property int seekStep: 5
         property string recent: "[]"
         property string libFilter: "all"
         property string libSort: "custom"
@@ -514,12 +519,12 @@ ApplicationWindow {
     Shortcut {
         sequence: "Right"
         enabled: !win.blocked && !!win.now && win.playback.duration > 0
-        onActivated: win.send("seek", Math.min(win.playback.duration, (win.playback.position || 0) + 5))
+        onActivated: win.send("seek", Math.min(win.playback.duration, (win.playback.position || 0) + prefs.seekStep))
     }
     Shortcut {
         sequence: "Left"
         enabled: !win.blocked && !!win.now && win.playback.duration > 0
-        onActivated: win.send("seek", Math.max(0, (win.playback.position || 0) - 5))
+        onActivated: win.send("seek", Math.max(0, (win.playback.position || 0) - prefs.seekStep))
     }
     Shortcut {
         sequence: "Shift+Right"
@@ -534,12 +539,12 @@ ApplicationWindow {
     Shortcut {
         sequence: "Up"
         enabled: !win.blocked
-        onActivated: win.send("volume", Math.min(1, (win.playback.volume || 0) + 0.05))
+        onActivated: win.send("volume", Math.min(1, (win.playback.volume || 0) + prefs.volumeStep))
     }
     Shortcut {
         sequence: "Down"
         enabled: !win.blocked
-        onActivated: win.send("volume", Math.max(0, (win.playback.volume || 0) - 0.05))
+        onActivated: win.send("volume", Math.max(0, (win.playback.volume || 0) - prefs.volumeStep))
     }
     Shortcut {
         sequence: "Escape"
@@ -563,6 +568,7 @@ ApplicationWindow {
         anchors.fill: parent
         kind: prefs.kind
         tint: prefs.tint
+        animated: prefs.animateBackground && win.moving
     }
     Rectangle {
         id: shade
