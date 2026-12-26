@@ -153,7 +153,7 @@ int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
     app.setOrganizationName("Nitrogen");
     app.setApplicationName("Nitrogen");
-    app.setWindowIcon(QIcon(":/icons/audio-lines.svg"));
+    app.setWindowIcon(QIcon(":/packaging/nitrogen.svg"));
     QQuickStyle::setStyle("Basic");
     QFontDatabase::addApplicationFont(":/qml/Manrope.ttf");
     const bool capture = app.arguments().contains("--capture");

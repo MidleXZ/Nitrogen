@@ -31,10 +31,10 @@ Item {
         spacing: Theme.s2
         Image {
             anchors.verticalCenter: parent.verticalCenter
-            width: 15
-            height: 15
-            source: "qrc:/icons/audio-lines.svg"
-            sourceSize: Qt.size(30, 30)
+            width: 22
+            height: 22
+            source: "qrc:/icons/logo/white.png"
+            mipmap: true
             opacity: 0.9
         }
         Ink {
