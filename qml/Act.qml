@@ -16,6 +16,7 @@ Button {
     property bool circle: false
     property bool bare: false
     property bool keyControl: true
+    property color chosenInk: Theme.mint
     Accessible.checked: chosen
     implicitWidth: Math.max(36, row.implicitWidth + (text ? Theme.s6 : Theme.s3))
     implicitHeight: 36
@@ -37,12 +38,27 @@ Button {
     opacity: enabled ? 1 : 0.42
     background: Rectangle {
         radius: b.pill || b.circle ? height / 2 : Theme.rButton
-        color: b.bare ? (b.hovered ? Theme.hover : Theme.clear) : !b.enabled ? Theme.inset : b.primary ? (b.down ? Theme.primaryDown : b.hovered ? Theme.primaryHover : Theme.primary) : b.chosen ? (b.hovered ? Qt.lighter(Theme.selected, 1.18) : Theme.selected) : b.outlined ? (b.down ? Theme.pressed : b.hovered ? Theme.hover : Theme.inset) : b.down ? Theme.pressed : b.hovered ? Theme.hover : Theme.clear
+        color: b.bare ? (b.hovered ? Theme.hover : Theme.clear) : !b.enabled ? (b.primary || b.outlined ? Theme.inset : Theme.clear) : b.primary ? (b.down ? Theme.primaryDown : b.hovered ? Theme.primaryHover : Theme.primary) : b.chosen ? (b.hovered ? Qt.lighter(Theme.selected, 1.18) : Theme.selected) : b.outlined ? (b.down ? Theme.pressed : b.hovered ? Theme.hover : Theme.inset) : b.down ? Theme.pressed : b.hovered ? Theme.hover : Theme.clear
         border.width: b.visualFocus ? 2 : b.outlined && !b.chosen ? 1 : 0
         border.color: b.visualFocus ? Theme.ink : b.chosen ? Theme.mint : b.outlined ? (b.hovered ? Theme.edgeStrong : Theme.edge) : Theme.clear
         Behavior on color {
             ColorAnimation {
                 duration: win.shortMs
+            }
+        }
+        // Dots light up under the pointer on the main action.
+        Loader {
+            anchors.fill: parent
+            active: b.primary
+            sourceComponent: HoverLight {
+                HoverHandler { id: over }
+                visible: opacity > 0.01
+                corner: height / 2
+                tint: Theme.mint
+                strength: 0.7
+                opacity: b.hovered && b.enabled ? 1 : 0
+                pointer: Qt.vector2d(over.point.position.x / Math.max(1, width), over.point.position.y / Math.max(1, height))
+                Behavior on opacity { NumberAnimation { duration: win.shortMs } }
             }
         }
     }
@@ -69,7 +85,7 @@ Button {
                 text: b.text
                 font.bold: true
                 anchors.verticalCenter: parent.verticalCenter
-                color: !b.enabled ? Theme.muted : b.chosen ? Theme.mint : b.bare ? Theme.muted : Theme.ink
+                color: !b.enabled ? Theme.muted : b.chosen ? b.chosenInk : b.bare ? Theme.muted : Theme.ink
             }
         }
     }

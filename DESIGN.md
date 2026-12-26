@@ -3,12 +3,12 @@
 | Rule | Check |
 | --- | --- |
 | Feel | A listener can find the playing track and the next action in one glance. |
-| Surface | Keep pages open. Frost the full-width transport and right rail. Raise popovers, then dialogs. |
+| Surface | Keep pages open. Let the scene show through everywhere text allows. Frost the full-width transport and right rail. Raise popovers, then dialogs. |
 | Shape | Use 8 px for small artwork, 12 for controls, 18 for covers and 24 for bars. Chips and play controls are round. |
 | Colour | Blue light and jade playback on ink. Leave the pixels of every cover alone. |
 | Type | Bundle Manrope. Give one title display weight and set all changing numbers with tabular figures. |
 | Motion | Feedback takes 120 ms, transitions 220 ms and page changes 380 ms. Reduced motion uses still scenes and short fades. |
-| Signature | Light through a dot matrix. The same ordered light travels along a wave, a seek fill and a field of stars. |
+| Signature | Light through a dot matrix. One lattice covers the window. Scenes, cover echoes, genre prints and empty states are all light passing through it. |
 | Never | No page frame, cover tint, noise under labels, orange highlights or invented release matches. |
 
 ## Tokens and layout
@@ -21,20 +21,29 @@ Use [Theme.qml](qml/Theme.qml) for shared values. The old UI used 12 px spacing 
 - Use Lucide outlines at stroke 2. Give controls at least 32 px and a keyboard ring. Show tips only on unlabeled icons after 500 ms. Keep sticky controls and a bottom-center Undo within reach.
 - Snap ordered 8×8 Bayer samples to device pixels. Keep movement slow around text, brightest at the open side of a composition. Pause hidden animation and reuse cached frosting. Allow interruption of every transition.
 
+## The lattice
+
+- `win.pitch` is the dot spacing in device pixels. Every large dotted surface starts from the window origin, so patterns line up where they meet and stay sharp at 100, 125, 150 and 200% scaling.
+- [scene.frag](shaders/scene.frag) composes each background at one sample per dot. [field.frag](shaders/field.frag) turns those samples into round dots, so a full window costs little more than a thumbnail.
+- [Echo.qml](qml/Echo.qml) projects the hero’s cover through the lattice beside it. The cover itself stays untouched. Dim the echo behind rows and let it fade before small text.
+- [DotGlyph.qml](qml/DotGlyph.qml) redraws an icon from the set in lit dots. [StateMessage.qml](qml/StateMessage.qml) uses it for every empty or failed view, with one title, one sentence and one action.
+- [Spectrum.qml](qml/Spectrum.qml) mirrors the bands around the play controls, lets peaks fall and rests on a quiet curve.
+- Each page dims the scene to suit its reading load. Set the level in [Main.qml](qml/Main.qml).
+
 ## Baseline review and direction
 
 | Screen | Problem in the running app | Direction |
 | --- | --- | --- |
 | Window and mini player | Title controls are tiny. The rail hangs from the player. Paused bars disappear into a dotted floor. | Center the rail, expand search on focus and let a resting spectrum hold the song area together. |
-| Home | A vertical slab of dither cuts into the lead artwork. The same recommendation appears twice. Every shelf has the same pace. | Pair an untouched cover with a sculpted light wave. Follow with quick returns, recommendations, saved stacks, a heart strip, genre prints, editorial discoveries and compact history. |
+| Home | A vertical slab of dither cuts into the lead artwork. The same recommendation appears twice. Every shelf has the same pace. | Pair an untouched cover with its own echo in dots. Follow with quick returns, recommendations, saved stacks, a heart strip, genre prints, editorial discoveries and compact history. |
 | Library | Two identical release covers stand for different playlists. Grid and list selection is faint. | Give likes a heart print, playlists a mosaic and albums a saved fraction. Keep the active view obvious. |
 | Album | The back row is empty until scroll. Every track repeats the same artwork and commands. | Put actions beside a large sleeve. Keep the collapse controls sticky and number the tracks. Open saved selections first and unfold verified release order on request. |
 | Playlist and Liked Songs | Small text headers leave a lot of unused space. | Carry their artwork into a shared collection header and keep reorder controls contextual. |
 | Queue, artist and genre | Repeated play buttons compete with one flat wall of actions. | Use one row pattern with current playback, persistent saved states and contextual actions. |
 | Search | A boxed first result repeats its label. Finding an album means scrolling past every song. | Use an open spotlight, result filters, predictable keyboard paths and a query-aware suggestions menu. |
-| Now Playing and Lyrics | Two separate lyric routes compete. Manual scrolling immediately resets. | Merge them into one listening view with tabs, temporary manual reading, a return action and an idle focus mode. |
-| Settings | Custom colour controls occupied an extra row, the bottom names fell below the fold and a cover sampler lived at the window origin. | Keep a live scene preview beside tabbed Appearance, Background, Motion and Playback controls. Use one tidy colour row with swatches, a picker and inline hex, sliders with values and reset, and a named gallery of all fifteen scenes. Textures and previews share the real scene shade. |
-| Background scenes | Each scene was a variation of the same glow. | Fifteen distinct layered compositions built from ordered 8×8 Bayer dots: Sunrise, Horizon, Beam, Band, Sun, Aurora, Tide, Dunes, Orbit, Ripple, Constellation, Rain, Ridgeline, Nebula and Bloom. |
+| Now Playing and Lyrics | Two separate lyric routes compete. Manual scrolling immediately resets. | Merge them into one listening view with tabs, the cover’s echo behind the open side, temporary manual reading, a return action and an idle focus mode. |
+| Settings | Custom colour controls occupied an extra row, the bottom names fell below the fold and a cover sampler lived at the window origin. | Lead with a panorama of the live scene. Put Appearance, Background, Motion and Playback in tabs. Use one colour row that ends in a custom swatch with its own picker, sliders with values and reset, and a named gallery of all fifteen scenes. |
+| Background scenes | Each scene was a variation of the same glow. | Fifteen composed scenes with their own subject, depth and motion: Sunrise, Horizon, Beam, Band, Sun, Aurora, Tide, Dunes, Orbit, Ripple, Constellation, Rain, Ridgeline, Nebula and Bloom. |
 
 ## Guardrails
 

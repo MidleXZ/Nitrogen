@@ -5,7 +5,6 @@ Item {
     id: art
     property string url
     property real rounding: width >= 88 ? Theme.rCard : Theme.rButton
-    property int pattern: 0
     readonly property int pixels: Math.max(32, Math.min(1024, Math.ceil(width * Screen.devicePixelRatio / 32) * 32))
     property bool loaded: picture.status === Image.Ready
     layer.enabled: true
@@ -22,20 +21,14 @@ Item {
         visible: false
         layer.enabled: true
     }
-    Field {
+    Rectangle {
         anchors.fill: parent
         visible: !art.loaded
-        kind: (art.pattern + 4) % 15
-        animated: false
-        tint: Theme.blueJade[art.pattern % Theme.blueJade.length][1]
-    }
-    Image {
-        anchors.centerIn: parent
-        width: parent.width * 0.39
-        height: width
-        sourceSize: Qt.size(128, 128)
-        source: "qrc:/icons/disc-3.svg"
-        visible: !art.loaded
+        gradient: Gradient {
+            GradientStop { position: 0; color: Theme.surface }
+            GradientStop { position: 1; color: Theme.night }
+        }
+        Matrix { anchors.fill: parent; mode: 4 }
     }
     Image {
         id: oldPicture

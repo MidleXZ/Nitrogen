@@ -18,6 +18,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QStandardPaths>
+#include <QThreadPool>
 #include <QTimer>
 #include <functional>
 #ifdef Q_OS_WIN
@@ -104,12 +105,17 @@ public:
     }
     Q_INVOKABLE void grab(QObject *window, const QString &name) {
         if (auto *w = qobject_cast<QQuickWindow *>(window))
-            w->grabWindow().save("captures/" + name + ".png");
+            save(w->grabWindow(), name);
     }
 public slots:
     void snapshot(const QString &name) {
         if (auto *window = qobject_cast<QQuickWindow *>(sender()))
-            window->grabWindow().save("captures/" + name + ".png");
+            save(window->grabWindow(), name);
+    }
+private:
+    // Encoding runs on a worker, so captured motion keeps its real timing.
+    static void save(const QImage &image, const QString &name) {
+        QThreadPool::globalInstance()->start([image, name] { image.save("captures/" + name + ".png"); });
     }
 signals:
     void changed(const QVariantMap &patch);

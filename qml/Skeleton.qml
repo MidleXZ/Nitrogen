@@ -5,7 +5,7 @@ Rectangle {
     property real pulse: 0.5
     property bool active: true
     radius: Theme.rSmall
-    color: Theme.track
+    color: Theme.selectedSolid
     opacity: active ? 0.25 + 0.45 * pulse : 0.4
     SequentialAnimation on pulse {
         running: sk.active && win.moving

@@ -62,32 +62,22 @@ Item {
         return out;
     }
     property int filter: 0
-    readonly property int heroSize: win.height < 800 ? 188 : 216
+    readonly property int heroSize: Math.round(Math.max(188, Math.min(280, win.height * 0.24)))
     readonly property var visibleSongs: filter === 0 ? rest : filter === 1 ? songs : []
-    readonly property var blocks: [headRow, chipsRow, scroller]
-    function settleBlocks() {
-        enter.stop();
-        for (const block of blocks)
-            if (block)
-                block.opacity = 1;
-    }
-    Connections {
-        target: win
-        function onMovingChanged() { if (!win.moving) root.settleBlocks(); }
-    }
-    Component.onCompleted: {
-        if (!win.moving)
-            return;
-        for (const block of blocks)
-            if (block)
-                block.opacity = 0;
-        enter.start();
-    }
-    ParallelAnimation {
-        id: enter
-        SequentialAnimation { PauseAnimation { duration: 0 } NumberAnimation { target: headRow; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
-        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs } NumberAnimation { target: chipsRow; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
-        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 2 } NumberAnimation { target: scroller; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+    Arrival { id: arrive; blocks: 3 }
+    Echo {
+        readonly property real start: Math.round(root.width * 0.44)
+        readonly property real above: win.bodyTop + scroller.y
+        readonly property real tail: spotlight.y + spotlight.height + Theme.s6
+        visible: spotlight.visible && scroller.contentY < tail
+        x: start
+        y: -win.bodyTop - Math.round(scroller.contentY)
+        width: win.width - win.gap - start
+        height: above + tail
+        url: root.best?.cover || ""
+        place: Qt.point(win.gap + start, -Math.round(scroller.contentY))
+        reach: Math.max(width, height) * 1.04
+        light: 0.85 * arrive.of(2)
     }
     onTermChanged: {
         filter = 0
@@ -122,9 +112,12 @@ Item {
         spacing: Theme.s4
         RowLayout {
             id: headRow
+            opacity: arrive.of(0)
             Layout.fillWidth: true
+            Layout.rightMargin: Theme.s3
+            Layout.preferredHeight: Theme.titleLine
             spacing: Theme.s3
-            Act { glyph: "arrow-left"; hint: "Back"; onClicked: win.back() }
+            Act { Layout.leftMargin: -Theme.s2; glyph: "arrow-left"; hint: "Back"; onClicked: win.back() }
             Ink {
                 Layout.fillWidth: true
                 font.pixelSize: Theme.titlePx
@@ -136,6 +129,7 @@ Item {
         }
         Row {
             id: chipsRow
+            opacity: arrive.of(1)
             spacing: Theme.s2
             visible: root.songs.length > 0
             Repeater {
@@ -154,13 +148,14 @@ Item {
         }
         ScrollPage {
             id: scroller
+            opacity: arrive.of(2)
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentHeight: stack.height + Theme.s16
             Column {
                 id: stack
                 width: scroller.width - Theme.s3
-                spacing: Theme.s6
+                spacing: Theme.s8
                 Column {
                     width: parent.width
                     visible: root.waiting
@@ -225,22 +220,26 @@ Item {
                     StateMessage {
                         anchors.centerIn: parent
                         width: Math.min(parent.width, 620)
-                        message: root.failed ? "Search couldn’t connect. Check your connection and retry." : "No matches for “" + root.term + "”. Try another song or artist."
+                        height: implicitHeight
+                        centered: true
+                        art: root.failed ? "audio-lines" : "search"
+                        title: root.failed ? "Search couldn’t connect" : "No matches for “" + root.term + "”"
+                        message: root.failed ? "Check your connection and try again." : "Check the spelling, or try an artist or album name."
                         glyph: root.failed ? "refresh-cw" : "search"
                         action: root.failed ? "Retry" : "Search again"
                         onTriggered: root.failed ? win.runSearch() : win.focusSearch()
                     }
                 }
                 Item {
+                    id: spotlight
                     visible: root.filter === 0 && !!root.best
                     width: parent.width
                     height: Math.max(root.heroSize, topInfo.implicitHeight + Theme.s4)
-                    Matrix { anchors.right: parent.right; width: parent.width * 0.35; height: parent.height }
                     Art { id: bestArt; height: parent.height; width: height; url: root.best?.cover || "" }
                     Column {
                         id: topInfo
-                        x: bestArt.width + Theme.s6
-                        width: Math.min(740, parent.width * 0.71 - x)
+                        x: bestArt.width + Theme.s8
+                        width: Math.min(620, parent.width * 0.74 - x)
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: win.height < 800 ? Theme.s1 + 2 : Theme.s2
                         Ink { text: "Top result"; color: Theme.mint; font.bold: true }
@@ -248,16 +247,19 @@ Item {
                             width: parent.width
                             text: root.best?.title || ""
                             font.bold: true
-                            font.pixelSize: win.height < 800 ? Theme.sectionLine : Theme.titlePx
+                            font.pixelSize: win.height < 800 ? Theme.titlePx : Theme.heroPx
+                            font.letterSpacing: -0.8
+                            lineHeightMode: Text.FixedHeight
+                            lineHeight: win.height < 800 ? Theme.titleLine : Theme.displayLine
                             maximumLineCount: 2
                             wrapMode: Text.Wrap
                         }
                         Ink { width: parent.width; text: root.best?.artist || ""; color: Theme.muted; font.pixelSize: Theme.cardPx }
                         Row {
                             spacing: Theme.s2
-                            Act { text: "Play"; glyph: "play"; primary: true; pill: true; onClicked: win.send("play", root.best) }
-                            Act { text: "Artist"; glyph: "mic-vocal"; onClicked: win.artistPage(root.best.artist, root.best.artist) }
-                            TrackActions { song: root.best }
+                            Act { text: "Play"; glyph: "play"; primary: true; pill: true; height: 44; width: 112; onClicked: win.send("play", root.best) }
+                            Act { text: "Artist"; glyph: "mic-vocal"; outlined: true; pill: true; height: 44; onClicked: win.artistPage(root.best.artist, root.best.artist) }
+                            TrackActions { song: root.best; anchors.verticalCenter: parent.verticalCenter }
                         }
                     }
                 }
@@ -271,7 +273,7 @@ Item {
                         SongRow {
                             required property int index
                             required property var modelData
-                            width: stack.width
+                            width: Math.min(stack.width, 1180)
                             position: index
                             song: modelData
                             entrance: true

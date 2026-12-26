@@ -6,36 +6,58 @@ import QtQuick.Window
 // Compact always-on-top player that mirrors the main window's playback state.
 Window {
     id: mini
-    width: 380
-    height: 92
+    width: 460
+    height: 112
     visible: win.miniOpen
     title: "Nitrogen Mini Player"
     flags: Qt.Window | Qt.WindowStaysOnTopHint | Qt.FramelessWindowHint
     color: "transparent"
     readonly property bool playing: win.playback.status === "Playing"
     onClosing: win.miniOpen = false
+    RectangularShadow {
+        anchors.fill: card
+        radius: card.radius
+        blur: Theme.s4
+        offset: Qt.vector2d(0, Theme.s1)
+        color: Theme.shadowDeep
+    }
+    // The playing cover glows through the same dots behind the controls.
+    Item {
+        anchors.fill: card
+        layer.enabled: true
+        layer.effect: MultiEffect { maskEnabled: true; maskSource: cutout; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+        Rectangle { anchors.fill: parent; color: Theme.overlay }
+        Echo {
+            width: parent.width * 0.62
+            height: parent.height
+            x: parent.width - width
+            visible: !!win.now
+            url: win.now?.cover || ""
+            place: Qt.point(0, 160)
+            reach: width
+            tall: 1
+            light: 0.42
+            phase: mini.playing && win.moving ? win.clock : 12
+        }
+    }
+    Rectangle { id: cutout; anchors.fill: card; radius: card.radius; visible: false; layer.enabled: true }
     Rectangle {
+        id: card
         anchors.fill: parent
-        anchors.margins: 8
+        anchors.margins: Theme.s3
         radius: Theme.rCard
-        color: Theme.raisedSolid
+        color: Theme.clear
         border.width: 1
         border.color: Theme.edge
-        RectangularShadow {
-            anchors.fill: parent
-            radius: Theme.rCard
-            blur: 20
-            offset: Qt.vector2d(0, 6)
-            color: Theme.shadow
-        }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.s3
-            anchors.rightMargin: Theme.s2
-            spacing: Theme.s3
+            anchors.rightMargin: Theme.s3
+            spacing: Theme.s2
             Item {
-                Layout.preferredWidth: 56
-                Layout.preferredHeight: 56
+                Layout.rightMargin: Theme.s1
+                Layout.preferredWidth: Theme.s16
+                Layout.preferredHeight: Theme.s16
                 Art {
                     anchors.fill: parent
                     rounding: Theme.rButton
@@ -66,26 +88,13 @@ Window {
                     color: Theme.muted
                     font.pixelSize: Theme.smallPx
                 }
-                Item {
+                SeekBar {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width
-                        height: 4
-                        radius: 2
-                        color: Theme.track
-                        Rectangle {
-                            height: parent.height
-                            radius: parent.radius
-                            width: parent.width * Math.max(0, Math.min(1, win.playback.duration ? (win.playback.position || 0) / win.playback.duration : 0))
-                            Behavior on width {
-                                enabled: win.moving
-                                NumberAnimation { duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.Linear }
-                            }
-                            color: Theme.mint
-                        }
-                    }
+                    Layout.leftMargin: -Theme.s2
+                    enabled: !!win.playback.duration
+                    to: win.playback.duration || 1
+                    reading: win.playback.position || 0
                 }
             }
             Act {

@@ -2,46 +2,56 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
-import QtQuick.Dialogs
 
-// Settings: a live, unobstructed scene preview beside four focused sections.
+// Settings: a panorama of the chosen scene above four focused sections.
 Item {
-    id: settingsRoot
+    id: page
     property alias view: viewport
     property int tab: 0
     readonly property bool wide: width >= 1080
-    readonly property real column: wide ? Math.max(300, Math.min(540, width * 0.36)) : width
-    readonly property real previewH: wide ? Math.max(180, Math.min(340, column * 0.56)) : Math.max(148, Math.min(200, height * 0.28))
-    readonly property var sceneNotes: [
-        "A low sun over water, with cloud shelves and a broken reflection column.",
-        "Banded cloud above a bright waterline, with swell and a glitter path.",
-        "Three raking shafts from the upper left, drifting motes and soft mist.",
-        "A wide woven ribbon riding a slow wave, with companion threads.",
-        "A large luminous disc with corona rings, slow rays and a quiet bloom.",
-        "Three lifted curtains with vertical striations over a calm horizon.",
-        "A drifting caustic web, two swell bands and a fine foaming crest.",
-        "Five smooth silhouettes receding into a softly glowing sky.",
-        "Three tilted rings around a bright core, each carrying a slow bead.",
-        "Two offset wave sources whose rings cross and fade.",
-        "A linked chain of bright nodes above a quiet field of distant stars.",
-        "Two layers of slanted streaks over a lamp glow and low splash rings.",
-        "Jagged mountain ridges in atmospheric perspective under a high glow.",
-        "Folded cloud volumes, a bright core, a dark dust lane and scattered stars.",
-        "Layered eight-petal rosette with veins, stamen beads and a bright heart."
+    readonly property var notes: [
+        "Half a sun on a low horizon, with ringed halos and a broken reflection.",
+        "A lit line above a plane of dots that travels toward you.",
+        "Two wide shafts from the upper right, with dust crossing them.",
+        "A broad ribbon that turns while tone runs along it.",
+        "A large disc cut by widening slits, inside a slow corona.",
+        "Three curtains with bright hems and folds that climb.",
+        "Lit crests that roll up from the bottom edge in rows.",
+        "Side-lit ridges in parallax, with wind ripples up close.",
+        "Thin tilted paths and small bodies around a bright core.",
+        "Rings that spread from an off-center drop.",
+        "Drifting stars that link to their near neighbors.",
+        "Three depths of streaks over a wet, glowing floor.",
+        "Far peaks in haze, near ones in shadow.",
+        "Slow cloud, folded through itself.",
+        "Oversized petals that open out of the corner."
     ]
+    Arrival { id: arrive; blocks: 3 }
 
-    function hexOf(c) {
-        return String(c).toUpperCase();
-    }
-    function applyHex() {
-        const raw = hex.text.trim().replace(/^#/, "");
-        if (/^[0-9a-fA-F]{6}$/.test(raw)) {
-            prefs.tint = "#" + raw.toUpperCase();
-            hex.error = false;
-            hex.text = hexOf(prefs.tint);
-        } else {
-            hex.error = true;
+    component Heading: Ink { font.pixelSize: Theme.sectionPx; font.bold: true; height: Theme.sectionLine }
+    component Setting: RowLayout {
+        id: setting
+        required property string title
+        required property string hint
+        default property alias control: slot.data
+        width: parent.width
+        spacing: Theme.s4
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
+            Ink { text: setting.title; font.bold: true; font.pixelSize: Theme.cardPx; Layout.fillWidth: true }
+            Ink { text: setting.hint; color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone; Layout.fillWidth: true }
         }
+        Item { id: slot; implicitWidth: childrenRect.width; implicitHeight: childrenRect.height }
+    }
+    // Two columns on a wide window, one on a narrow window.
+    component Pair: Grid {
+        id: pair
+        readonly property real cell: page.wide ? (width - columnSpacing) / 2 : width
+        width: parent.width
+        columns: page.wide ? 2 : 1
+        columnSpacing: Theme.s16
+        rowSpacing: Theme.s8
     }
 
     ColumnLayout {
@@ -49,361 +59,149 @@ Item {
         spacing: Theme.s4
         RowLayout {
             Layout.fillWidth: true
+            Layout.rightMargin: Theme.s3
+            Layout.preferredHeight: Theme.titleLine
             spacing: Theme.s3
-            Act {
-                glyph: "arrow-left"
-                hint: "Back"
-                onClicked: win.back()
-            }
-            Ink {
-                Layout.fillWidth: true
-                text: "Settings"
-                font.bold: true
-                font.pixelSize: Theme.titlePx
-            }
-            Ink {
-                text: "Saved on this device"
-                color: Theme.muted
-                font.pixelSize: Theme.smallPx
+            opacity: arrive.of(0)
+            Act { Layout.leftMargin: -Theme.s2; glyph: "arrow-left"; hint: "Back"; onClicked: win.back() }
+            Ink { Layout.fillWidth: true; text: "Settings"; font.bold: true; font.pixelSize: Theme.titlePx }
+            Segments {
+                options: ["Appearance", "Background", "Motion", "Playback"]
+                current: page.tab
+                onPicked: index => {
+                    if (index === page.tab) return
+                    page.tab = index
+                    viewport.contentY = 0
+                    if (win.moving) reveal.restart()
+                }
             }
         }
-        Item {
-            id: bodyArea
+        ScrollPage {
+            id: viewport
             Layout.fillWidth: true
             Layout.fillHeight: true
+            contentHeight: stack.height + Theme.s16
             Column {
-                id: previewCol
-                width: settingsRoot.wide ? settingsRoot.column : bodyArea.width
-                spacing: Theme.s2
-                RowLayout {
-                    width: parent.width
-                    spacing: Theme.s2
-                    Ink {
-                        text: "Live preview"
-                        font.bold: true
-                        font.pixelSize: Theme.cardPx + 1
-                        Layout.fillWidth: true
-                    }
-                    Ink {
-                        text: win.names[prefs.kind]
-                        color: Theme.mint
-                        font.bold: true
-                    }
-                }
+                id: stack
+                width: viewport.width - Theme.s3
+                spacing: Theme.s8
                 Item {
-                    id: previewCard
+                    id: panorama
+                    visible: page.tab !== 3
                     width: parent.width
-                    height: settingsRoot.previewH
+                    height: Math.round(Math.max(172, Math.min(380, win.height * 0.31)))
+                    opacity: arrive.of(1)
                     layer.enabled: true
-                    layer.effect: MultiEffect {
-                        maskEnabled: true
-                        maskSource: previewMask
-                        maskThresholdMin: 0.5
-                        maskSpreadAtMin: 1
-                    }
-                    Rectangle {
-                        id: previewMask
-                        anchors.fill: parent
-                        radius: Theme.rCard
-                        visible: false
-                        layer.enabled: true
-                    }
-                    Field {
-                        anchors.fill: parent
-                        kind: prefs.kind
-                        tint: prefs.tint
-                        animated: prefs.animateBackground && !prefs.reduce && win.moving
-                    }
+                    layer.effect: MultiEffect { maskEnabled: true; maskSource: panoramaCut; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+                    Rectangle { id: panoramaCut; anchors.fill: parent; radius: Theme.rPanel; visible: false; layer.enabled: true }
+                    Field { anchors.fill: parent; kind: prefs.kind; animated: prefs.animateBackground && win.moving }
                     Rectangle {
                         anchors.fill: parent
-                        color: Theme.sceneShade
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: Qt.alpha(Theme.base, 0.86) }
+                            GradientStop { position: 0.55; color: Theme.clear }
+                        }
                     }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Theme.rCard
-                        color: Theme.clear
-                        border.width: 1
-                        border.color: Theme.edge
+                    Column {
+                        x: Theme.s8
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: Theme.s6
+                        width: Math.min(460, parent.width * 0.5)
+                        spacing: Theme.s1
+                        Ink { text: win.names[prefs.kind]; font.pixelSize: Theme.heroPx; font.bold: true; font.letterSpacing: -1 }
+                        Ink { width: parent.width; text: page.notes[prefs.kind]; font.pixelSize: Theme.cardPx; color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone }
                     }
                 }
-                Ink {
+                Loader {
+                    id: section
                     width: parent.width
-                    text: settingsRoot.sceneNotes[prefs.kind] || ""
-                    color: Theme.muted
-                    font.pixelSize: Theme.smallPx
-                    wrapMode: Text.Wrap
-                    elide: Text.ElideNone
-                    maximumLineCount: 2
-                }
-            }
-            ColumnLayout {
-                id: controlsCol
-                x: settingsRoot.wide ? previewCol.width + Theme.s8 : 0
-                y: settingsRoot.wide ? 0 : previewCol.height + Theme.s4
-                width: settingsRoot.wide ? Math.min(bodyArea.width - (previewCol.width + Theme.s8), 900) : bodyArea.width
-                height: settingsRoot.wide ? bodyArea.height : bodyArea.height - y
-                spacing: Theme.s4
-                Segments {
-                    id: tabs
-                    options: ["Appearance", "Background", "Motion", "Playback"]
-                    current: settingsRoot.tab
-                    onPicked: index => {
-                        if (index === settingsRoot.tab)
-                            return;
-                        contentLoader.opacity = win.moving ? 0 : 1;
-                        settingsRoot.tab = index;
-                        viewport.contentY = 0;
-                    }
-                    Connections {
-                        target: win
-                        function onMovingChanged() {
-                            if (!win.moving) {
-                                tabReveal.stop();
-                                contentLoader.opacity = 1;
-                            }
-                        }
-                    }
-                }
-                Flickable {
-                    id: viewport
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    contentWidth: width
-                    contentHeight: (contentLoader.item ? contentLoader.item.height : 0) + Theme.s16
-                    boundsBehavior: Flickable.StopAtBounds
-                    ScrollBar.vertical: VBar {}
-                    layer.enabled: contentHeight > height + 1
-                    layer.effect: MultiEffect {
-                        maskEnabled: true
-                        maskSource: settingsMask
-                        maskThresholdMin: 0.5
-                        maskSpreadAtMin: 1
-                    }
-                    Loader {
-                        id: contentLoader
-                        width: viewport.width - Theme.s3
-                        sourceComponent: settingsRoot.tab === 0 ? appearancePage : settingsRoot.tab === 1 ? backgroundPage : settingsRoot.tab === 2 ? motionPage : playbackPage
-                        onLoaded: {
-                            if (win.moving && opacity < 1)
-                                tabReveal.restart();
-                            else
-                                opacity = 1;
-                        }
-                    }
-                    NumberAnimation {
-                        id: tabReveal
-                        target: contentLoader
-                        property: "opacity"
-                        from: 0
-                        to: 1
-                        duration: win.moving ? Theme.transitionMs : 0
-                        easing.type: Easing.OutCubic
-                    }
+                    opacity: arrive.of(2) * shown
+                    property real shown: 1
+                    sourceComponent: [appearance, background, motion, playback][page.tab]
+                    NumberAnimation { id: reveal; target: section; property: "shown"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic }
+                    Connections { target: win; function onMovingChanged() { if (!win.moving) { reveal.stop(); section.shown = 1 } } }
                 }
             }
         }
     }
-
-    Rectangle {
-        id: settingsMask
-        parent: viewport
-        anchors.fill: parent
-        visible: false
-        layer.enabled: true
-        gradient: Gradient {
-            GradientStop {
-                position: 0
-                color: viewport.atYBeginning ? Theme.mask : Theme.clear
-            }
-            GradientStop {
-                position: Math.min(0.5, Theme.s6 / Math.max(1, viewport.height))
-                color: Theme.mask
-            }
-            GradientStop {
-                position: 1 - Math.min(0.5, Theme.s6 / Math.max(1, viewport.height))
-                color: Theme.mask
-            }
-            GradientStop {
-                position: 1
-                color: viewport.atYEnd ? Theme.mask : Theme.clear
-            }
-        }
-    }
-
-    ColorDialog {
-        id: picker
-        title: "Custom tint"
-        selectedColor: prefs.tint
-        onAccepted: prefs.tint = selectedColor
-    }
+    ColorPicker { id: picker }
 
     Component {
-        id: appearancePage
-        Column {
-            width: viewport.width - Theme.s3
-            spacing: Theme.s6
+        id: appearance
+        Pair {
+            id: looks
             Column {
-                width: parent.width
-                spacing: Theme.s2
-                RowLayout {
-                    width: parent.width
-                    Ink {
-                        text: "Color"
-                        font.bold: true
-                        font.pixelSize: Theme.cardPx + 1
-                        Layout.fillWidth: true
-                    }
-                    Ink {
-                        numeric: true
-                        text: settingsRoot.hexOf(prefs.tint)
-                        color: Theme.muted
-                        font.pixelSize: Theme.smallPx
-                        font.bold: true
-                    }
-                }
+                width: looks.cell
+                spacing: Theme.s4
+                Heading { text: "Color" }
                 Row {
                     spacing: Theme.s2
                     Repeater {
-                        model: Theme.swatches
+                        model: Theme.swatches.concat("custom")
                         Item {
                             id: swatch
                             required property string modelData
-                            property bool picked: settingsRoot.hexOf(prefs.tint) === settingsRoot.hexOf(modelData)
-                            width: 34
-                            height: 34
+                            required property int index
+                            readonly property bool custom: modelData === "custom"
+                            readonly property bool preset: Theme.swatches.some(c => Qt.colorEqual(c, prefs.tint))
+                            readonly property bool picked: custom ? !preset : Qt.colorEqual(prefs.tint, modelData)
+                            property bool keyControl: true
+                            width: 40
+                            height: 40
                             activeFocusOnTab: true
                             Accessible.role: Accessible.RadioButton
-                            Accessible.name: "Tint " + modelData
+                            Accessible.name: custom ? "Custom color" : "Tint " + modelData
                             Accessible.checked: picked
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: hover.hovered ? 28 : 26
-                                height: width
-                                radius: width / 2
-                                color: swatch.modelData
-                                border.width: 1
-                                border.color: Theme.edge
-                                Behavior on width {
-                                    NumberAnimation {
-                                        duration: win.shortMs
-                                        easing.type: Easing.OutCubic
-                                    }
-                                }
-                            }
+                            function choose() { custom ? picker.openAt(swatch) : prefs.tint = modelData }
+                            Accessible.onPressAction: choose()
+                            Keys.onSpacePressed: choose()
+                            Keys.onReturnPressed: choose()
                             Rectangle {
                                 anchors.fill: parent
-                                radius: Theme.rPill
+                                radius: width / 2
                                 color: Theme.clear
                                 border.width: swatch.picked || swatch.activeFocus ? 2 : 0
-                                border.color: swatch.picked ? Theme.mint : Theme.ink
+                                border.color: swatch.activeFocus ? Theme.ink : Theme.mint
                             }
-                            Image {
+                            Rectangle {
                                 anchors.centerIn: parent
-                                visible: swatch.picked
-                                width: 15
-                                height: 15
-                                sourceSize: Qt.size(30, 30)
-                                source: "qrc:/icons/check.svg"
+                                width: over.hovered ? 32 : 30
+                                height: width
+                                radius: width / 2
+                                color: swatch.custom ? swatch.picked ? prefs.tint : Theme.inset : swatch.modelData
+                                border.width: 1
+                                border.color: Theme.edgeStrong
+                                Behavior on width { NumberAnimation { duration: win.shortMs; easing.type: Easing.OutCubic } }
                             }
-                            HoverHandler {
-                                id: hover
-                                cursorShape: Qt.PointingHandCursor
-                            }
-                            TapHandler {
-                                onTapped: prefs.tint = swatch.modelData
-                            }
-                            Keys.onSpacePressed: prefs.tint = swatch.modelData
-                            Keys.onReturnPressed: prefs.tint = swatch.modelData
-                        }
-                    }
-                    Act {
-                        glyph: "palette"
-                        hint: "Custom color"
-                        outlined: true
-                        pill: true
-                        implicitWidth: 36
-                        implicitHeight: 36
-                        onClicked: {
-                            picker.selectedColor = prefs.tint;
-                            picker.open();
-                        }
-                    }
-                    TextField {
-                        id: hex
-                        property bool error: false
-                        width: 100
-                        height: 36
-                        text: settingsRoot.hexOf(prefs.tint)
-                        color: Theme.ink
-                        font.family: Theme.family
-                        font.pixelSize: Theme.bodyPx
-                        font.weight: Font.Bold
-                        leftPadding: Theme.s3
-                        rightPadding: Theme.s2
-                        maximumLength: 7
-                        selectByMouse: true
-                        Accessible.name: "Hex color"
-                        placeholderText: "#RRGGBB"
-                        placeholderTextColor: Theme.muted
-                        background: Rectangle {
-                            radius: Theme.rButton
-                            color: Theme.inset
-                            border.width: hex.activeFocus ? 2 : 1
-                            border.color: hex.error ? Theme.rose : hex.activeFocus ? Theme.mint : Theme.edge
-                        }
-                        onEditingFinished: settingsRoot.applyHex()
-                        onAccepted: settingsRoot.applyHex()
-                        onActiveFocusChanged: if (visible)
-                            win.typing = activeFocus
-                        onTextEdited: {
-                            hex.error = false;
-                            const raw = text.trim().replace(/^#/, "");
-                            if (/^[0-9a-fA-F]{6}$/.test(raw))
-                                prefs.tint = "#" + raw.toUpperCase();
-                        }
-                        Connections {
-                            target: prefs
-                            function onTintChanged() {
-                                if (!hex.activeFocus || hex.error) {
-                                    hex.error = false;
-                                    hex.text = settingsRoot.hexOf(prefs.tint);
-                                }
-                            }
+                            Image { anchors.centerIn: parent; visible: swatch.custom; width: 16; height: 16; sourceSize: Qt.size(32, 32); source: "qrc:/icons/palette.svg" }
+                            HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: swatch.choose() }
+                            Tip { target: swatch; label: "Custom color"; wanted: swatch.custom && over.hovered }
                         }
                     }
                 }
-                Ink {
-                    visible: hex.error
-                    width: parent.width
-                    text: "Use a six-digit hex color, like #3B82F6"
-                    color: Theme.rose
-                    font.pixelSize: Theme.smallPx
-                }
+                Ink { width: parent.width; text: "Colors the light in every scene. Text and controls stay readable with any choice."; color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone }
             }
             Column {
-                width: parent.width
+                width: looks.cell
                 spacing: Theme.s4
-                Ink {
-                    text: "Texture"
-                    font.bold: true
-                    font.pixelSize: Theme.cardPx + 1
-                }
+                Heading { text: "Dots" }
                 SliderSetting {
-                    title: "Dot size"
-                    hint: "Diameter of the ordered dot matrix."
+                    title: "Spacing"
+                    hint: "Distance between dots across the whole window."
                     from: 2
                     to: 8
-                    stepSize: 0.5
+                    stepSize: 1
                     value: prefs.dots
                     defaultValue: 4
-                    display: value.toFixed(1) + " px"
+                    display: (value + 2).toFixed(0) + " px"
                     onMoved: value => prefs.dots = value
                     onResetRequested: prefs.dots = 4
                 }
                 SliderSetting {
-                    title: "Dither strength"
-                    hint: "Ordered grain mixed into the light."
+                    title: "Dither"
+                    hint: "How strongly the ordered pattern breaks up soft light."
                     from: 0
                     to: 1
                     stepSize: 0.05
@@ -416,295 +214,141 @@ Item {
             }
         }
     }
-
     Component {
-        id: backgroundPage
-        Column {
-            width: viewport.width - Theme.s3
-            spacing: Theme.s3
-            RowLayout {
-                width: parent.width
-                spacing: Theme.s2
-                Ink {
-                    text: "Scene"
-                    font.bold: true
-                    font.pixelSize: Theme.cardPx + 1
-                    Layout.fillWidth: true
-                }
-                Ink {
-                    numeric: true
-                    text: (prefs.kind + 1) + " of " + win.names.length
-                    color: Theme.muted
-                    font.pixelSize: Theme.smallPx
-                    font.bold: true
-                }
-            }
-            Ink {
-                width: parent.width
-                text: "Fifteen layered scenes built from the same ordered dot material."
-                color: Theme.muted
-                font.pixelSize: Theme.smallPx
-                wrapMode: Text.Wrap
-                elide: Text.ElideNone
-            }
-            Grid {
-                id: gallery
-                width: parent.width
-                readonly property int cols: width >= 780 ? 5 : width >= 560 ? 4 : 3
-                columns: cols
-                columnSpacing: Theme.s4
-                rowSpacing: Theme.s4
-                Repeater {
-                    model: win.names
+        id: background
+        Grid {
+            id: gallery
+            columns: width > 1500 ? 8 : width > 700 ? 5 : 3
+            columnSpacing: Theme.s4
+            rowSpacing: Theme.s6
+            Repeater {
+                model: win.names
+                Item {
+                    id: thumb
+                    required property int index
+                    required property string modelData
+                    readonly property bool chosen: prefs.kind === index
+                    property bool keyControl: true
+                    property real drift: 21 + index * 3
+                    width: (gallery.width + gallery.columnSpacing) / gallery.columns - gallery.columnSpacing
+                    height: frame.height + Theme.s2 + Theme.bodyLine
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: modelData + " background"
+                    Accessible.checked: chosen
+                    Accessible.onPressAction: prefs.kind = index
+                    Keys.onSpacePressed: prefs.kind = index
+                    Keys.onReturnPressed: prefs.kind = index
+                    FrameAnimation { running: over.hovered && win.moving; onTriggered: thumb.drift += Math.min(frameTime, 0.05) * 1.6 }
                     Item {
-                        id: thumb
-                        required property int index
-                        required property string modelData
-                        property bool chosen: prefs.kind === thumb.index
-                        width: (gallery.width - gallery.columnSpacing * (gallery.cols - 1)) / gallery.cols
-                        height: Math.round(width * 0.5625) + 30
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.RadioButton
-                        Accessible.name: modelData + " background"
-                        Accessible.checked: chosen
-                        Item {
-                            id: frame
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            height: Math.round(thumb.width * 0.5625)
-                            layer.enabled: true
-                            layer.effect: MultiEffect {
-                                maskEnabled: true
-                                maskSource: cutout
-                                maskThresholdMin: 0.5
-                                maskSpreadAtMin: 1
-                            }
-                            Rectangle {
-                                id: cutout
-                                anchors.fill: parent
-                                radius: Theme.rCard
-                                visible: false
-                                layer.enabled: true
-                            }
-                            Field {
-                                anchors.fill: parent
-                                kind: thumb.index
-                                tint: prefs.tint
-                                animated: false
-                            }
-                            Rectangle {
-                                anchors.fill: parent
-                                color: Theme.sceneShade
-                            }
-                        }
-                        Rectangle {
-                            anchors.fill: frame
-                            radius: Theme.rCard
-                            color: Theme.clear
-                            border.width: thumb.chosen || thumb.activeFocus || hover.hovered ? 2 : 0
-                            border.color: thumb.chosen ? Theme.mint : hover.hovered ? Theme.ink : Theme.ink
-                        }
-                        Rectangle {
-                            visible: thumb.chosen
-                            anchors.right: frame.right
-                            anchors.rightMargin: Theme.s2
-                            anchors.top: frame.top
-                            anchors.topMargin: Theme.s2
-                            width: 22
-                            height: 22
-                            radius: Theme.rPill
-                            color: Theme.mint
-                            Image {
-                                anchors.centerIn: parent
-                                width: 13
-                                height: 13
-                                sourceSize: Qt.size(26, 26)
-                                source: "qrc:/icons/check.svg"
-                            }
-                        }
-                        Ink {
-                            anchors.top: frame.bottom
-                            anchors.topMargin: 7
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            text: thumb.modelData
-                            font.pixelSize: Theme.smallPx + 1
-                            font.bold: thumb.chosen
-                            color: thumb.chosen ? Theme.mint : Theme.ink
-                            elide: Text.ElideNone
-                            wrapMode: Text.NoWrap
-                        }
-                        HoverHandler {
-                            id: hover
-                            cursorShape: Qt.PointingHandCursor
-                        }
-                        TapHandler {
-                            onTapped: prefs.kind = thumb.index
-                        }
-                        Keys.onSpacePressed: prefs.kind = thumb.index
-                        Keys.onReturnPressed: prefs.kind = thumb.index
+                        id: frame
+                        width: parent.width
+                        height: Math.round(width * 0.62)
+                        layer.enabled: true
+                        layer.effect: MultiEffect { maskEnabled: true; maskSource: cutout; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+                        Rectangle { id: cutout; anchors.fill: parent; radius: Theme.rButton; visible: false; layer.enabled: true }
+                        Field { anchors.fill: parent; kind: thumb.index; animated: false; phase: thumb.drift; pitch: Math.max(3, Math.round(3 * dpr)) }
                     }
+                    Rectangle {
+                        anchors.fill: frame
+                        anchors.margins: -Theme.s1
+                        radius: Theme.rButton + Theme.s1
+                        color: Theme.clear
+                        border.width: thumb.chosen || thumb.activeFocus ? 2 : over.hovered ? 1 : 0
+                        border.color: thumb.activeFocus ? Theme.ink : thumb.chosen ? Theme.mint : Theme.edgeStrong
+                    }
+                    Ink {
+                        anchors.top: frame.bottom
+                        anchors.topMargin: Theme.s2
+                        width: parent.width
+                        text: thumb.modelData
+                        font.bold: thumb.chosen
+                        color: thumb.chosen ? Theme.mint : over.hovered ? Theme.ink : Theme.muted
+                    }
+                    HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: prefs.kind = thumb.index }
                 }
             }
         }
     }
-
     Component {
-        id: motionPage
-        Column {
-            width: viewport.width - Theme.s3
-            spacing: Theme.s6
+        id: motion
+        Pair {
+            id: moves
             Column {
-                width: parent.width
+                width: moves.cell
+                spacing: Theme.s6
+                Setting {
+                    title: "Animate background"
+                    hint: "Scenes drift and answer the music."
+                    Toggle { checked: prefs.animateBackground && !prefs.reduce; enabled: !prefs.reduce; opacity: enabled ? 1 : 0.45; hint: "Animate background"; onToggled: prefs.animateBackground = !prefs.animateBackground }
+                }
+                Setting {
+                    title: "Reduce motion"
+                    hint: "Holds scenes still and swaps movement for short fades."
+                    Toggle { checked: prefs.reduce; hint: "Reduce motion"; onToggled: prefs.reduce = !prefs.reduce }
+                }
+            }
+            Column {
+                width: moves.cell
                 spacing: Theme.s4
-                RowLayout {
-                    width: parent.width
-                    spacing: Theme.s4
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        Ink {
-                            text: "Reduce motion"
-                            font.bold: true
-                            Layout.fillWidth: true
-                        }
-                        Ink {
-                            text: "Still backgrounds, short fades and no page shifts."
-                            color: Theme.muted
-                            font.pixelSize: Theme.smallPx
-                            wrapMode: Text.Wrap
-                            elide: Text.ElideNone
-                            Layout.fillWidth: true
-                        }
-                    }
-                    Toggle {
-                        checked: prefs.reduce
-                        hint: "Reduce Motion"
-                        onToggled: prefs.reduce = !prefs.reduce
-                    }
+                SliderSetting {
+                    title: "Scene speed"
+                    hint: "Motion pauses while Nitrogen is hidden or minimized."
+                    enabled: !prefs.reduce
+                    opacity: enabled ? 1 : 0.45
+                    from: 0.25
+                    to: 3
+                    stepSize: 0.05
+                    value: prefs.speed
+                    defaultValue: 1
+                    display: value.toFixed(2) + "×"
+                    onMoved: value => prefs.speed = value
+                    onResetRequested: prefs.speed = 1
                 }
-                RowLayout {
-                    width: parent.width
-                    spacing: Theme.s4
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        Ink {
-                            text: "Animate background"
-                            font.bold: true
-                            Layout.fillWidth: true
-                        }
-                        Ink {
-                            text: "Slow drift, rays and orbiting light."
-                            color: Theme.muted
-                            font.pixelSize: Theme.smallPx
-                            wrapMode: Text.Wrap
-                            elide: Text.ElideNone
-                            Layout.fillWidth: true
-                        }
-                    }
-                    Toggle {
-                        checked: prefs.animateBackground && !prefs.reduce
-                        enabled: !prefs.reduce
-                        opacity: enabled ? 1 : 0.45
-                        hint: "Animate background"
-                        onToggled: prefs.animateBackground = !prefs.animateBackground
-                    }
-                }
-            }
-            SliderSetting {
-                title: "Animation speed"
-                hint: "Pace of scene drift, ripples and pulses."
-                enabled: !prefs.reduce
-                opacity: enabled ? 1 : 0.45
-                from: 0.25
-                to: 3
-                stepSize: 0.05
-                value: prefs.speed
-                defaultValue: 1
-                display: value.toFixed(2) + "×"
-                onMoved: value => prefs.speed = value
-                onResetRequested: prefs.speed = 1
-            }
-            Ink {
-                width: parent.width
-                text: "Motion pauses while Nitrogen is hidden or minimized."
-                color: Theme.muted
-                font.pixelSize: Theme.smallPx
-                wrapMode: Text.Wrap
-                elide: Text.ElideNone
             }
         }
     }
-
     Component {
-        id: playbackPage
-        Column {
-            width: viewport.width - Theme.s3
-            spacing: Theme.s6
-            SliderSetting {
-                title: "Volume"
-                hint: "Level used by playback and the transport slider."
-                from: 0
-                to: 1
-                stepSize: 0.01
-                value: win.now ? (win.playback.volume ?? prefs.volume) : prefs.volume
-                defaultValue: 0.6
-                display: Math.round(value * 100) + "%"
-                onMoved: value => {
-                    prefs.volume = value;
-                    win.send("volume", value);
-                }
-                onResetRequested: {
-                    prefs.volume = 0.6;
-                    win.send("volume", 0.6);
+        id: playback
+        Pair {
+            id: sound
+            Column {
+                width: sound.cell
+                spacing: Theme.s6
+                SliderSetting {
+                    title: "Volume"
+                    hint: "Nitrogen opens at this level."
+                    from: 0
+                    to: 1
+                    stepSize: 0.01
+                    value: win.now ? (win.playback.volume ?? prefs.volume) : prefs.volume
+                    defaultValue: 0.6
+                    display: Math.round(value * 100) + "%"
+                    onMoved: value => { prefs.volume = value; win.send("volume", value) }
+                    onResetRequested: { prefs.volume = 0.6; win.send("volume", 0.6) }
                 }
             }
-            SliderSetting {
-                title: "Volume step"
-                hint: "How far the Up and Down keys change the volume."
-                from: 0.05
-                to: 0.25
-                stepSize: 0.05
-                value: prefs.volumeStep
-                defaultValue: 0.05
-                display: Math.round(value * 100) + "%"
-                onMoved: value => prefs.volumeStep = value
-                onResetRequested: prefs.volumeStep = 0.05
-            }
-            RowLayout {
-                width: parent.width
-                spacing: Theme.s4
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    Ink {
-                        text: "Seek step"
-                        font.bold: true
-                        Layout.fillWidth: true
-                    }
-                    Ink {
-                        text: "Distance moved by the Left and Right keys."
-                        color: Theme.muted
-                        font.pixelSize: Theme.smallPx
-                        wrapMode: Text.Wrap
-                        elide: Text.ElideNone
-                        Layout.fillWidth: true
-                    }
+            Column {
+                width: sound.cell
+                spacing: Theme.s6
+                SliderSetting {
+                    title: "Volume step"
+                    hint: "Change made by the Up and Down keys."
+                    from: 0.05
+                    to: 0.25
+                    stepSize: 0.05
+                    value: prefs.volumeStep
+                    defaultValue: 0.05
+                    display: Math.round(value * 100) + "%"
+                    onMoved: value => prefs.volumeStep = value
+                    onResetRequested: prefs.volumeStep = 0.05
                 }
-                Segments {
-                    options: ["5 s", "10 s", "15 s"]
-                    current: Math.max(0, [5, 10, 15].indexOf(prefs.seekStep))
-                    onPicked: index => prefs.seekStep = [5, 10, 15][index]
+                Setting {
+                    title: "Seek step"
+                    hint: "Jump made by the Left and Right keys."
+                    Segments { cell: 64; options: ["5 s", "10 s", "15 s"]; current: Math.max(0, [5, 10, 15].indexOf(prefs.seekStep)); onPicked: index => prefs.seekStep = [5, 10, 15][index] }
                 }
-            }
-            Ink {
-                width: parent.width
-                text: "Playback preferences stay on this device and apply to keyboard and transport controls."
-                color: Theme.muted
-                font.pixelSize: Theme.smallPx
-                wrapMode: Text.Wrap
-                elide: Text.ElideNone
             }
         }
     }

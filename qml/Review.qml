@@ -70,14 +70,51 @@ Item {
         }
         probeStep++
     }
+    function find(item, test) {
+        if (!item) return null
+        if (test(item)) return item
+        for (const child of item.children || []) {
+            const hit = find(child, test)
+            if (hit) return hit
+        }
+        return null
+    }
+    // Moves each settings slider one step through its own signal, then reads back what the app stored.
+    property var moves: []
+    function moveSliders() {
+        moves = []
+        find(win.screenItem, i => {
+            if (i.reading !== undefined && i.stepSize !== undefined && i.visible) moves.push({ bar: i, before: i.reading })
+            return false
+        })
+        for (const m of moves) {
+            m.wanted = m.before + (m.before + m.bar.stepSize > m.bar.to + 0.0001 ? -1 : 1) * m.bar.stepSize
+            m.bar.value = m.wanted
+            m.bar.moved()
+        }
+    }
+    function checkSliders() {
+        const good = moves.length > 0 && moves.every(m => Math.abs(m.bar.reading - m.wanted) < 0.006)
+        for (const m of moves) {
+            m.bar.value = m.before
+            m.bar.moved()
+        }
+        backend.report((good ? "PASS " : "FAIL ") + scene + " moved " + moves.length + " sliders" + (win.now ? " with a song loaded" : ""))
+    }
+    function firstRun() {
+        win.held = true
+        win.library = { likes: [], albums: [], lists: [], recent: [] }
+        win.feed = { busy: false, failed: scene === "FirstOffline", picks: [], gems: [] }
+    }
     function route() {
         win.width = Number(size.split("x")[0])
         win.height = Number(size.split("x")[1])
         const album = win.library.albums.find(a => a.all.length > 1)
         const p = scene
+        win.held = false
         prefs.reduce = p === "Reduced" || p === "SettingsReduced"
         const nowScenes = ["Now", "Gap", "Manual", "Focus", "Quiet"]
-        const mockScenes = ["MockNow", "MockGap", "MockManual", "MockFocus", "MockQuiet"]
+        const mockScenes = ["PaceNow", "MockMini", "MockNow", "MockGap", "MockManual", "MockFocus", "MockQuiet"]
         if (mockScenes.includes(p)) {
             win.go("Now")
             win.focusMode = p === "MockFocus" || p === "MockQuiet"
@@ -111,8 +148,17 @@ Item {
             if (!album) return false
             win.openAlbum(album, null)
             win.expanded = p !== "Album"
+        } else if (p === "FirstHome" || p === "FirstOffline" || p === "FirstLibrary") {
+            firstRun()
+            prefs.libView = "grid"
+            prefs.libFilter = "all"
+            win.go(p === "FirstLibrary" ? "Library" : "Home")
+        } else if (p === "EmptyPlaylist") {
+            firstRun()
+            win.library = { likes: [], albums: [], lists: [{ name: "Late drive", tracks: [], songs: [] }], recent: [] }
+            win.openPlaylist(0)
         } else if (p === "Playlist") win.openPlaylist(0)
-        else if (p === "List" || p === "Liked" || p === "Library") {
+        else if (p === "List" || p === "Liked" || p === "Library" || p === "FlightAlbum" || p === "FlightNow" || p === "PageTurn") {
             prefs.libView = p === "List" ? "list" : "grid"
             prefs.libFilter = p === "Liked" ? "liked" : "all"
             win.go("Library")
@@ -125,12 +171,12 @@ Item {
         else if (p === "Bottom" || p === "Light") {
             if (p === "Light") prefs.tint = Theme.swatches[Theme.swatches.length - 1]
             win.go("Settings")
-        } else if (p === "Settings" || p === "SettingsBackground" || p === "SettingsMotion" || p === "SettingsPlayback" || p === "SettingsGalleryBottom" || p === "SettingsReduced") {
+        } else if (p === "Settings" || p === "SettingsBackground" || p === "SettingsMotion" || p === "SettingsPlayback" || p === "SettingsGalleryBottom" || p === "SettingsReduced" || p === "Picker") {
             if (p === "SettingsBackground" || p === "SettingsGalleryBottom") prefs.tint = Theme.blue
             win.go("Settings")
             const tab = p === "SettingsBackground" || p === "SettingsGalleryBottom" ? 1 : p === "SettingsMotion" || p === "SettingsReduced" ? 2 : p === "SettingsPlayback" ? 3 : 0
             Qt.callLater(() => { if (win.page === "Settings" && win.screenItem) win.screenItem.tab = tab; })
-        } else if (p === "Genres" || p === "Recent" || p === "Shelves" || p === "Reduced" || p === "AlbDrop" || p === "HeartBurst" || p === "HoverLight") win.go("Home")
+        } else if (p === "Genres" || p === "Recent" || p === "Shelves" || p === "Reduced" || p === "AlbDrop" || p === "HeartBurst" || p === "HoverLight" || p === "PaceHome" || p === "Dialog") win.go("Home")
         else if (p === "Artist") win.artistPage("Daft Punk", "Daft Punk")
         else if (win.names.includes(p)) {
             prefs.kind = win.names.indexOf(p)
@@ -167,7 +213,54 @@ Item {
             DotBurst { id: burstDemo }
         }
     }
+    // Every scene at once, at the density of a full window.
+    Rectangle {
+        parent: win.contentItem
+        anchors.fill: parent
+        z: 801
+        visible: review.scene.startsWith("Wall")
+        color: "black"
+        Grid {
+            columns: 3
+            Repeater {
+                model: review.scene === "WallB" ? 6 : 9
+                Field { required property int index; width: win.width / 3; height: win.height / 3; kind: index + (review.scene === "WallB" ? 9 : 0); animated: false; phase: 40; pitch: 3; light: 1; tint: review.scene === "WallIce" ? "#EDF5FC" : Theme.blue }
+            }
+        }
+    }
     property alias burst: burstDemo
+    // Saves consecutive frames of one transition, named by elapsed time.
+    FrameAnimation {
+        id: strip
+        property int shots: 0
+        property real since: 0
+        onRunningChanged: if (running) { shots = 0; since = Date.now() }
+        onTriggered: {
+            const at = Date.now() - since
+            if (at < shots * 55) return
+            win.shot(review.scene + "-" + String(shots).padStart(2, "0") + "-" + at + "ms")
+            if (++shots === 12) stop()
+        }
+    }
+    // Times real frames while a scene scrolls or plays.
+    FrameAnimation {
+        id: pace
+        property int count: 0
+        property int late: 0
+        property real worst: 0
+        property real spent: 0
+        property bool scroll: false
+        onRunningChanged: if (running) { count = late = 0; worst = spent = 0 }
+        onTriggered: {
+            if (currentFrame < 12) return
+            count++
+            spent += frameTime
+            worst = Math.max(worst, frameTime)
+            if (frameTime > 0.025) late++
+            const view = scroll ? win.screenItem?.item?.view : null
+            if (view) view.contentY = (0.5 - 0.5 * Math.cos(spent * 0.9)) * Math.max(0, view.contentHeight - view.height)
+        }
+    }
     Timer {
         interval: 300
         repeat: true
@@ -191,37 +284,39 @@ Item {
             const page = win.screenItem
             if (p === "Home" && review.waits < 6) return
             if (p === "Home" && !win.recommendations.length && win.feed.busy && review.waits < 12) return
-            const constLines = (p === "MockNow" || p === "MockGap" || p === "MockManual" || p === "MockFocus" || p === "MockQuiet") ? [
-                { time: 1000, text: "Like the legend of the phoenix, huh" },
-                { time: 8000, text: "Our ends were beginnings" },
-                { time: 15000, text: "What keeps the planet spinning? Ah" },
-                { time: 22000, text: "The force from the beginning" },
-                { time: 28000, text: "Look" },
-                { time: 34000, text: "We've come too far" },
-                { time: 42000, text: "To give up who we are" },
-                { time: 50000, text: "So let's raise the bar" },
-                { time: 55000, text: "And our cups to the stars" },
-                { time: 62000, text: "She's all night 'til the sun" },
-                { time: 68000, text: "I'm up all night to get some" },
-                { time: 74000, text: "She's up all night for good fun" }
+            const constLines = (p === "PaceNow" || p === "MockMini" || p === "MockNow" || p === "MockGap" || p === "MockManual" || p === "MockFocus" || p === "MockQuiet") ? [
+                { time: 1, text: "Like the legend of the phoenix, huh" },
+                { time: 8, text: "Our ends were beginnings" },
+                { time: 15, text: "What keeps the planet spinning? Ah" },
+                { time: 22, text: "The force from the beginning" },
+                { time: 28, text: "Look" },
+                { time: 34, text: "We've come too far" },
+                { time: 42, text: "To give up who we are" },
+                { time: 50, text: "So let's raise the bar" },
+                { time: 55, text: "And our cups to the stars" },
+                { time: 62, text: "She's all night 'til the sun" },
+                { time: 68, text: "I'm up all night to get some" },
+                { time: 74, text: "She's up all night for good fun" }
             ] : null
             if (constLines) {
-                if (review.waits === 2) {
-                    const song = win.library.likes[0]
+                {
+                    win.held = true
+                    const song = win.library.likes.find(s => s.title.includes("Lucky")) || win.library.likes[0]
                     win.playback = {
                         song: song,
                         status: "Playing",
-                        position: p === "MockGap" ? 1200 : 54500,
-                        duration: song.duration || 370000,
+                        position: p === "MockGap" ? 1.2 : 51,
+                        duration: (song.duration || 370000) / 1000,
                         line: p === "MockGap" ? -1 : 6,
                         volume: 0.04,
                         index: 0,
                         spectrum: Array.from({ length: 32 }, (_, i) => 0.25 + 0.2 * Math.sin(i * 0.4))
                     }
-                    win.lyrics = { lines: constLines, message: "" }
+                    if (win.lyrics.lines?.length !== constLines.length) win.lyrics = { lines: constLines, message: "" }
                     if (!win.queue.length)
-                        win.queue = [song]
+                        win.queue = win.library.likes.slice(0, 12)
                 }
+                if (win.screenItem?.tab !== undefined) win.screenItem.tab = 0
                 if (review.waits < 5) return
                 if (p === "MockManual" && win.screenItem?.lyricView && !win.screenItem.lyricView.manual) {
                     win.screenItem.lyricView.manual = true
@@ -233,6 +328,30 @@ Item {
                 }
                 if (p === "MockQuiet" && !win.quiet && review.waits < 30)
                     return
+            }
+            if (p === "PaceHome" || p === "PaceNow") {
+                if (review.waits < 8) return
+                pace.scroll = p === "PaceHome"
+                pace.running = review.waits < 32
+                if (pace.running) return
+                backend.report("PASS " + p + " status=" + win.width + "x" + win.height + " " + (pace.count / pace.spent).toFixed(1) + " fps, worst " + (pace.worst * 1000).toFixed(1) + " ms, late " + pace.late + " of " + pace.count)
+            }
+            if (p === "FlightAlbum" || p === "FlightNow" || p === "PageTurn") {
+                if (review.waits < 8) return
+                if (review.waits === 8) {
+                    strip.start()
+                    if (p === "FlightAlbum") {
+                        const album = win.library.albums.find(a => a.all.length > 1)
+                        win.openAlbum(album, find(win.screenItem, i => i.loaded === true && i.width > 100 && i.url === album.songs[0].cover))
+                    } else if (p === "FlightNow") win.openNow(find(transport, i => i.url !== undefined && i.width > 40), 0)
+                    else win.go("Home")
+                }
+                if (strip.running || review.waits < 14) return
+                backend.report("PASS " + p + " flying=" + win.coverFlying)
+                review.ready = false
+                review.waits = 0
+                review.step++
+                return
             }
             const nowScene = p === "Now" || p === "Gap" || p === "Manual" || p === "Focus" || p === "Quiet"
             if (nowScene) {
@@ -290,6 +409,25 @@ Item {
                 if (review.waits < 4) return
             }
             if (p === "Recents" && review.waits < 4) return
+            if (p === "Settings" || p === "SettingsMotion" || p === "SettingsPlayback") {
+                if (review.waits === 3) moveSliders()
+                if (review.waits === 6) checkSliders()
+                if (review.waits < 8) return
+            }
+            if (p === "Dialog") {
+                if (review.waits === 3) win.edit("create")
+                if (review.waits < 6) return
+            }
+            if (p === "MockMini") {
+                win.miniOpen = true
+                if (review.waits < 8) return
+                backend.grab(mini, "Mini-" + review.size)
+                win.miniOpen = false
+            }
+            if (p === "Picker") {
+                if (review.waits === 3) find(win.screenItem, i => i.custom === true)?.choose()
+                if (review.waits < 6) return
+            }
             if (p === "Seed") {
                 // Fill the preview profile with real catalog tracks so dense layouts can be judged.
                 const found = win.recommendations.concat(win.gems, win.results.songs || []).filter(s => !!s.cover)

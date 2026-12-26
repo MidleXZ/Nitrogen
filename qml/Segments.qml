@@ -10,7 +10,7 @@ Rectangle {
     signal picked(int index)
     implicitHeight: Theme.control + Theme.s2
     implicitWidth: cell * options.length + Theme.s2
-    color: Theme.inset
+    color: Theme.raised
     radius: height / 2
     Rectangle {
         x: Theme.s1 + group.current * group.cell
@@ -34,6 +34,7 @@ Rectangle {
                 hint: group.icons ? modelData.label : text
                 pill: true
                 bare: true
+                chosenInk: Theme.ink
                 chosen: index === group.current
                 onClicked: group.picked(index)
             }

@@ -189,6 +189,7 @@ Item {
         spacing: Theme.s3
         RowLayout {
             Layout.fillWidth: true
+            Layout.rightMargin: Theme.s3
             spacing: Theme.s4
             Ink { text: "Library"; font.pixelSize: Theme.titlePx; font.bold: true; Layout.preferredHeight: Theme.titleLine }
             Ink {
@@ -202,6 +203,7 @@ Item {
         }
         RowLayout {
             Layout.fillWidth: true
+            Layout.rightMargin: Theme.s3
             spacing: Theme.s2
             Repeater {
                 model: root.chips
@@ -251,7 +253,7 @@ Item {
                     Component {
                         id: heading
                         RowLayout {
-                            height: chunk.index ? Theme.s16 : Theme.s12
+                            height: chunk.index ? Theme.s16 : Theme.s8
                             SectionTitle { text: chunk.modelData.heading }
                             Item { Layout.fillWidth: true }
                             Act { visible: chunk.modelData.type === "song" && chunk.modelData.count > 0; glyph: "arrow-right"; hint: "Open Liked Songs"; onClicked: win.go("Liked Songs") }
@@ -260,8 +262,10 @@ Item {
                     Component {
                         id: blank
                         StateMessage {
-                            height: Theme.s16
-                            message: chunk.modelData.type === "album" ? "Save a song with Alb to start your collection." : "Like a song to find it here."
+                            height: implicitHeight + Theme.s4
+                            art: chunk.modelData.type === "album" ? "disc-3" : "heart"
+                            title: chunk.modelData.type === "album" ? "No Alb's yet" : "No liked songs yet"
+                            message: chunk.modelData.type === "album" ? "Press Alb on a song to save its album here." : "Press the heart on a song to keep it here."
                             onTriggered: win.focusSearch()
                         }
                     }
@@ -269,7 +273,7 @@ Item {
                         id: gridRow
                         Row {
                             spacing: Theme.s4
-                            height: root.tile + (chunk.modelData.type === "album" ? 100 : 80)
+                            height: root.tile + (chunk.modelData.type === "album" ? 108 : 88)
                             Repeater {
                                 model: chunk.modelData.entries
                                 ReleaseCard {

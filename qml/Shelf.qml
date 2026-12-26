@@ -7,7 +7,7 @@ Column {
     property var items: []
     property bool albums: false
     property bool loading: false
-    spacing: Theme.s2
+    spacing: Theme.s1
     width: parent.width
     visible: items.length > 0 || loading
     readonly property int columns: Theme.columns(width)
@@ -49,7 +49,7 @@ Column {
         id: strip
         width: parent.width
         visible: count > 0
-        height: shelf.tile + (shelf.albums ? 100 : 72)
+        height: shelf.tile + (shelf.albums ? 108 : 76)
         model: shelf.items
         orientation: ListView.Horizontal
         boundsBehavior: Flickable.StopAtBounds

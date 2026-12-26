@@ -65,6 +65,8 @@ ColumnLayout {
         to: root.to
         stepSize: root.stepSize
         reading: root.value
-        onMoved: value => root.moved(value)
+        Layout.leftMargin: -Theme.s2
+        Layout.rightMargin: -Theme.s2
+        onMoved: root.moved(value)
     }
 }

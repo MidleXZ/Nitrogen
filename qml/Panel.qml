@@ -6,7 +6,7 @@ Item {
     id: panel
     property color color: Theme.glass
     property real borderRadius: Theme.rPanel
-    property color borderColor: Theme.clear
+    property color borderColor: Theme.rim
     property bool blurred: true
     property real blurAmount: 0.55
     property bool shadowed: true
@@ -42,6 +42,11 @@ Item {
             target: prefs
             function onTintChanged() { captured.refresh() }
             function onKindChanged() { captured.refresh() }
+        }
+        Connections {
+            target: win.backdrop
+            function onDimmerChanged() { captured.refresh() }
+            function onLightChanged() { captured.refresh() }
         }
         Connections {
             target: panel

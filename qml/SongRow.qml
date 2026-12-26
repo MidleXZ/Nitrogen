@@ -16,7 +16,12 @@ FocusScope {
     readonly property bool current: queued ? win.playback.index === position : win.now?.id === song.id
     readonly property bool playing: current && win.playback.status === "Playing"
     readonly property bool hot: pointer.hovered || activeFocus
-    implicitHeight: dense ? 56 : Theme.s16
+    // Album pages already name the artist, so a numbered row needs one line.
+    property string knownArtist
+    property bool marked: false
+    readonly property bool wide: width > 740
+    readonly property bool credit: !numbered || song.artist !== knownArtist
+    implicitHeight: numbered ? 52 : dense ? 56 : Theme.s16
     property bool keyControl: true
     activeFocusOnTab: true
     Accessible.role: Accessible.ListItem
@@ -87,7 +92,9 @@ FocusScope {
         anchors.rightMargin: Theme.s3
         spacing: Theme.s3
         Item {
-            Layout.preferredHeight: row.dense ? 40 : 44
+            // Saved tracks carry a lit dot in the margin of a full track list.
+            Rectangle { visible: row.marked; x: -2; anchors.verticalCenter: parent.verticalCenter; width: Theme.s1 + 1; height: width; radius: width / 2; color: Theme.mint }
+            Layout.preferredHeight: row.dense || row.numbered ? 40 : 44
             Layout.preferredWidth: height
             Art {
                 anchors.fill: parent
@@ -99,7 +106,7 @@ FocusScope {
                 anchors.centerIn: parent
                 visible: row.numbered && !row.hot && !row.current
                 numeric: true
-                color: Theme.muted
+                color: row.marked ? Theme.mint : Theme.muted
                 text: String(row.position + 1).padStart(2, "0")
             }
             Act {
@@ -113,7 +120,8 @@ FocusScope {
         NowBars { active: row.current; playing: row.playing }
         Column {
             Layout.fillWidth: true
-            spacing: Theme.s1
+            Layout.preferredWidth: 580
+            spacing: 2
             Ink {
                 width: parent.width
                 text: row.song.title
@@ -122,17 +130,20 @@ FocusScope {
                 color: row.current ? Theme.mint : row.quiet && !row.hot ? Theme.muted : Theme.ink
             }
             Ink {
-                width: parent.width
+                visible: !row.numbered || (row.credit && !row.wide)
+                width: Math.min(implicitWidth, parent.width)
                 text: row.song.artist
-                color: Theme.muted
-                font.pixelSize: Theme.smallPx
+                color: artistHover.hovered ? Theme.ink : Theme.muted
+                font.pixelSize: Theme.smallPx + 1
                 TapHandler { onTapped: win.artistPage(row.song.artist, row.song.artist) }
+                HoverHandler { id: artistHover; cursorShape: Qt.PointingHandCursor }
             }
         }
         Ink {
-            Layout.preferredWidth: Math.min(340, row.width * 0.24)
-            visible: row.width > 740 && !row.numbered
-            text: row.song.album || ""
+            Layout.fillWidth: true
+            Layout.preferredWidth: 420
+            visible: row.wide
+            text: row.numbered ? (row.credit ? row.song.artist : "") : row.song.album || ""
             color: Theme.muted
         }
         Row {

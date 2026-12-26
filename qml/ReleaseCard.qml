@@ -22,7 +22,7 @@ FocusScope {
     readonly property real round: artist ? width / 2 : Theme.rCard
     signal opened()
     signal play()
-    implicitHeight: width + (stacked ? Theme.s4 : Theme.s2) + (detail ? 80 : 60)
+    implicitHeight: width + (stacked ? Theme.s6 : Theme.s2) + (detail ? 80 : 60)
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: title + ", " + subtitle
@@ -48,7 +48,7 @@ FocusScope {
         id: coverBox
         width: parent.width
         height: width
-        y: (card.stacked ? Theme.s4 : Theme.s2) - (card.hot && win.moving ? Theme.s1 : 0)
+        y: (card.stacked ? Theme.s6 : Theme.s2) - (card.hot && win.moving ? Theme.s1 : 0)
         Behavior on y { enabled: win.moving; NumberAnimation { duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.OutCubic } }
         RectangularShadow {
             anchors.fill: parent
@@ -59,17 +59,34 @@ FocusScope {
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: win.shortMs } }
         }
+        // Dots light up around the sleeve near the pointer, never on it.
+        HoverLight {
+            anchors.fill: parent
+            anchors.margins: -Theme.s4
+            corner: card.round + Theme.s4
+            strength: 0.85
+            reach: Theme.s16 * 2 * Screen.devicePixelRatio
+            visible: opacity > 0.01
+            opacity: hover.hovered ? 1 : 0
+            pointer: Qt.vector2d((hover.point.position.x + Theme.s4) / Math.max(1, width), (hover.point.position.y - coverBox.y + Theme.s4) / Math.max(1, height))
+            Behavior on opacity { NumberAnimation { duration: win.shortMs } }
+        }
+        // Two sleeves fan out behind an album.
         Repeater {
             model: card.stacked ? 2 : 0
             Rectangle {
                 required property int index
-                x: (2 - index) * Theme.s2
-                y: -(2 - index) * Theme.s1
-                width: parent.width - 2 * x
-                height: parent.height / 2
+                readonly property real side: index ? 1 : -1
+                width: parent.width - Theme.s6
+                height: width
+                x: Theme.s3 + side * 3
                 radius: Theme.rCard
-                color: index ? Theme.selectedSolid : Theme.raisedSolid
-                border.color: Theme.edge
+                antialiasing: true
+                color: index ? Theme.selectedSolid : Theme.stackLow
+                transformOrigin: Item.Bottom
+                rotation: side * (card.hot ? 4.6 : 2.6)
+                y: (index ? -Theme.s2 : -Theme.s3) - (card.hot ? Theme.s1 : 0)
+                Behavior on rotation { enabled: win.moving; SpringAnimation { spring: Theme.spring; damping: Theme.damping; epsilon: 0.01 } }
             }
         }
         Art {
@@ -109,19 +126,11 @@ FocusScope {
             Behavior on opacity { NumberAnimation { duration: win.shortMs } }
         }
     }
-    Matrix {
-        visible: card.hot
-        anchors.top: coverBox.bottom
-        width: parent.width
-        height: Theme.s2
-        mode: 3
-        pointer: Qt.vector2d(hover.point.position.x / width, 0.5)
-    }
     Column {
         width: parent.width
         anchors.top: coverBox.bottom
-        anchors.topMargin: Theme.s2
-        spacing: 1
+        anchors.topMargin: Theme.s3
+        spacing: 2
         Ink { width: parent.width; text: card.title; font.bold: true; font.pixelSize: Theme.cardPx }
         Ink { width: parent.width; text: card.subtitle; color: Theme.muted }
         Ink { width: parent.width; visible: !!text; text: card.detail; color: Theme.muted; numeric: true; font.pixelSize: Theme.smallPx }

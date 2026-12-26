@@ -28,6 +28,8 @@ ApplicationWindow {
     readonly property int pageMs: prefs.reduce ? 0 : Theme.pageMs
     readonly property int slowMs: prefs.reduce ? 0 : Theme.slowMs
     readonly property bool moving: !prefs.reduce && visible && visibility !== Window.Minimized && visibility !== Window.Hidden
+    // One dot lattice, in device pixels, for scenes, cover echoes and hover light.
+    readonly property int pitch: Math.max(4, Math.round((prefs.dots + 2) * Screen.devicePixelRatio))
     readonly property int gap: width >= 1800 ? Theme.s12 : width >= 1200 ? Theme.s8 : Theme.s4
     readonly property int pad: Theme.s4
     readonly property var names: ["Sunrise", "Horizon", "Beam", "Band", "Sun", "Aurora", "Tide", "Dunes", "Orbit", "Ripple", "Constellation", "Rain", "Ridgeline", "Nebula", "Bloom"]
@@ -55,6 +57,7 @@ ApplicationWindow {
     property var artist: ({})
     readonly property real playerBottom: frame.y + transport.y + transport.height
     property Item backdrop: field
+    readonly property real bodyTop: body.start
     readonly property Item screenItem: screen.item
     readonly property real screenOpacity: screen.opacity
     readonly property real screenShift: shift.x
@@ -181,8 +184,6 @@ ApplicationWindow {
         albDropTo = Qt.point(r.x, r.y);
         albDropAnim.start();
     }
-    property color coverTone: Theme.mint
-    property color coverDeep: Theme.blueDeep
     property var playlist: library.lists[listIndex] || null
     property var selectedTrack: null
     property string mode
@@ -194,11 +195,6 @@ ApplicationWindow {
     Behavior on accent {
         ColorAnimation {
             duration: win.moving ? 420 : 0
-        }
-    }
-    Behavior on coverTone {
-        ColorAnimation {
-            duration: win.moving ? 480 : 0
         }
     }
     property var owned: [...library.likes, ...library.recent, ...library.albums.reduce((r, a) => r.concat(a.songs), []), ...library.lists.reduce((r, a) => r.concat(a.songs), [])]
@@ -578,8 +574,11 @@ ApplicationWindow {
         });
         dialog.close();
     }
+    // The review driver sets this to hold one playback state for repeatable captures.
+    property bool held: false
     Connections {
         target: backend
+        enabled: !win.held
         function onChanged(patch) {
             for (const k in patch) {
                 if (k === "state")
@@ -678,11 +677,8 @@ ApplicationWindow {
         kind: prefs.kind
         tint: prefs.tint
         animated: prefs.animateBackground && win.moving
-    }
-    Rectangle {
-        id: shade
-        anchors.fill: parent
-        color: Theme.sceneShade
+        // Scenes step back wherever a cover already lights the page.
+        light: win.quiet ? 0.5 : win.page === "Library" ? 0.30 : win.page === "Settings" ? 0.13 : win.page === "Now" && !win.now ? 0.30 : 0.16
     }
     TitleBar {
         id: titlebar
@@ -836,6 +832,7 @@ ApplicationWindow {
         width: parent.width - 2 * win.gap
         Transport {
             id: transport
+            z: 3
             opacity: win.quiet ? 0 : 1
             enabled: !win.quiet
             Behavior on opacity { NumberAnimation { duration: win.moving ? Theme.transitionMs : 0 } }
@@ -846,6 +843,7 @@ ApplicationWindow {
         }
         Panel {
             id: rail
+            z: 3
             opacity: win.quiet ? 0 : 1
             enabled: !win.quiet
             Behavior on opacity { NumberAnimation { duration: win.moving ? Theme.transitionMs : 0 } }
@@ -910,6 +908,8 @@ ApplicationWindow {
         }
         Item {
             id: body
+            // Where page content starts, in window coordinates. Cover echoes bleed from here.
+            readonly property real start: frame.y + y
             anchors.left: parent.left
             anchors.right: rail.left
             anchors.rightMargin: win.gap
@@ -956,6 +956,15 @@ ApplicationWindow {
         anchors.centerIn: parent
         width: 420
         padding: Theme.s6
+        Overlay.modal: Rectangle {
+            color: Theme.scrim
+            Behavior on opacity { NumberAnimation { duration: win.shortMs } }
+        }
+        enter: Transition {
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: win.shortMs }
+            NumberAnimation { property: "scale"; from: win.moving ? 0.96 : 1; to: 1; duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.OutCubic }
+        }
+        exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: win.shortMs } }
         background: Panel {
             color: Theme.overlay
             borderColor: Theme.edge
@@ -1026,14 +1035,17 @@ ApplicationWindow {
                 }
             }
             Row {
+                anchors.right: parent.right
                 spacing: Theme.s2
                 Act {
                     text: "Cancel"
+                    pill: true
                     onClicked: dialog.close()
                 }
                 Act {
                     text: win.mode === "add" ? "New playlist" : win.mode === "delete" ? "Delete playlist" : "Save"
                     primary: true
+                    pill: true
                     enabled: win.mode === "add" || win.mode === "delete" || input.text.trim().length > 0
                     onClicked: win.mode === "add" ? win.edit("createWithSong") : win.submit()
                 }

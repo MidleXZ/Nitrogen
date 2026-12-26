@@ -1,18 +1,61 @@
 import QtQuick
 
-ShaderEffect {
+// A scene drawn once per dot at low resolution, then passed through the shared lattice.
+Item {
+    id: field
     property int kind: 0
     property bool animated: true
     property color tint: prefs.tint
-    Behavior on tint {
-        ColorAnimation {
-            duration: win.moving ? 500 : 0
-        }
-    }
-    property real phase: animated ? win.clock : 3.1 + kind * 0.2
+    property real light: 1
     property real strength: prefs.strength
-    property real dots: prefs.dots
+    property real pitch: win.pitch
+    property real phase: animated ? win.clock : 21 + kind * 3
     property real sound: animated && win.moving ? win.energy : 0
-    property vector2d resolution: Qt.vector2d(width, height)
-    fragmentShader: "qrc:/shaders/field.frag.qsb"
+    property int shown: kind
+    property real dimmer: 1
+    readonly property real dpr: Screen.devicePixelRatio
+    readonly property vector2d pixels: Qt.vector2d(Math.max(1, Math.round(width * dpr)), Math.max(1, Math.round(height * dpr)))
+    readonly property vector2d cells: Qt.vector2d(Math.ceil(pixels.x / pitch), Math.ceil(pixels.y / pitch))
+    Behavior on tint { ColorAnimation { duration: win.moving ? Theme.pageMs : 0 } }
+    Behavior on light { NumberAnimation { duration: win.moving ? Theme.pageMs : 0; easing.type: Easing.OutCubic } }
+    // The light goes down, the scene changes, and the light comes back up.
+    onKindChanged: {
+        if (animated && win.moving && visible) swap.restart()
+        else { swap.stop(); shown = kind; dimmer = 1 }
+    }
+    SequentialAnimation {
+        id: swap
+        NumberAnimation { target: field; property: "dimmer"; to: 0; duration: Theme.transitionMs; easing.type: Easing.InQuad }
+        ScriptAction { script: field.shown = field.kind }
+        NumberAnimation { target: field; property: "dimmer"; to: 1; duration: Theme.pageMs; easing.type: Easing.OutQuad }
+    }
+    ShaderEffect {
+        id: scene
+        visible: false
+        blending: false
+        width: field.cells.x
+        height: field.cells.y
+        layer.enabled: true
+        layer.smooth: true
+        layer.textureSize: Qt.size(field.cells.x, field.cells.y)
+        property vector2d grid: field.cells
+        property real phase: field.phase
+        property real sound: field.sound
+        property int kind: field.shown
+        fragmentShader: "qrc:/shaders/scene.frag.qsb"
+    }
+    ShaderEffect {
+        anchors.fill: parent
+        property var source: scene
+        property vector2d resolution: field.pixels
+        property vector2d grid: field.cells
+        property real pitch: field.pitch
+        property color tint: field.tint
+        property color mint: Theme.mint
+        property color base: Theme.base
+        property color night: Theme.night
+        property real strength: field.strength
+        property real light: field.light * field.dimmer
+        fragmentShader: "qrc:/shaders/field.frag.qsb"
+    }
 }

@@ -6,7 +6,7 @@ Item {
     property bool likes: false
     property var songs: []
     property real rounding: width > 88 ? Theme.rCard : Theme.rSmall
-    readonly property var covers: songs.filter(s => !!s.cover).slice(0, 4).map(s => s.cover)
+    readonly property var covers: (songs || []).filter(s => !!s.cover).slice(0, 4).map(s => s.cover)
     layer.enabled: true
     layer.effect: MultiEffect {
         maskEnabled: true
@@ -24,23 +24,42 @@ Item {
         }
         Matrix { anchors.fill: parent; mode: 2; visible: collection.likes; blue: Theme.ink }
     }
+    // An empty playlist gets a picture of its own.
+    Rectangle {
+        anchors.fill: parent
+        visible: !collection.likes && !collection.covers.length
+        color: Theme.night
+        DotGlyph { anchors.fill: parent; glyph: "list-music"; inset: 0.24 }
+    }
     Grid {
-        visible: !collection.likes
+        visible: !collection.likes && collection.covers.length > 0
         columns: 2
         Repeater {
-            model: collection.likes ? 0 : 4
+            model: collection.likes || !collection.covers.length ? 0 : 4
             Item {
                 required property int index
                 width: Math.ceil(collection.width / 2)
                 height: width
+                readonly property bool full: index < collection.covers.length
+                Rectangle { anchors.fill: parent; color: (parent.index + (parent.index > 1 ? 1 : 0)) % 2 ? Theme.surface : Theme.night }
                 Image {
                     anchors.fill: parent
-                    source: collection.covers[index] || ""
+                    visible: parent.full
+                    source: collection.covers[parent.index] || ""
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
-                    sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
+                    sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
                 }
-                Field { anchors.fill: parent; visible: !collection.covers[index]; kind: 3 + index; animated: false }
+                // Short lists finish the mosaic with their own covers seen in dots.
+                Echo {
+                    anchors.fill: parent
+                    visible: !parent.full
+                    url: visible ? collection.covers[parent.index % collection.covers.length] : ""
+                    shape: 2
+                    pitch: Math.max(3, Math.round(width * dpr / 22))
+                    phase: 0
+                    sound: 0
+                }
             }
         }
     }

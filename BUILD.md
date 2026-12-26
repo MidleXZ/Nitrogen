@@ -22,6 +22,8 @@ With the application running, exercise search, playback and queue operations. Sa
 
 For a focused playback regression check, run the executable with `--capture --check-follow` after the full walkthrough has saved a verified album in the preview profile. This checks the current line against the track timestamps and measures its offset from the center on both lyric screens. See `captures/report.txt` for the results.
 
+To capture chosen screens, pass scene names and window sizes, such as `--capture --profile=1 --review=Home,Album,VerifyAlb --sizes=1000x700,1920x1080`. A number after `--profile` keeps parallel runs apart. Scene names are in [Review.qml](qml/Review.qml). `VerifyAlb` checks saving, expanding and removing a real album song. `PaceHome` and `PaceNow` report frame timing.
+
 ## Packages
 
 `.github/workflows/build-check.yml` checks raw builds on pushes and pull requests. `.github/workflows/build.yml` builds installers on pushes, pull requests and manual runs, and uploads them as workflow artifacts:

@@ -7,8 +7,6 @@ layout(std140,binding=0) uniform buf {
     vec4 blue;
     vec4 mint;
     vec2 resolution;
-    vec2 pointer;
-    float phase;
     float pitch;
     float radius;
     int mode;
@@ -25,7 +23,6 @@ void main() {
     vec2 p=cell/resolution;
     float d=length(px-cell)/pitch;
     float order=b8(px);
-    float t=phase*.36;
     float a=0.;
     vec3 c=mint.rgb;
     if(mode==1){
@@ -37,21 +34,17 @@ void main() {
         float heart=1.-smoothstep(.69,.74,length(v));
         c=mix(blue.rgb,mint.rgb,.18+.75*p.x);
         a=(.15+.85*heart)*(1.-smoothstep(.19+.20*heart,.25+.2*heart,d));
-    } else if(mode==3){
-        a=exp(-length((p-pointer)*resolution)/65.)*(1.-smoothstep(.13,.28,d))*.7;
-    } else {
-        float x=p.x;
-        float w=.5+.23*sin(x*6.4+t)+.065*sin(x*12.-t);
-        float u=p.y-w;
-        float f=exp(-abs(u)*6.);
-        float g=exp(-abs(p.y-.46-.18*cos(7.*x-t*.65))*9.);
-        float flow=.5+.5*cos(22.*u+3.*sin(x*8.+t));
-        float echo=exp(-abs(p.y-.56-.26*sin(x*5.5+t+.8))*23.);
-        float power=clamp(f*(.62+.62*flow)+.62*g+.65*echo,0.,1.);
-        a=(.065*power+(.2+.8*power)*(1.-smoothstep(.37*power,.37*power+.13,d)));
-        a*=smoothstep(.03,.28,x)*(1.-smoothstep(.83,1.,x))*smoothstep(0.,.16,p.y)*(1.-smoothstep(.84,1.,p.y));
-        c=mix(blue.rgb,mint.rgb,clamp(x*1.15+.2*sin(x*7.+u*4.+t),0.,1.));
-        a*=.86+.14*order;
+    } else if(mode==4){
+        // A record drawn in dots, for tracks without a cover.
+        vec2 v=(p-.5)*2.;
+        float r=length(v),groove=.5+.5*cos(r*34.);
+        float shine=pow(abs(cos(atan(v.y,v.x)*1.-.75)),7.);
+        float disc=1.-smoothstep(.80,.86,r);
+        float label=1.-smoothstep(.25,.30,r);
+        float power=disc*mix(.16+.14*groove+.62*shine*(.6+.4*groove),.92,label)*smoothstep(.05,.09,r);
+        c=mix(blue.rgb,mint.rgb,clamp(label*.9+shine*.6,0.,1.));
+        float s=.47*sqrt(power);
+        a=(1.-smoothstep(s-.09,s+.09,d))*smoothstep(.02,.08,power)*(.35+.65*power);
     }
     vec2 delta=abs(px-resolution*.5)-resolution*.5+radius;
     a*=1.-smoothstep(radius-.6,radius+.6,length(max(delta,vec2(0.))));

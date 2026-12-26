@@ -8,7 +8,11 @@ Item {
     property alias view: scroll
     readonly property real genreOffset: genres.y - Theme.s6
     readonly property real shelfOffset: picks.y - Theme.s6
-    readonly property var hero: win.recommendations.find(s => s.cover && s.title.length < 24) || win.recommendations.find(s => !!s.cover) || win.recommendations[0] || null
+    readonly property var pick: win.recommendations.find(s => s.cover && s.title.length < 24) || win.recommendations.find(s => !!s.cover) || null
+    // Without a recommendation, lead with the listener's own music.
+    readonly property var kept: win.library.recent.find(s => !!s.cover) || win.library.likes.find(s => !!s.cover) || null
+    readonly property var hero: pick || (win.feed.busy ? null : kept)
+    readonly property var quick: win.library.recent.filter(s => s.id !== hero?.id)
     readonly property var others: {
         const covers = new Set([hero?.cover])
         const first = [], later = []
@@ -20,48 +24,42 @@ Item {
         return first.concat(later)
     }
     property date now: new Date()
-    readonly property var blocks: [greeting, spotlight, jump, picks, albs, likedStrip, genres, gemsCol, history]
-    function settleBlocks() {
-        enter.stop();
-        for (const block of blocks)
-            if (block)
-                block.opacity = 1;
+    readonly property bool roomy: width > 1300
+    Arrival { id: arrive; blocks: 9 }
+    component Block: Column {
+        required property int turn
+        width: parent.width
+        spacing: Theme.s3
+        opacity: arrive.of(turn)
+        transform: Translate { y: (1 - arrive.of(turn)) * Theme.s4 }
     }
-    Connections {
-        target: win
-        function onMovingChanged() { if (!win.moving) home.settleBlocks(); }
-    }
-    Component.onCompleted: {
-        if (!win.moving)
-            return;
-        for (const block of blocks)
-            if (block)
-                block.opacity = 0;
-        enter.start();
-    }
-    ParallelAnimation {
-        id: enter
-        SequentialAnimation { PauseAnimation { duration: 0 } NumberAnimation { target: greeting; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
-        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 1 } NumberAnimation { target: spotlight; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
-        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 2 } NumberAnimation { target: jump; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
-        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 3 } NumberAnimation { target: picks; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
-        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 4 } NumberAnimation { target: albs; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
-        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 5 } NumberAnimation { target: likedStrip; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
-        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 6 } NumberAnimation { target: genres; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
-        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 7 } NumberAnimation { target: gemsCol; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
-        SequentialAnimation { PauseAnimation { duration: Theme.staggerMs * 8 } NumberAnimation { target: history; property: "opacity"; from: 0; to: 1; duration: Theme.transitionMs; easing.type: Easing.OutCubic } }
+    // The lead cover's light reaches the window's edge, behind the player and the rail.
+    Echo {
+        readonly property real start: Math.round(home.width * (home.roomy ? 0.36 : 0.50))
+        readonly property real tail: spotlight.y + spotlight.height + Theme.s16
+        x: start
+        y: -win.bodyTop - Math.round(scroll.contentY)
+        width: win.width - win.gap - start
+        height: win.bodyTop + tail
+        visible: !!home.hero && scroll.contentY < tail
+        url: home.hero?.cover || ""
+        place: Qt.point(win.gap + start, -Math.round(scroll.contentY))
+        reach: Math.max(width, height) * 1.04
+        light: 0.85 * arrive.of(1)
     }
     Timer { interval: 60000; running: home.visible; repeat: true; onTriggered: home.now = new Date() }
     ScrollPage {
         id: scroll
         anchors.fill: parent
         contentHeight: stack.height + Theme.s16
+        focus: true
         Column {
             id: stack
             width: scroll.width - Theme.s3
-            spacing: Theme.s6
+            spacing: home.roomy ? Theme.s12 : Theme.s8
             Ink {
                 id: greeting
+                opacity: arrive.of(0)
                 height: Theme.titleLine
                 font.pixelSize: Theme.titlePx
                 font.bold: true
@@ -72,79 +70,70 @@ Item {
             }
             Item {
                 id: spotlight
+                // Sits closer to the greeting than one section does to the next.
+                readonly property int pull: parent.spacing - Theme.s4
                 width: parent.width
-                height: Math.round(Math.min(320, Math.max(212, win.height * 0.29)))
+                height: Math.round(Math.min(400, Math.max(232, win.height * 0.35))) - pull
                 visible: !!home.hero || win.feed.busy
-                Matrix {
-                    anchors.right: parent.right
-                    width: parent.width * (parent.width < 1200 ? 0.28 : 0.47)
-                    height: parent.height + Theme.s8
-                    y: -Theme.s4
-                    visible: !!home.hero && scroll.contentY < spotlight.y + spotlight.height
-                    opacity: 1
-                }
-                Art {
-                    id: sleeve
-                    width: parent.height
-                    height: width
-                    visible: !!home.hero
-                    url: home.hero?.cover || ""
-                }
-                Column {
-                    visible: !!home.hero
-                    x: sleeve.width + (stack.width > 1200 ? Theme.s12 : Theme.s8)
-                    width: Math.min(760, parent.width - x - Math.max(120, parent.width * (parent.width < 1200 ? 0.25 : 0.34)))
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.s2
-                    Ink {
-                        color: Theme.mint
-                        text: "Picked for you"
-                        font.bold: true
+                opacity: arrive.of(1)
+                Item {
+                    id: stage
+                    y: -spotlight.pull
+                    width: parent.width
+                    height: parent.height + spotlight.pull
+                    RectangularShadow {
+                        visible: !!home.hero
+                        anchors.fill: sleeve
+                        radius: Theme.rCard
+                        blur: Theme.s12
+                        offset: Qt.vector2d(0, Theme.s3)
+                        color: Theme.shadowDeep
                     }
-                    Ink {
-                        width: parent.width
-                        text: home.hero?.title || ""
-                        font.pixelSize: Theme.heroPx
-                        font.bold: true
-                        font.letterSpacing: -1
-                        wrapMode: Text.Wrap
-                        maximumLineCount: 2
-                        lineHeightMode: Text.FixedHeight
-                        lineHeight: Theme.displayLine
+                    Art {
+                        id: sleeve
+                        width: parent.height
+                        height: width
+                        visible: !!home.hero
+                        url: home.hero?.cover || ""
                     }
-                    Ink {
-                        width: parent.width
-                        text: [home.hero?.artist, home.hero?.album].filter(Boolean).join("  ·  ")
-                        font.pixelSize: Theme.cardPx
-                        color: Theme.muted
-                    }
-                    Item { height: spotlight.height > 230 ? Theme.s2 : 0; width: 1 }
-                    Row {
+                    Column {
+                        visible: !!home.hero
+                        x: sleeve.width + (home.roomy ? Theme.s12 : Theme.s8)
+                        width: Math.min(home.roomy ? 620 : 440, parent.width - x)
+                        anchors.verticalCenter: parent.verticalCenter
                         spacing: Theme.s2
-                        Act {
-                            primary: true
-                            pill: true
-                            glyph: "play"
-                            text: "Play"
-                            width: 112
-                            height: 44
-                            onClicked: win.send("play", home.hero)
+                        Ink { color: Theme.mint; text: home.pick ? "Picked for you" : win.library.recent.length ? "Pick up where you left off" : "From your Liked Songs"; font.bold: true }
+                        Ink {
+                            width: parent.width
+                            text: home.hero?.title || ""
+                            font.pixelSize: Theme.heroPx
+                            font.bold: true
+                            font.letterSpacing: -1
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                            lineHeightMode: Text.FixedHeight
+                            lineHeight: Theme.displayLine
                         }
-                        Act {
-                            outlined: true
-                            pill: true
-                            text: "Alb"
-                            glyph: chosen ? "check" : "disc-3"
-                            chosen: win.albed(home.hero)
-                            height: 44
-                            onClicked: win.toggleAlb(home.hero, this)
+                        Ink {
+                            width: parent.width
+                            text: [home.hero?.artist, home.hero?.album !== home.hero?.title ? home.hero?.album : ""].filter(Boolean).join("  ·  ")
+                            font.pixelSize: Theme.cardPx + 1
+                            color: Theme.muted
                         }
-                        Act {
-                            pill: true
-                            height: 44
-                            glyph: "list-end"
-                            text: "Add to queue"
-                            onClicked: win.enqueue(home.hero)
+                        Item { height: home.roomy ? Theme.s4 : Theme.s1; width: 1 }
+                        Row {
+                            spacing: Theme.s2
+                            Act { primary: true; pill: true; glyph: "play"; text: "Play"; width: 112; height: 44; onClicked: win.send("play", home.hero) }
+                            Act {
+                                outlined: true
+                                pill: true
+                                text: "Alb"
+                                glyph: chosen ? "check" : "disc-3"
+                                chosen: win.albed(home.hero)
+                                height: 44
+                                onClicked: win.toggleAlb(home.hero, this)
+                            }
+                            Act { pill: true; height: 44; glyph: "list-end"; text: home.roomy ? "Add to queue" : ""; hint: "Add to queue"; onClicked: win.enqueue(home.hero) }
                         }
                     }
                 }
@@ -162,23 +151,27 @@ Item {
             }
             StateMessage {
                 width: parent.width
-                visible: !home.hero && !win.feed.busy
-                message: win.feed.failed ? "Recommendations couldn’t load. Check your connection." : "Find some music to start shaping your picks."
+                height: implicitHeight
+                visible: !home.pick && !win.feed.busy
+                slim: !!home.hero
+                grand: !slim
+                art: win.feed.failed ? "audio-lines" : "headphones"
+                title: win.feed.failed ? "New picks couldn’t load" : home.hero ? "Play more songs to shape your picks" : "What do you want to hear?"
+                message: win.feed.failed ? "Check your connection and try again." : home.hero ? "" : "Search for a song you love. Your picks grow from there."
                 action: win.feed.failed ? "Retry" : "Find songs"
                 glyph: win.feed.failed ? "refresh-cw" : "search"
                 onTriggered: win.feed.failed ? win.send("discover") : win.focusSearch()
             }
-            Column {
+            Block {
                 id: jump
-                width: parent.width
-                visible: win.library.recent.length > 0
-                spacing: Theme.s3
+                turn: 2
+                visible: home.quick.length > 0
                 SectionTitle { text: "Jump back in" }
                 Row {
                     spacing: Theme.s3
-                    readonly property int cols: Math.max(2, Math.floor(jump.width / 260))
+                    readonly property int cols: Math.max(2, Math.floor(jump.width / 270))
                     Repeater {
-                        model: win.library.recent.slice(0, parent.cols)
+                        model: home.quick.slice(0, parent.cols)
                         AbstractButton {
                             id: quick
                             required property var modelData
@@ -218,51 +211,95 @@ Item {
                     }
                 }
             }
-            Shelf { id: picks; title: "Songs you may like"; items: home.others; loading: win.feed.busy && !!home.hero }
-            Shelf { id: albs; title: "Your Alb's"; items: win.library.albums; albums: true }
-            Rectangle {
+            Shelf { id: picks; opacity: arrive.of(3); title: "Songs you may like"; items: home.others; loading: win.feed.busy && !!home.hero }
+            Shelf { id: albs; opacity: arrive.of(4); title: "Your Alb's"; items: win.library.albums; albums: true }
+            Item {
                 id: likedStrip
                 width: parent.width
-                height: 104
-                radius: Theme.rCard
-                color: Theme.inset
-                RowLayout {
+                height: 136
+                opacity: arrive.of(5)
+                layer.enabled: true
+                layer.effect: MultiEffect { maskEnabled: true; maskSource: stripCut; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+                Rectangle { id: stripCut; anchors.fill: parent; radius: Theme.rCard; visible: false; layer.enabled: true }
+                Field {
                     anchors.fill: parent
-                    anchors.margins: Theme.s3
-                    spacing: Theme.s4
-                    CollectionArt { likes: true; Layout.preferredWidth: 80; Layout.preferredHeight: 80; rounding: Theme.rSmall }
-                    Column {
-                        Layout.fillWidth: true
-                        SectionTitle { text: "Liked Songs" }
-                        Ink { numeric: true; text: win.library.likes.length ? win.library.likes.length + (win.library.likes.length === 1 ? " track" : " tracks") : "Tap a heart to keep a song here."; color: Theme.muted }
+                    kind: 3
+                    tint: Theme.blue
+                    light: 0.95
+                    animated: scroll.contentY + scroll.height > likedStrip.y && scroll.contentY < likedStrip.y + likedStrip.height && win.moving && prefs.animateBackground
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: Theme.night }
+                        GradientStop { position: 0.34; color: Qt.alpha(Theme.night, 0.88) }
+                        GradientStop { position: 0.72; color: Theme.clear }
                     }
-                    Act { visible: win.library.likes.length > 0; text: "Play all"; glyph: "play"; pill: true; outlined: true; onClicked: win.send("queue", win.library.likes) }
-                    Act { glyph: "arrow-right"; hint: "Open Liked Songs"; onClicked: win.go("Liked Songs") }
+                }
+                CollectionArt { id: heartPrint; likes: true; width: parent.height; height: width; rounding: 0 }
+                TapHandler { onTapped: win.go("Liked Songs") }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                Column {
+                    x: heartPrint.width + Theme.s6
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(140, parent.width - x - keeps.width - Theme.s8)
+                    spacing: Theme.s1
+                    SectionTitle { text: "Liked Songs" }
+                    Ink { width: parent.width; numeric: true; text: win.library.likes.length ? win.library.likes.length + (win.library.likes.length === 1 ? " track" : " tracks") : "Tap a heart to keep a song here."; color: Theme.muted }
+                    Item { width: 1; height: Theme.s1 }
+                    Row {
+                        spacing: Theme.s2
+                        Act { visible: win.library.likes.length > 0; text: "Play all"; glyph: "play"; pill: true; primary: true; onClicked: win.send("queue", win.library.likes) }
+                        Act { text: "Open"; glyph: "arrow-right"; pill: true; Accessible.name: "Open Liked Songs"; onClicked: win.go("Liked Songs") }
+                    }
+                }
+                Row {
+                    id: keeps
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.s6
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.s3
+                    Repeater {
+                        model: win.library.likes.filter((s, i, all) => !!s.cover && all.findIndex(o => o.cover === s.cover) === i).slice(0, home.roomy ? 6 : 3)
+                        Art { required property var modelData; width: 88; height: width; rounding: Theme.rButton; url: modelData.cover }
+                    }
                 }
             }
-            Column {
+            Block {
                 id: genres
-                width: parent.width
-                spacing: Theme.s3
+                turn: 6
                 SectionTitle { text: "Music genres" }
-                Flow {
+                Item {
                     id: prints
+                    // Fixed bento plans as [column, row, width, height]. Each fits all fifteen genres.
+                    readonly property int cols: width > 1500 ? 7 : width > 1000 ? 6 : 4
+                    readonly property var plan: cols === 7 ? [[0,0,2,2],[2,0,1,1],[3,0,1,1],[4,0,1,1],[5,0,1,1],[6,0,1,1],[2,1,1,1],[3,1,1,1],[5,1,2,2],[4,1,1,1],[0,2,1,1],[1,2,1,1],[2,2,1,1],[3,2,1,1],[4,2,1,1]]
+                        : cols === 6 ? [[0,0,2,2],[2,0,1,1],[3,0,1,1],[4,0,1,1],[5,0,1,1],[2,1,1,1],[3,1,1,1],[4,1,1,1],[5,1,1,1],[0,2,1,1],[1,2,1,1],[2,2,1,1],[3,2,1,1],[4,2,1,1],[5,2,1,1]]
+                        : [[0,0,2,2],[2,0,1,1],[3,0,1,1],[2,1,1,1],[3,1,1,1],[0,2,1,1],[1,2,1,1],[2,2,2,1],[0,3,2,1],[2,3,1,1],[3,3,1,1],[0,4,1,1],[1,4,1,1],[2,4,1,1],[3,4,1,1]]
+                    readonly property int rows: cols === 4 ? 5 : 3
+                    readonly property real unit: (width + Theme.s3) / cols
+                    readonly property real rise: cols === 4 ? 112 : 128
                     width: parent.width
-                    spacing: Theme.s3
-                    readonly property int cols: width > 1650 ? 9 : width > 1050 ? 6 : 4
-                    readonly property real unit: (width + spacing) / cols
+                    height: rows * rise - Theme.s3
                     Repeater {
                         model: win.genres
                         AbstractButton {
                             id: genre
                             required property int index
                             required property var modelData
+                            readonly property var spot: prints.plan[index] || [0, 0, 1, 1]
+                            readonly property bool big: spot[3] > 1
                             property bool keyControl: true
-                            width: prints.unit * ((prints.cols === 4 ? index === 0 : index % 5 === 0) ? 2 : 1) - prints.spacing
-                            height: 108
+                            property real drift: 21 + index * 3
+                            x: Math.round(spot[0] * prints.unit)
+                            y: spot[1] * prints.rise
+                            width: Math.round(spot[2] * prints.unit - Theme.s3)
+                            height: spot[3] * prints.rise - Theme.s3
                             hoverEnabled: true
                             Accessible.name: modelData[0]
                             onClicked: win.artistPage(modelData.slice(1).join("|"), modelData[0])
+                            FrameAnimation { running: genre.hovered && win.moving; onTriggered: genre.drift += Math.min(frameTime, 0.05) * 1.6 }
                             background: Item {
                                 layer.enabled: true
                                 layer.effect: MultiEffect { maskEnabled: true; maskSource: cutout; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
@@ -271,32 +308,44 @@ Item {
                                     anchors.fill: parent
                                     kind: genre.index
                                     tint: Theme.blueJade[genre.index][1]
-                                    animated: genre.hovered && win.moving && prefs.animateBackground
+                                    animated: false
+                                    phase: genre.drift
+                                    pitch: Math.max(3, Math.round(4 * dpr))
+                                    light: genre.hovered ? 1 : 0.82
                                 }
                                 Rectangle {
                                     anchors.fill: parent
                                     gradient: Gradient {
-                                        orientation: Gradient.Horizontal
-                                        GradientStop { position: 0; color: Theme.night }
-                                        GradientStop { position: 1; color: Theme.clear }
+                                        GradientStop { position: genre.big ? 0.45 : 0.1; color: Theme.clear }
+                                        GradientStop { position: 1; color: Qt.alpha(Theme.base, 0.92) }
                                     }
                                 }
                             }
                             Rectangle { anchors.fill: parent; radius: Theme.rCard; color: genre.down ? Theme.pressed : Theme.clear; border.width: genre.visualFocus ? 2 : 0; border.color: Theme.mint }
-                            Ink { x: Theme.s4; anchors.verticalCenter: parent.verticalCenter; text: genre.modelData[0]; font.pixelSize: Theme.sectionPx; font.bold: true }
+                            Ink {
+                                anchors.left: parent.left
+                                anchors.leftMargin: Theme.s4
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: Theme.s3
+                                width: parent.width - Theme.s6
+                                text: genre.modelData[0]
+                                font.pixelSize: genre.big ? Theme.titlePx : Theme.cardPx + 3
+                                font.bold: true
+                            }
                         }
                     }
                 }
             }
-            Column {
+            Block {
                 id: gemsCol
-                width: parent.width
-                spacing: Theme.s3
+                turn: 7
                 SectionTitle { text: "Hidden Gems" }
                 StateMessage {
                     width: parent.width
                     visible: !win.gems.length && !win.feed.busy
-                    message: win.feed.failed ? "Couldn’t load related artists." : "No smaller related artists found yet."
+                    height: implicitHeight
+                    slim: true
+                    title: win.feed.failed ? "Related artists couldn’t load" : "No smaller related artists found yet"
                     action: "Try again"
                     glyph: "refresh-cw"
                     onTriggered: win.send("discover")
@@ -304,25 +353,36 @@ Item {
                 Skeleton { width: parent.width; height: 120; visible: win.feed.busy && !win.gems.length }
                 Grid {
                     id: gemGrid
-                    columns: Math.max(2, Math.floor(width / 420))
+                    columns: Math.max(2, Math.floor(width / 480))
                     width: parent.width
-                    spacing: Theme.s4
+                    spacing: Theme.s8
+                    readonly property var found: win.gems.filter((s, i, list) => !!s.why && s.id !== home.hero?.id && list.findIndex(other => other.cover === s.cover) === i)
+                    // Whole rows only, so no card is left alone.
+                    readonly property int shown: found.length < columns ? found.length : Math.min(2, Math.floor(found.length / columns)) * columns
                     Repeater {
-                        model: win.gems.filter((s, i, list) => !!s.why && s.id !== home.hero?.id && list.findIndex(other => other.cover === s.cover) === i).slice(0, gemGrid.columns * 2)
+                        model: gemGrid.found.slice(0, gemGrid.shown)
                         RowLayout {
                             id: gem
                             required property var modelData
-                            width: (gemGrid.width + Theme.s4) / gemGrid.columns - Theme.s4
-                            height: 144
-                            spacing: Theme.s4
-                            Art { Layout.preferredWidth: 136; Layout.preferredHeight: 136; url: gem.modelData.cover || "" }
+                            width: (gemGrid.width + gemGrid.spacing) / gemGrid.columns - gemGrid.spacing
+                            height: 160
+                            spacing: Theme.s6
+                            Art {
+                                Layout.preferredWidth: 160
+                                Layout.preferredHeight: 160
+                                url: gem.modelData.cover || ""
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: win.send("play", gem.modelData) }
+                            }
                             Column {
                                 Layout.fillWidth: true
                                 spacing: Theme.s1
-                                Ink { width: parent.width; text: gem.modelData.title; font.bold: true; font.pixelSize: Theme.cardPx }
+                                Ink { width: parent.width; text: gem.modelData.title; font.bold: true; font.pixelSize: Theme.sectionPx }
                                 Ink { width: parent.width; text: gem.modelData.artist; color: Theme.muted }
-                                Ink { width: parent.width; text: gem.modelData.why; color: Theme.mint; font.pixelSize: Theme.smallPx; wrapMode: Text.Wrap; maximumLineCount: 2 }
+                                Ink { width: parent.width; text: gem.modelData.why; color: Theme.mint; wrapMode: Text.Wrap; maximumLineCount: 2 }
+                                Item { width: 1; height: Theme.s1 }
                                 Row {
+                                    x: -Theme.s2
                                     Act { glyph: "play"; hint: "Play " + gem.modelData.title; onClicked: win.send("play", gem.modelData) }
                                     TrackActions { song: gem.modelData }
                                 }
@@ -331,21 +391,30 @@ Item {
                     }
                 }
             }
-            Column {
+            Block {
                 id: history
+                turn: 8
                 visible: win.library.recent.length > 0
-                width: parent.width
-                spacing: Theme.s1
-                SectionTitle { text: "Recently played" }
-                Repeater {
-                    model: win.library.recent.slice(0, 12)
-                    SongRow {
-                        required property var modelData
-                        required property int index
-                        song: modelData
-                        position: index
-                        width: history.width
-                        dense: true
+                spacing: 0
+                SectionTitle { text: "Recently played"; bottomPadding: Theme.s2; height: implicitHeight + Theme.s2 }
+                // Very wide windows read down two columns, so a row never stretches across the screen.
+                Grid {
+                    id: log
+                    readonly property var songs: win.library.recent.slice(0, 12)
+                    readonly property int lanes: history.width >= 1480 ? 2 : 1
+                    flow: Grid.TopToBottom
+                    rows: Math.ceil(songs.length / lanes)
+                    columnSpacing: Theme.s8
+                    Repeater {
+                        model: log.songs
+                        SongRow {
+                            required property var modelData
+                            required property int index
+                            song: modelData
+                            position: index
+                            width: (history.width - (log.lanes - 1) * log.columnSpacing) / log.lanes
+                            dense: true
+                        }
                     }
                 }
             }

@@ -8,7 +8,8 @@ QtObject {
     readonly property color surface: "#12264C"
     readonly property color ink: "#EAF4FF"
     readonly property color muted: Qt.alpha(ink, 0.72)
-    readonly property color faint: Qt.alpha(ink, 0.52)
+    readonly property color lyricPast: Qt.alpha(ink, 0.34)
+    readonly property color lyricNext: Qt.alpha(ink, 0.62)
     readonly property color blue: "#3B82F6"
     readonly property color blueDeep: "#2563CF"
     readonly property color primary: "#235FCC"
@@ -21,29 +22,25 @@ QtObject {
     readonly property color clear: "transparent"
     readonly property color mask: "white"
     readonly property color coolTint: mix(blue, mint, Math.max(0, Math.min(1, tint.g - tint.r + 0.18)))
-    readonly property color background: mix(base, tint, 0.035)
-    readonly property color glass: Qt.alpha(mix(night, tint, 0.055), 0.84)
+    readonly property color glass: Qt.alpha(mix(surface, tint, 0.05), 0.80)
+    readonly property color rim: Qt.alpha(ink, 0.08)
     readonly property color raisedSolid: mix(surface, tint, 0.05)
     readonly property color raised: Qt.alpha(raisedSolid, 0.86)
-    readonly property color raisedTop: Qt.alpha(raisedSolid, 0.9)
-    readonly property color raisedLow: Qt.alpha(night, 0.82)
     readonly property color inset: Qt.alpha(ink, 0.07)
     readonly property color overlay: mix(night, coolTint, 0.055)
-    readonly property color scrim: Qt.alpha(base, 0.65)
+    readonly property color scrim: Qt.alpha(base, 0.72)
     readonly property color bubble: raisedSolid
     readonly property color hover: Qt.alpha(coolTint, 0.17)
     readonly property color pressed: Qt.alpha(blue, 0.28)
     readonly property color selected: Qt.alpha(mint, 0.16)
     readonly property color selectedSolid: mix(surface, blue, 0.5)
+    readonly property color stackLow: mix(surface, blue, 0.24)
     readonly property color edge: Qt.alpha(ink, 0.13)
     readonly property color edgeStrong: Qt.alpha(ink, 0.35)
-    readonly property color highlight: Qt.alpha(ink, 0.45)
     readonly property color track: Qt.alpha(ink, 0.26)
     readonly property color knobOff: "#475F7C"
     readonly property color aura: Qt.alpha(mint, 0.32)
     readonly property color accent: mix(mint, coolTint, 0.1)
-    readonly property color sceneShade: Qt.alpha(base, 0.66)
-    readonly property int s16: 64
     readonly property int target: 32
     readonly property int control: 36
     readonly property int barHeight: 80
@@ -56,10 +53,9 @@ QtObject {
     readonly property int titleLine: 38
     readonly property int sectionLine: 28
     readonly property int bodyLine: 20
-    readonly property int captionLine: 16
-    function columns(w) { return Math.max(2, Math.floor((w + s4) / 188)); }
+    function columns(w) { return Math.max(2, Math.floor((w + s4) / 212)); }
 
-    // Spacing scale: 4 / 8 / 12 / 16 / 24 / 32 / 48.
+    // Spacing scale: 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64.
     readonly property int s1: 4
     readonly property int s2: 8
     readonly property int s3: 12
@@ -67,6 +63,7 @@ QtObject {
     readonly property int s6: 24
     readonly property int s8: 32
     readonly property int s12: 48
+    readonly property int s16: 64
 
     readonly property int rPanel: 24
     readonly property int rCard: 18
@@ -86,31 +83,24 @@ QtObject {
     readonly property int lyricPx: 30
 
     readonly property int hoverMs: 120
-    readonly property int pressMs: hoverMs
     readonly property int pageMs: 380
     readonly property int slidePx: 24
     readonly property int slowMs: pageMs
-    readonly property int staggerMs: 28
+    readonly property int staggerMs: 45
     readonly property int flightMs: 320
     readonly property int dropMs: 470
     readonly property int burstMs: 520
 
     // Shadows: wide and soft.
     readonly property color shadow: "#52010B19"
-    readonly property color shadowSoft: "#4D010B19"
     readonly property color shadowDeep: "#8C010B19"
     readonly property int shadowBlur: 40
     readonly property int shadowLift: 8
     readonly property int cardBlur: 20
-    readonly property int cardLift: 8
 
-    // Blend two colors and walk the blue → mint → jade spectrum ramp.
+    // Blend two colors.
     function mix(a, b, t) {
         return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1);
-    }
-    function spectrum(t) {
-        t = Math.max(0, Math.min(1, t));
-        return t < 0.55 ? mix(blue, mint, t / 0.55) : mix(mint, jade, (t - 0.55) / 0.45);
     }
 
     // Background tint presets.
