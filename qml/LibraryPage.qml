@@ -199,6 +199,7 @@ Item {
                 text: win.library.lists.length + (win.library.lists.length === 1 ? " playlist" : " playlists") + "  ·  " +
                       win.library.albums.length + (win.library.albums.length === 1 ? " album" : " albums") + "  ·  " + win.library.likes.length + " liked"
             }
+            Act { text: win.transfer?.busy ? "Transferring…" : "Transfer music"; glyph: "arrow-right-left"; outlined: true; pill: true; onClicked: win.transferDialog.open() }
             Act { text: "New playlist"; glyph: "plus"; primary: true; pill: true; onClicked: win.edit("create") }
         }
         RowLayout {

@@ -1862,10 +1862,13 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 name = "nitrogen"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "cxx",
  "cxx-build",
+ "flate2",
  "glyph-framework",
  "raw-window-handle",
+ "reqwest",
  "serde",
  "serde_json",
  "tempfile",

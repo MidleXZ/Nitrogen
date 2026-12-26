@@ -3,8 +3,8 @@
 Nitrogen is for desktop listeners who want to find music, start playback and organize the songs they keep.
 
 - **Core job** — Search Glyph, select a song and control playback from the queue.
-- **First version** — Search and playback, queue and lyrics, a personal library, recommendations by related music and genre, and a live spectrum.
-- **Scope** — Desktop streaming and a local library. Account sync and offline audio downloads are outside this version.
+- **First version** — Search and playback, queue and lyrics, a personal library, transfers from public links on other services, recommendations by related music and genre, and a live spectrum.
+- **Scope** — Desktop streaming and a local library. Account sync and offline audio downloads are outside this version. Transfers read public links only, never a login.
 - **Data** — The versioned library lives in `QStandardPaths::AppDataLocation` as `library.json`. Write it atomically. Losing it would lose the listener’s saved songs, likes and playlists.
 
 ## Project map
@@ -14,6 +14,7 @@ Nitrogen is for desktop listeners who want to find music, start playback and org
 | `CMakeLists.txt` | Qt application, shader compilation and Rust linkage via Corrosion |
 | `Cargo.toml`, `src/lib.rs` | Rust static library and the CXX bridge |
 | `src/` | C++ application and Qt-facing backend |
+| `src/transfer.rs` | Readers for public lists on other services. Allow new hosts in `HOSTS` |
 | `qml/` | Views, controls and design tokens |
 | `shaders/` | Dither backgrounds and spectrum presentation |
 | `icons/` | Application and control icons |

@@ -1,7 +1,15 @@
-use super::{json, thread, Events, PathBuf, Player, Value};
+use super::{json, thread, transfer, Events, PathBuf, Player, Value};
 use glyph_framework::{image_url, Hit, ImageSize, Source};
 use serde::{Deserialize, Serialize};
-use std::{fs, io, path::Path, sync::mpsc};
+use std::{
+    collections::HashSet,
+    fs, io,
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, Ordering::Relaxed},
+        mpsc, Arc,
+    },
+};
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct Song {
@@ -233,6 +241,61 @@ impl Library {
             self.albums.insert(i, verified)
         }
     }
+    /// Files transferred music and describes where each list went.
+    fn receive(&mut self, lists: Vec<transfer::List>, to_likes: bool) -> Vec<Value> {
+        let mut done = vec![];
+        for mut list in lists {
+            let mut seen = HashSet::new();
+            list.songs.retain(|s| seen.insert(s.id.clone()));
+            let count = list.songs.len();
+            let mut key = Value::Null;
+            let kind = if to_likes {
+                let known = self
+                    .likes
+                    .iter()
+                    .map(|s| s.id.clone())
+                    .collect::<HashSet<_>>();
+                list.songs.retain(|s| !known.contains(&s.id));
+                self.likes.extend(list.songs);
+                "likes"
+            } else if let Some(release) = list.key {
+                key = json!(release);
+                // The whole release replaces songs that were waiting on their own.
+                self.albums.retain(|a| {
+                    !a.key.starts_with("solo:") || !a.songs.iter().all(|s| seen.contains(&s.id))
+                });
+                if let Some(a) = self.albums.iter_mut().find(|a| a.key == release) {
+                    list.songs.retain(|s| !a.songs.iter().any(|x| x.id == s.id));
+                    a.songs.extend(list.songs)
+                } else {
+                    self.albums.push(Collection {
+                        key: release,
+                        name: list.name.clone(),
+                        all: list.songs.clone(),
+                        songs: list.songs,
+                    })
+                }
+                "album"
+            } else {
+                self.serial += 1;
+                key = json!(self.serial.to_string());
+                if list.name.is_empty() {
+                    list.name = "Transferred playlist".into()
+                }
+                self.lists.push(Collection {
+                    key: self.serial.to_string(),
+                    name: list.name.chars().take(100).collect(),
+                    songs: list.songs,
+                    all: vec![],
+                });
+                "playlist"
+            };
+            done.push(
+                json!({"kind":kind,"key":key,"name":list.name,"count":count,"note":list.note}),
+            )
+        }
+        done
+    }
 }
 fn matches_song(a: &Song, b: &Song) -> bool {
     a.id == b.id
@@ -277,15 +340,22 @@ fn verify(p: &Player, s: &Song) -> Option<Collection> {
         songs: vec![],
     })
 }
+/// Results of background work. A transfer carries its stop flag, so a stopped one is ignored.
+enum Done {
+    Album(String, Option<Collection>),
+    Progress(Arc<AtomicBool>, Value),
+    Transfer(Arc<AtomicBool>, Vec<transfer::List>, Vec<String>, bool),
+}
 pub struct Store {
     file: PathBuf,
     db: Library,
     tx: Events,
     read_only: bool,
-    resolved: mpsc::Receiver<(String, Option<Collection>)>,
-    send: mpsc::Sender<(String, Option<Collection>)>,
+    resolved: mpsc::Receiver<Done>,
+    send: mpsc::Sender<Done>,
     pending: Vec<String>,
-    generation: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    transfer: Option<Arc<AtomicBool>>,
+    generation: Arc<std::sync::atomic::AtomicUsize>,
 }
 impl Store {
     pub fn open(file: PathBuf, tx: Events) -> Self {
@@ -300,6 +370,7 @@ impl Store {
             resolved,
             send,
             pending: vec![],
+            transfer: None,
             generation: Default::default(),
         };
         store.publish();
@@ -322,32 +393,96 @@ impl Store {
         self.event("library", json!(self.db));
         self.event("pending", json!(self.pending))
     }
-    fn commit(&mut self, next: Library) {
+    fn commit(&mut self, next: Library) -> bool {
         if self.read_only || next.save(&self.file).is_err() {
             self.error("Could not save changes. Check the library folder and free space.");
-            return;
+            return false;
         }
         self.db = next;
-        self.publish()
+        self.publish();
+        true
     }
     pub fn receive(&mut self) {
-        while let Ok((id, result)) = self.resolved.try_recv() {
-            self.pending.retain(|x| x != &id);
-            if let Some(album) = result {
-                let mut db = self.db.clone();
-                db.resolve(&id, album);
-                self.commit(db)
-            } else {
-                self.publish()
+        while let Ok(done) = self.resolved.try_recv() {
+            let current = |store: &Self, job: &Arc<AtomicBool>| {
+                store.transfer.as_ref().is_some_and(|t| Arc::ptr_eq(t, job))
+            };
+            match done {
+                Done::Album(id, result) => {
+                    self.pending.retain(|x| x != &id);
+                    if let Some(album) = result {
+                        let mut db = self.db.clone();
+                        db.resolve(&id, album);
+                        self.commit(db);
+                    } else {
+                        self.publish()
+                    }
+                }
+                Done::Progress(job, at) if current(self, &job) => self.event("transfer", at),
+                Done::Transfer(job, lists, failed, to_likes) if current(self, &job) => {
+                    self.transfer = None;
+                    let mut db = self.db.clone();
+                    let mut done = db.receive(lists, to_likes);
+                    if !done.is_empty() && !self.commit(db) {
+                        done.clear()
+                    }
+                    self.event(
+                        "transfer",
+                        json!({"busy":false,"done":done,"failed":failed}),
+                    )
+                }
+                _ => {}
             }
         }
+    }
+    /// Reads the pasted links in the background. Nothing is saved until all of them are read.
+    fn start_transfer(&mut self, p: &Player, v: Value) {
+        if self.read_only {
+            return self.error("Your library could not be read, so nothing can be added to it.");
+        }
+        if self.transfer.is_some() {
+            return;
+        }
+        let job = Arc::new(AtomicBool::new(false));
+        self.transfer = Some(job.clone());
+        self.event(
+            "transfer",
+            json!({"busy":true,"step":"Opening links","at":0,"of":0}),
+        );
+        let (p, send) = (p.clone(), self.send.clone());
+        thread::spawn(move || {
+            let say = |step: &str, at: usize, of: usize| {
+                let _ = send.send(Done::Progress(
+                    job.clone(),
+                    json!({"busy":true,"step":step,"at":at,"of":of}),
+                ));
+            };
+            let to_likes = v["likes"] == true;
+            let pasted = v["text"].as_str().unwrap_or_default();
+            let (mut lists, failed) = transfer::read(&p, pasted, &job, &say);
+            for list in lists
+                .iter_mut()
+                .filter(|l| l.album && l.key.is_none() && !to_likes)
+            {
+                // Only a verified release of the same length counts as this album.
+                let same = list.songs.iter().take(3).find_map(|s| verify(&p, s));
+                if let Some(found) = same.filter(|a| a.all.len() == list.songs.len()) {
+                    list.key = Some(found.key);
+                    list.songs = found.all;
+                } else if list.note.is_empty() {
+                    list.note =
+                        "Saved as a playlist because the release could not be verified.".into()
+                }
+            }
+            let _ = send.send(Done::Transfer(job.clone(), lists, failed, to_likes));
+        });
     }
     pub fn played(&mut self, s: Song) {
         let mut db = self.db.clone();
         db.recent.retain(|x| x.id != s.id);
         db.recent.insert(0, s);
         db.recent.truncate(100);
-        self.commit(db)
+        self.commit(db);
     }
     /// Starting one song still leaves Next and Shuffle material in the queue.
     pub fn queue_for(&self, seed: &Song, search: &[Song]) -> Vec<Song> {
@@ -356,6 +491,15 @@ impl Store {
     pub fn command(&mut self, p: &Player, action: &str, v: Value) {
         if action == "discover" {
             return self.discover(p);
+        }
+        if action == "transfer" {
+            return self.start_transfer(p, v);
+        }
+        if action == "transferStop" {
+            if let Some(job) = self.transfer.take() {
+                job.store(true, Relaxed)
+            }
+            return self.event("transfer", json!({"busy":false}));
         }
         if action == "albumFor" {
             let Ok(song) = serde_json::from_value::<Song>(v) else {
@@ -404,7 +548,7 @@ impl Store {
                     let (p, tx) = (p.clone(), self.send.clone());
                     thread::spawn(move || {
                         let result = verify(&p, &song);
-                        let _ = tx.send((song.id, result));
+                        let _ = tx.send(Done::Album(song.id, result));
                     });
                 }
             }
@@ -468,7 +612,6 @@ impl Store {
         self.commit(db);
     }
     pub fn discover(&self, p: &Player) {
-        use std::sync::atomic::Ordering::Relaxed;
         let generation = self.generation.clone();
         let token = generation.fetch_add(1, Relaxed) + 1;
         let (tx, p) = (self.tx.clone(), p.clone());

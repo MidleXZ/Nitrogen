@@ -143,3 +143,75 @@ fn playlists_persist_order_and_deletion() {
         "Track"
     );
 }
+#[test]
+fn transfers_add_without_replacing_anything() {
+    let list = |name: &str, songs: Vec<Song>, key: Option<&str>| transfer::List {
+        name: name.into(),
+        songs,
+        key: key.map(str::to_owned),
+        ..Default::default()
+    };
+    let (a, b, c) = (song("First"), song("Second"), song("Third"));
+    let mut db = Library::default();
+    toggle(&mut db.likes, a.clone());
+    db.alb(a.clone());
+    db.alb(c.clone());
+    let twice = vec![a.clone(), b.clone(), a.clone()];
+    let done = db.receive(
+        vec![
+            list("Mix", twice.clone(), None),
+            list("", vec![b.clone()], None),
+        ],
+        false,
+    );
+    assert_eq!(done[0]["count"], 2);
+    assert_eq!(
+        db.lists.iter().map(|l| &l.name[..]).collect::<Vec<_>>(),
+        ["Mix", "Transferred playlist"]
+    );
+    assert_ne!(db.lists[0].key, db.lists[1].key);
+    assert_eq!((db.likes.len(), db.albums.len()), (1, 2));
+
+    // A release takes in songs that were waiting alone. Transferring it again changes nothing.
+    for _ in 0..2 {
+        let both = vec![a.clone(), b.clone()];
+        db.receive(vec![list("Record", both, Some("deezer:1"))], false);
+    }
+    assert_eq!(db.albums.len(), 2);
+    let release = db.albums.iter().find(|x| x.key == "deezer:1").unwrap();
+    assert_eq!((release.songs.len(), release.all.len()), (2, 2));
+
+    db.receive(vec![list("Mix", twice, None)], true);
+    let likes = db.likes.iter().map(|s| &s.title[..]).collect::<Vec<_>>();
+    assert_eq!(likes, ["First", "Second"]);
+    assert_eq!(db.lists.len(), 2);
+}
+#[test]
+fn a_stopped_transfer_saves_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("library.json");
+    let (tx, events) = mpsc::channel();
+    let mut store = Store::open(file.clone(), tx);
+    let p = Player::new().unwrap();
+    let list = || transfer::List {
+        name: "Mix".into(),
+        songs: vec![song("First")],
+        ..Default::default()
+    };
+    let job = Arc::new(AtomicBool::new(false));
+    store.transfer = Some(job.clone());
+    store.command(&p, "transferStop", Value::Null);
+    assert!(job.load(Relaxed) && store.transfer.is_none());
+    let late = Done::Transfer(job.clone(), vec![list()], vec![], false);
+    store.send.send(late).unwrap();
+    store.receive();
+    assert!(!file.exists());
+
+    store.transfer = Some(job.clone());
+    let kept = Done::Transfer(job, vec![list()], vec![], false);
+    store.send.send(kept).unwrap();
+    store.receive();
+    assert_eq!(Library::read(&file).unwrap().lists[0].songs.len(), 1);
+    let last = events.try_iter().filter(|(k, _)| k == "transfer").last();
+    assert_eq!(last.unwrap().1["done"][0]["name"], "Mix");
+}

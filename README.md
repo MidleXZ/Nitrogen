@@ -5,6 +5,7 @@ Nitrogen is a Qt desktop music player for Windows, macOS and Linux. It uses Glyp
 - Search for music, choose a track and manage the playback queue.
 - Follow lyrics when available and watch the 32-band spectrum.
 - Save selected songs to your library. Songs are grouped when their album identity is verified.
+- Transfer playlists, albums and songs from Spotify, Apple Music, Deezer, SoundCloud, Liner and Glyph with a public link.
 - Manage likes and playlists independently. Browse related recommendations, genres and hidden gems from a personalised Home with a hero pick, recently played tiles and horizontal shelves.
 - Choose from 15 live dither backgrounds or enable reduced motion for a static background.
 - Open Now Playing from the song title or cover for a large cover, large synced lyrics and a queue tab, tinted in blue and jade.
@@ -58,5 +59,20 @@ On Linux, launch `./build/Nitrogen`. On macOS, launch `open build/Nitrogen.app`.
 ## Saving music
 
 Choose **Alb** on a track to save it. Open its album to see just the tracks you selected. **Show all songs** reveals the verified release. Select Alb again to remove a track. When the last selection is removed, the card disappears. Tracks without a verified release keep their own card. The heart saves a like independently.
+
+## Transferring music
+
+Open **Library**, choose **Transfer music** and paste one or more links. No account or password is needed. Playlists become new playlists or go to Liked Songs. An album joins your Alb's when its release is verified and becomes a playlist otherwise. Nitrogen reads titles, artists and artwork, never audio. It looks for each song when you play it, so a song that no source carries will not play.
+
+| Service | Links that work |
+| --- | --- |
+| Spotify | Playlists (first 100 songs), albums and songs. For Liked Songs or longer playlists, select the songs in the Spotify desktop app, copy them and paste them. |
+| Apple Music | Playlists, albums and songs |
+| Deezer | Playlists, albums, songs and a public profile's loved tracks |
+| SoundCloud | Playlists, a profile's likes and songs |
+| Liner | Playlists, albums and songs from `link.tryliner.fun` |
+| Glyph | `glyph.my/p/` playlist links and `glyph:playlist:` codes |
+
+Lists must be public. SoundCloud, Spotify and YouTube Music (which holds Liner's lists) have no open interface for this, so Nitrogen reads what their public web pages use. A change on their side can break a service until Nitrogen is updated. To check every service, run `cargo test --locked live -- --ignored --nocapture`.
 
 Your library is stored as `library.json` in Qt’s per-user application data directory. The playback session is kept beside it as `session.json`. Both are written atomically.

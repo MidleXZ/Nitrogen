@@ -18,6 +18,7 @@ Use [Theme.qml](qml/Theme.qml) for shared values. The old UI used 12 px spacing 
 - Ink #07122A, deep #0B1B3A, raised #12264C, blue #3B82F6, jade #00A86B, light jade #5EEAD4 and text #EAF4FF. Blend a small amount of the listener’s tint into surfaces. Keep a dark reading floor even with the ice preset. Use 72% for secondary labels and reserve 52% for low-priority detail on dark areas.
 - Display 44/48 bold, title 32/38, section 22/28, item 15/20, body 14/20 and caption 12/16. Keep lyrics at 28–32 px. Space in steps of 4, 8, 12, 16, 24, 32, 48 and 64 px.
 - Use the same outer inset for title, player and content. Reserve a centered rail gutter. Add columns as the window grows. Keep text to a readable measure. Fade 24 px at scroll edges with more content. Allow space after the last item.
+- Build every dialog on [Sheet.qml](qml/Sheet.qml).
 - Use Lucide outlines at stroke 2. Give controls at least 32 px and a keyboard ring. Show tips only on unlabeled icons after 500 ms. Keep sticky controls and a bottom-center Undo within reach.
 - Snap ordered 8×8 Bayer samples to device pixels. Keep movement slow around text, brightest at the open side of a composition. Pause hidden animation and reuse cached frosting. Allow interruption of every transition.
 

@@ -53,6 +53,8 @@ ApplicationWindow {
             failed: false
         })
     property var pending: []
+    property var transfer: null
+    readonly property alias transferDialog: transferSheet
     property var genres: []
     property var artist: ({})
     readonly property real playerBottom: frame.y + transport.y + transport.height
@@ -666,7 +668,7 @@ ApplicationWindow {
             win.page === "Home" ? body.forceActiveFocus() : win.back();
         }
     }
-    readonly property bool blocked: win.typing || dialog.opened || songMenu.opened || !!activeFocusItem?.horizontal
+    readonly property bool blocked: win.typing || dialog.opened || transferSheet.opened || songMenu.opened || !!activeFocusItem?.horizontal
     FrameAnimation {
         running: win.moving
         onTriggered: win.clock += Math.min(frameTime, 0.05) * prefs.speed
@@ -949,27 +951,12 @@ ApplicationWindow {
     MiniPlayer {
         id: mini
     }
-    Dialog {
+    Transfer {
+        id: transferSheet
+    }
+    Sheet {
         id: dialog
-        modal: true
-        focus: true
-        anchors.centerIn: parent
         width: 420
-        padding: Theme.s6
-        Overlay.modal: Rectangle {
-            color: Theme.scrim
-            Behavior on opacity { NumberAnimation { duration: win.shortMs } }
-        }
-        enter: Transition {
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: win.shortMs }
-            NumberAnimation { property: "scale"; from: win.moving ? 0.96 : 1; to: 1; duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.OutCubic }
-        }
-        exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: win.shortMs } }
-        background: Panel {
-            color: Theme.overlay
-            borderColor: Theme.edge
-            blurAmount: 0.55
-        }
         contentItem: Column {
             spacing: Theme.s4
             Ink {

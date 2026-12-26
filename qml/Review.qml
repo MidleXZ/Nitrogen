@@ -177,6 +177,10 @@ Item {
             const tab = p === "SettingsBackground" || p === "SettingsGalleryBottom" ? 1 : p === "SettingsMotion" || p === "SettingsReduced" ? 2 : p === "SettingsPlayback" ? 3 : 0
             Qt.callLater(() => { if (win.page === "Settings" && win.screenItem) win.screenItem.tab = tab; })
         } else if (p === "Genres" || p === "Recent" || p === "Shelves" || p === "Reduced" || p === "AlbDrop" || p === "HeartBurst" || p === "HoverLight" || p === "PaceHome" || p === "Dialog") win.go("Home")
+        else if (p.startsWith("Transfer")) {
+            prefs.libFilter = "all"
+            win.go("Library")
+        }
         else if (p === "Artist") win.artistPage("Daft Punk", "Daft Punk")
         else if (win.names.includes(p)) {
             prefs.kind = win.names.indexOf(p)
@@ -417,6 +421,47 @@ Item {
             if (p === "Dialog") {
                 if (review.waits === 3) win.edit("create")
                 if (review.waits < 6) return
+            }
+            if (p === "Transfer") {
+                if (review.waits === 3) {
+                    win.transferDialog.links = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M\nhttps://soundcloud.com/flume/likes"
+                    win.transferDialog.open()
+                }
+                if (review.waits < 6) return
+                Qt.callLater(win.transferDialog.close)
+            }
+            if (p === "TransferRun") {
+                // A real transfer from five services, then playback of a song that arrived without a source.
+                if (review.probeStep === 0) {
+                    review.beforeCount = win.library.lists.length
+                    win.transferDialog.links = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy https://www.deezer.com/album/302127 https://music.apple.com/us/playlist/a-list-pop/pl.5ee8333dbe944d9f9151e97d92d1ead9 https://soundcloud.com/soundcloud-hustle/sets/drippin-best-rap-right-now https://link.tryliner.fun/album?id=MPREb_4pL8gzRtw1p https://www.deezer.com/playlist/999999999999"
+                    win.transferDialog.open()
+                    win.transferDialog.begin()
+                } else if (review.probeStep === 1) {
+                    if (win.transfer?.step !== "Finding covers" || win.transfer.at < 9) return
+                    win.shot("transfer-busy")
+                } else if (review.probeStep === 2) {
+                    if (!win.transferDialog.finished) return
+                    win.shot("transfer-done")
+                    review.probe = win.transfer.done
+                    backend.report(JSON.stringify(win.transfer))
+                } else if (review.probeStep === 3) {
+                    const list = win.library.lists[review.beforeCount]
+                    if (!list || list.songs.length < 40 || win.transfer.failed.length !== 1 || !win.library.albums.some(a => a.key === "deezer:302127" && a.all.length === 14)) {
+                        backend.report("FAIL transfer lists")
+                        Qt.quit()
+                    }
+                    win.transferDialog.show(review.probe.find(d => d.kind === "playlist"))
+                    win.send("volume", 0)
+                    win.send("queue", list.songs)
+                } else if (win.playback.status !== "Playing" || win.playback.position < 1) return
+                else {
+                    backend.report("PASS transfer, playing " + win.now.title + " from " + JSON.stringify(win.now.sources))
+                    win.send("clearQueue")
+                    review.probeStep = 9
+                }
+                review.waits = 2
+                if (++review.probeStep < 10) return
             }
             if (p === "MockMini") {
                 win.miniOpen = true
