@@ -9,6 +9,9 @@ layout(std140,binding=0) uniform buf {
     vec2 grid;
     float sound;
     int kind;
+    // The listener's own scene: shape, size, detail, colour and position x, y, light, spread.
+    vec4 form;
+    vec4 place;
 };
 
 float hash(vec2 p){
@@ -271,6 +274,42 @@ void main(){
         m=clamp(.05+1.35*(a.y-.30)+.35*core,0.,1.);
         vec2 s=floor(p*grid.y);
         k+=.60*step(.994,hash(s))*(.45+.55*sin(t*.6+hash(s+4.)*60.));
+    }else if(kind==15){
+        // A scene from the editor. Six shapes share the same controls.
+        vec2 q=p-place.xy*vec2(ax,.5);
+        float shape=form.x,size=.06+form.y*.50,fine=form.z,r=length(q),a=atan(q.y,q.x),spread=.6+place.w*5.;
+        if(shape<.5){
+            float o=max(0.,r-size);
+            k=below(size,r,u)*(.55+.45*smoothstep(-size,size,q.y))+step(size,r)*exp(-o*(7.-spread))*(.20+.55*pow(.5+.5*cos(o*(24.+90.*fine)-t*.8),2.));
+            m=form.w*exp(-o*3.)+.35*below(size,r,u)*form.w;
+        }else if(shape<1.5){
+            for(int i=0;i<6;i++){
+                float f=float(i),w=q.y+.42-f*.14*(.5+size*1.6)+size*.30*sin(x*(2.+fine*9.)+t*(.25+.07*f)+f*1.3);
+                k=max(k,exp(-abs(w)*(46.-spread*6.))*(1.-f*.11)+.10*step(w,0.)*exp(w*6.));
+                m=max(m,form.w*exp(-abs(w)*24.));
+            }
+        }else if(shape<2.5){
+            float ray=pow(.5+.5*cos(a*floor(4.+fine*28.)+t*.18),2.+(1.-form.y)*12.);
+            k=ray*exp(-r*(3.4-spread*.5))+.9*exp(-r*r/(size*size*.12));
+            m=form.w*(exp(-r*2.4)+.3*ray);
+        }else if(shape<3.5){
+            float n=6.+fine*26.;
+            vec2 g=p*n+vec2(0.,t*.35),id=floor(g);
+            float h=hash(id),d=length(fract(g)-.5-.28*vec2(cos(h*6.28+t*.4),sin(h*6.28+t*.5)));
+            k=below(.10+size*.62*h,d,.08)*step(1.-(.25+place.w*.7),hash(id+5.))*(.35+.65*(.5+.5*sin(t*.9+h*40.)))*(.35+.65*exp(-r*1.4));
+            m=form.w*(.3+h*.7);
+        }else if(shape<4.5){
+            vec2 w=p*(1.2+fine*4.)+vec2(t*.03,-t*.02);
+            float v=fbm(w+2.2*fbm(w+t*.02));
+            k=smoothstep(.62-size*.55,.95-size*.30,v)*(.25+1.1*exp(-r*(2.8-spread*.45)));
+            m=clamp(form.w*(v*1.7-.25),0.,1.);
+        }else{
+            float n=5.+fine*22.;
+            float s=.5+.5*sin((x+.35*size*sin(y*6.+t*.3))*n),z=.5+.5*sin((y+.35*size*sin(x*5.-t*.25))*n);
+            k=pow(max(s,z),6.-form.y*4.)*(.12+.95*exp(-r*(3.-spread*.5)));
+            m=form.w*(.2+.8*s*z);
+        }
+        k*=.35+place.z*1.1;
     }else{
         // Bloom: oversized petals that open out of the lower right corner.
         vec2 q=p-vec2(ax*.70,-.34);

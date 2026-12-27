@@ -41,7 +41,7 @@ Item {
         Connections {
             target: prefs
             function onTintChanged() { captured.refresh() }
-            function onKindChanged() { captured.refresh() }
+            function onRecipeChanged() { captured.refresh() }
         }
         Connections {
             target: win.backdrop

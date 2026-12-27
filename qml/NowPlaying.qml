@@ -25,7 +25,7 @@ Item {
         place: Qt.point(start, 0)
         reach: Math.max(width, height) * 1.06
         tall: 1
-        light: (root.tab === 1 ? 0.20 : win.quiet ? 0.95 : root.narrow ? 0.30 : win.width < 1500 ? 0.46 : 0.62) * arrive.of(1)
+        light: (root.tab > 0 ? 0.20 : win.quiet ? 0.95 : root.narrow ? 0.30 : win.width < 1500 ? 0.46 : 0.62) * arrive.of(1)
         Behavior on light { enabled: win.moving && arrive.at > 1000; NumberAnimation { duration: Theme.pageMs * 2 } }
     }
     RowLayout {
@@ -43,7 +43,9 @@ Item {
             text: win.queue.length + (win.queue.length === 1 ? " track" : " tracks")
         }
         Act { visible: root.tab === 1 && win.queue.length > 0; text: "Manage queue"; glyph: "list-music"; pill: true; onClicked: win.go("Queue") }
-        Segments { options: ["Lyrics", "Queue"]; current: root.tab; onPicked: index => root.tab = index }
+        Act { glyph: "disc-3"; hint: prefs.record ? "Show the cover" : "Show the record"; chosen: prefs.record; onClicked: prefs.record = !prefs.record }
+        Act { glyph: "audio-lines"; hint: "Visualizer"; onClicked: win.go("Visual") }
+        Segments { cell: 92; options: ["Lyrics", "Queue", "Bookmarks"]; current: root.tab; onPicked: index => root.tab = index }
         Act {
             glyph: "maximize-2"
             text: win.focusMode ? "Exit focus" : "Focus"
@@ -67,6 +69,7 @@ Item {
             offset: Qt.vector2d(0, Theme.s4)
             color: Theme.shadowDeep
             opacity: big.opacity
+            visible: !prefs.record
         }
         Art {
             id: big
@@ -74,7 +77,14 @@ Item {
             height: width
             y: root.narrow ? 0 : Math.max(0, Math.round((identity.room - height - meta.height - Theme.s6) / 2))
             url: win.now?.cover || ""
+            opacity: win.coverFlying || prefs.record ? 0 : 1
+            visible: !prefs.record || win.coverFlying
+        }
+        Loader {
+            anchors.fill: big
+            active: prefs.record
             opacity: win.coverFlying ? 0 : 1
+            sourceComponent: RecordView { url: win.now?.cover || "" }
         }
         Column {
             id: meta
@@ -119,16 +129,11 @@ Item {
         Item {
             anchors.fill: parent
             visible: root.tab === 1
-            EdgeMask { id: fade; view: nextList }
-            ListView {
+            SortList {
                 id: nextList
                 anchors.fill: parent
-                clip: true
-                model: win.queue
-                boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: VBar {}
-                layer.enabled: contentHeight > height
-                layer.effect: MultiEffect { maskEnabled: true; maskSource: fade; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+                rows: win.queue
+                onSorted: (from, to) => win.send("moveQueue", { from, to })
                 header: Item { width: 1; height: root.narrow ? 0 : Theme.s4 }
                 footer: Item { width: 1; height: Theme.s16 }
                 delegate: SongRow {
@@ -137,6 +142,7 @@ Item {
                     position: index
                     width: nextList.width - Theme.s3
                     queued: true
+                    sortable: true
                     song: modelData
                 }
             }
@@ -152,6 +158,11 @@ Item {
                 action: win.now ? "Find songs" : ""
                 onTriggered: win.focusSearch()
             }
+        }
+        Loader {
+            anchors.fill: parent
+            active: root.tab === 2
+            source: "Moments.qml"
         }
     }
 }

@@ -16,13 +16,15 @@ cargo test --locked
 cargo clippy --locked --all-targets
 ```
 
+The tests that need the network are ignored by default. Run them with `cargo test --locked live -- --ignored`.
+
 Run `cargo run --locked --example live` for online catalog and lyrics checks. Start the desktop executable with `--capture` from a writable directory to run a low-volume playback and UI walkthrough. It uses a separate preview profile, saves screenshots and logs under `captures/`, and exits after the walkthrough. The profile persists between runs. Availability of recordings and metadata varies by provider.
 
 With the application running, exercise search, playback and queue operations. Save selected tracks to a verified album, then restart and confirm the library persists. Check that likes and playlists have independent lifecycles. Check lyrics, unavailable results, reduced motion and the 32-band spectrum during playback.
 
 For a focused playback regression check, run the executable with `--capture --check-follow` after the full walkthrough has saved a verified album in the preview profile. This checks the current line against the track timestamps and measures its offset from the center on both lyric screens. See `captures/report.txt` for the results.
 
-To capture chosen screens, pass scene names and window sizes, such as `--capture --profile=1 --review=Home,Album,VerifyAlb --sizes=1000x700,1920x1080`. A number after `--profile` keeps parallel runs apart. Scene names are in [Review.qml](qml/Review.qml). `VerifyAlb` checks saving, expanding and removing a real album song. `PaceHome` and `PaceNow` report frame timing.
+To capture chosen screens, pass scene names and window sizes, such as `--capture --profile=1 --review=Home,Album,VerifyAlb --sizes=1000x700,1920x1080`. A number after `--profile` keeps parallel runs apart. Scene names are in [Review.qml](qml/Review.qml). `VerifyAlb` checks saving, expanding and removing a real album song. `PaceHome`, `PaceNow` and `PaceVisual` report frame timing, so run them alone. `Listen`, `Styles`, `Lists`, `Tabs`, `Windows`, `Discover` and `Opening` walk through a group of features and report PASS or FAIL for each step. `Sound` plays real songs quietly to check crossfade, looping and fades. `Desk` turns on the tray and global shortcuts and waits at each READY line for a script to press them.
 
 ## Packages
 

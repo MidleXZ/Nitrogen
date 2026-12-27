@@ -10,6 +10,7 @@ crate-type = ["staticlib","rlib"]
 glyph-framework = { git = "https://github.com/glyphmusic/framework", tag = "v0.4.0", features = ["app", "youtube"] }
 raw-window-handle = "0.6"
 cxx = "1"
+souvlaki = { version = "0.8", default-features = false, features = ["use_zbus"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"

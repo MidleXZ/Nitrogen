@@ -1919,6 +1919,7 @@ dependencies = [
  "rusty-leveldb",
  "serde",
  "serde_json",
+ "souvlaki",
  "tempfile",
 ]
 

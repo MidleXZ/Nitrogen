@@ -129,7 +129,22 @@ Item {
                         scale: row.active && win.moving ? 1.05 : 1
                         transformOrigin: Item.Left
                         Behavior on scale { enabled: win.moving; NumberAnimation { duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.OutCubic } }
-                        text: row.modelData.text || ""
+                        // Lyrics only carry a time per line. Words share it by their length.
+                        readonly property bool worded: row.active && prefs.words && !view.manual
+                        readonly property int sung: {
+                            const line = row.modelData.text || "";
+                            if (!worded) return line.length;
+                            const next = view.lines[row.index + 1]?.time ?? win.playback.duration;
+                            const span = Math.max(0.6, Math.min(next - row.modelData.time, 0.9 + line.length * 0.085) * 0.92);
+                            const part = (win.playback.position - row.modelData.time + 0.12) / span;
+                            const at = Math.max(0, Math.min(1, part)) * line.length;
+                            if (at >= line.length) return line.length;
+                            const end = line.indexOf(" ", Math.floor(at));
+                            return end < 0 ? line.length : end;
+                        }
+                        function plain(t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;") }
+                        textFormat: worded ? Text.StyledText : Text.PlainText
+                        text: worded ? plain(row.modelData.text.slice(0, sung)) + "<font color='" + Theme.lyricRest + "'>" + plain(row.modelData.text.slice(sung)) + "</font>" : row.modelData.text || ""
                         color: row.active ? Theme.ink : rowHover.hovered ? Theme.accent : row.index < view.current ? Theme.lyricPast : Theme.lyricNext
                         Behavior on color {
                             ColorAnimation {

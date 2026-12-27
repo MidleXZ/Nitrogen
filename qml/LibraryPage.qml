@@ -13,10 +13,23 @@ Item {
     readonly property bool showPlaylists: filter === "all" || filter === "playlists"
     readonly property bool showAlbs: filter === "all" || filter === "albs"
     readonly property bool showLiked: filter === "liked"
-    readonly property var lists: sortedLists()
-    readonly property var albums: sortedAlbums()
-    readonly property var liked: sortedLiked()
-    readonly property var empty: (showPlaylists ? lists.length : 0) + (showAlbs ? albums.length : 0) + (showLiked ? liked.length : 0) === 0
+    readonly property string needle: find.needle
+    function hits(e) { return !needle || (e.title + " " + (e.artist || "")).toLowerCase().includes(needle) }
+    readonly property var pins: win.library.pins || []
+    readonly property var lists: pinnedFirst(sortedLists()).filter(hits)
+    readonly property var albums: pinnedFirst(sortedAlbums()).filter(hits)
+    readonly property var liked: sortedLiked().filter(hits)
+    // Saved songs that match, wherever they are kept.
+    readonly property var songs: {
+        if (!needle || filter !== "all") return []
+        const seen = new Set()
+        return win.owned.filter(s => !seen.has(s.id) && find.matches(s) && seen.add(s.id)).slice(0, 40).map((s, i) => ({ kind: "song", title: s.title, artist: s.artist, index: i, data: s }))
+    }
+    function pinnedFirst(arr) {
+        const on = e => pins.includes(win.pinKey(e))
+        return arr.filter(e => e.kind === "liked").concat(arr.filter(e => e.kind !== "liked" && on(e)), arr.filter(e => e.kind !== "liked" && !on(e)))
+    }
+    readonly property var empty: (showPlaylists ? lists.length : 0) + (showAlbs ? albums.length : 0) + (showLiked ? liked.length : 0) + songs.length === 0
     readonly property var chips: [
         {
             key: "all",
@@ -68,7 +81,9 @@ Item {
         const arr = win.library.lists.map((l, i) => ({
                 kind: "playlist",
                 title: l.name,
-                sub: l.songs.length + (l.songs.length === 1 ? " track" : " tracks"),
+                sub: (l.rule ? "Smart  ·  " : "") + l.songs.length + (l.songs.length === 1 ? " track" : " tracks"),
+                own: l.cover || "",
+                folder: l.folder || "",
                 cover: (l.songs[0] || {}).cover || "",
                 index: i,
                 count: l.songs.length,
@@ -157,15 +172,22 @@ Item {
     readonly property real tile: (scroll.width - Theme.s3 + Theme.s4) / columns - Theme.s4
     readonly property var groups: {
         const result = []
-        function section(title, arr, type) {
-            result.push({heading: title, type, count: arr.length})
+        function section(title, arr, type, extra = {}) {
+            if (needle && !arr.length) return
+            const across = extra.flat ? 1 : columns
+            result.push({heading: title, type, count: arr.length, folder: !!extra.folder})
             if (!arr.length) result.push({empty: true, type})
-            for (let i = 0; i < arr.length; i += columns)
-                result.push({entries: arr.slice(i, i + columns), type})
+            for (let i = 0; i < arr.length; i += across)
+                result.push({entries: arr.slice(i, i + across), type, flat: !!extra.flat})
         }
-        if (showPlaylists) section("Playlists", lists, "playlist")
+        if (showPlaylists) {
+            section("Playlists", lists.filter(e => !e.folder), "playlist")
+            for (const name of [...new Set(lists.map(e => e.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b)))
+                section(name, lists.filter(e => e.folder === name), "playlist", { folder: true })
+        }
         if (showAlbs) section("Your Alb's", albums, "album")
         if (showLiked) section("Liked Songs", liked, "song")
+        section("Songs", songs, "song", { flat: true })
         return result
     }
     function playEntry(e) {
@@ -176,13 +198,12 @@ Item {
             else openEntry(e, null)
         }
     }
-    component PlaylistTools: Row {
-        id: tools
+    component More: Act {
+        id: more
         required property var entry
-        Act { glyph: "arrow-up"; hint: "Move up"; visible: root.sort === "custom"; enabled: tools.entry.index > 0; onClicked: win.send("move", {index: tools.entry.index, to: tools.entry.index - 1}) }
-        Act { glyph: "arrow-down"; hint: "Move down"; visible: root.sort === "custom"; enabled: tools.entry.index < win.library.lists.length - 1; onClicked: win.send("move", {index: tools.entry.index, to: tools.entry.index + 1}) }
-        Act { glyph: "pencil"; hint: "Rename playlist"; onClicked: win.edit("rename", tools.entry.index) }
-        Act { glyph: "trash-2"; hint: "Delete playlist"; onClicked: win.edit("delete", tools.entry.index) }
+        glyph: "ellipsis"
+        hint: "More actions"
+        onClicked: listMenu.openFor(entry, more)
     }
     ColumnLayout {
         anchors.fill: parent
@@ -218,11 +239,12 @@ Item {
                 }
             }
             Item { Layout.fillWidth: true }
+            Find { id: find; Layout.preferredWidth: win.width < 1200 ? 190 : 260; placeholderText: "Find in library" }
             Act {
                 id: sortButton
                 glyph: "arrow-up-down"
                 text: root.sortLabel
-                onClicked: sortMenu.opened ? sortMenu.close() : sortMenu.openAt(sortButton)
+                onClicked: sortMenu.opened ? sortMenu.close() : sortMenu.under(sortButton)
             }
             Segments {
                 icons: true
@@ -234,27 +256,35 @@ Item {
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            EdgeMask { id: fade; view: scroll }
-            ListView {
+            StateMessage {
+                anchors.centerIn: parent
+                width: Math.min(parent.width, 480)
+                height: implicitHeight
+                visible: !!root.needle && root.empty
+                centered: true
+                art: "library"
+                title: "Nothing saved matches “" + find.text.trim() + "”"
+                message: "Search everywhere to find it and keep it."
+                action: "Search everywhere"
+                onTriggered: win.previewSearch(find.text.trim())
+            }
+            SortList {
                 id: scroll
                 anchors.fill: parent
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-                model: root.groups
-                ScrollBar.vertical: VBar {}
-                layer.enabled: contentHeight > height
-                layer.effect: MultiEffect { maskEnabled: true; maskSource: fade; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+                collection: root.filter + "|" + root.needle + "|" + root.sort
+                rows: root.groups
                 footer: Item { width: 1; height: Theme.s16 }
                 delegate: Loader {
                     id: chunk
                     required property var modelData
                     required property int index
                     width: scroll.width - Theme.s3
-                    sourceComponent: modelData.heading ? heading : modelData.empty ? blank : root.gridMode ? gridRow : listRow
+                    sourceComponent: modelData.heading ? heading : modelData.empty ? blank : root.gridMode && !modelData.flat ? gridRow : listRow
                     Component {
                         id: heading
                         RowLayout {
                             height: chunk.index ? Theme.s16 : Theme.s8
+                            Image { visible: chunk.modelData.folder; Layout.preferredWidth: 20; Layout.preferredHeight: 20; sourceSize: Qt.size(40, 40); source: "qrc:/icons/folder.svg" }
                             SectionTitle { text: chunk.modelData.heading }
                             Item { Layout.fillWidth: true }
                             Act { visible: chunk.modelData.type === "song" && chunk.modelData.count > 0; glyph: "arrow-right"; hint: "Open Liked Songs"; onClicked: win.go("Liked Songs") }
@@ -287,13 +317,15 @@ Item {
                                     cover: modelData.cover
                                     likes: modelData.kind === "liked"
                                     playlist: modelData.kind === "playlist"
+                                    own: modelData.own || ""
+                                    pinned: modelData.kind !== "song" && root.pins.includes(win.pinKey(modelData))
                                     songs: likes ? win.library.likes : modelData.data?.songs || []
                                     song: root.entrySong(modelData)
                                     onOpened: root.openEntry(modelData, art)
                                     onPlay: root.playEntry(modelData)
-                                    hasTools: playlist || modelData.kind === "song"
+                                    hasTools: true
                                     tools: [
-                                        PlaylistTools { entry: gridTile.modelData; visible: gridTile.playlist },
+                                        More { entry: gridTile.modelData; visible: gridTile.modelData.kind !== "song" },
                                         TrackActions { song: gridTile.song; visible: gridTile.modelData.kind === "song" }
                                     ]
                                 }
@@ -338,11 +370,12 @@ Item {
                                     contentItem: RowLayout {
                                         spacing: Theme.s3
                                         Art { id: sleeve; visible: entry.kind === "album"; Layout.preferredWidth: Theme.s12; Layout.preferredHeight: Theme.s12; url: visible ? entry.cover : "" }
-                                        CollectionArt { visible: entry.kind !== "album"; Layout.preferredWidth: Theme.s12; Layout.preferredHeight: Theme.s12; likes: entry.kind === "liked"; songs: entry.data?.songs || [] }
+                                        CollectionArt { visible: entry.kind !== "album"; Layout.preferredWidth: Theme.s12; Layout.preferredHeight: Theme.s12; likes: entry.kind === "liked"; songs: entry.data?.songs || []; cover: entry.own || "" }
                                         Ink { Layout.fillWidth: true; text: entry.title; font.bold: true; font.pixelSize: Theme.cardPx }
                                         Ink { Layout.fillWidth: true; text: entry.artist || ""; color: Theme.muted }
+                                        Image { visible: root.pins.includes(win.pinKey(entry)); Layout.preferredWidth: 15; Layout.preferredHeight: 15; sourceSize: Qt.size(30, 30); source: "qrc:/icons/pin.svg" }
                                         Ink { text: entry.sub; numeric: true; color: Theme.muted }
-                                        PlaylistTools { entry: chunk.modelData.entries[0]; visible: entry.kind === "playlist" }
+                                        More { entry: chunk.modelData.entries[0] }
                                         Act { glyph: "arrow-right"; hint: "Open " + entry.title; onClicked: root.openEntry(entry, sleeve) }
                                     }
                                 }
@@ -364,43 +397,17 @@ Item {
             }
         }
     }
-    onFilterChanged: scroll.positionViewAtBeginning()
     ParallelAnimation {
         id: switchView
         NumberAnimation { target: scroll; property: "opacity"; from: win.moving ? 0.2 : 1; to: 1; duration: win.moving ? Theme.transitionMs : 0 }
         NumberAnimation { target: scroll; property: "scale"; from: win.moving ? 0.99 : 1; to: 1; duration: win.moving ? Theme.transitionMs : 0 }
     }
-    Popup {
+    Pop {
         id: sortMenu
-        focus: true
-        parent: Overlay.overlay
-        padding: Theme.s2
         width: 228
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        background: Rectangle {
-            radius: Theme.rCard
-            color: Theme.overlay
-            border.color: Theme.edge
-            border.width: 1
-        }
-        function openAt(anchor) {
-            const p = anchor.mapToItem(Overlay.overlay, anchor.width - width, anchor.height + 6);
-            const layer = sortMenu.parent;
-            sortMenu.x = Math.max(8, Math.min(layer ? layer.width - sortMenu.width - 8 : p.x, p.x));
-            sortMenu.y = Math.max(8, Math.min(layer ? layer.height - sortMenu.implicitHeight - 8 : p.y, p.y));
-            sortMenu.open();
-        }
         contentItem: Column {
             spacing: 2
-            Ink {
-                width: parent.width - Theme.s4
-                leftPadding: Theme.s2
-                height: Theme.s8
-                color: Theme.muted
-                font.pixelSize: Theme.smallPx
-                font.bold: true
-                text: "Sort library"
-            }
+            Pop.Head { text: "Sort library" }
             Repeater {
                 model: root.sorts
                 Act {

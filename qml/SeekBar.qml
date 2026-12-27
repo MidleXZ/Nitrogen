@@ -9,6 +9,9 @@ Slider {
     property real hoverX: 0
     readonly property bool lit: hovered || pressed || visualFocus
     readonly property real hoverValue: from + (to - from) * Math.max(0, Math.min(1, (hoverX - leftPadding) / Math.max(1, availableWidth)))
+    // Marks of the playing song and the part that repeats.
+    readonly property var marks: (win.library.marks || []).filter(m => m.song.id === win.now?.id)
+    readonly property var section: win.playback.section || null
     readonly property real shownValue: pressed ? value : hovered ? hoverValue : reading
     implicitHeight: Theme.s8
     implicitWidth: 120
@@ -60,6 +63,32 @@ Slider {
                         duration: win.shortMs
                     }
                 }
+            }
+        }
+        Rectangle {
+            readonly property real end: slider.section?.to || slider.section?.from || 0
+            visible: !!slider.section
+            anchors.verticalCenter: parent.verticalCenter
+            x: (slider.section?.from || 0) / slider.to * parent.width - 3
+            width: Math.max(6, (end - (slider.section?.from || 0)) / slider.to * parent.width + 6)
+            height: 18
+            radius: 6
+            color: Qt.alpha(Theme.mint, 0.14)
+            border.width: 2
+            border.color: Theme.mint
+        }
+        Repeater {
+            model: slider.marks
+            Rectangle {
+                required property var modelData
+                anchors.verticalCenter: parent.verticalCenter
+                x: modelData.at / slider.to * parent.width - width / 2
+                width: 8
+                height: 8
+                radius: 4
+                color: Theme.mint
+                border.width: 2
+                border.color: Theme.base
             }
         }
     }

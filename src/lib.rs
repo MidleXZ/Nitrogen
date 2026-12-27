@@ -1,13 +1,29 @@
-use glyph_framework::{LyricsState, Player, QueueItem, Repeat, Status};
+use glyph_framework::{
+    engine::{
+        embed::{set_page_opener, PageRequest},
+        eq,
+    },
+    LyricsState, Player, PlayerError, QueueItem, Repeat, Status,
+};
 use serde_json::{json, Value};
 use std::{
     path::PathBuf,
-    sync::{mpsc, Arc, OnceLock},
+    sync::{
+        atomic::{AtomicUsize, Ordering::Relaxed},
+        mpsc, Arc, OnceLock,
+    },
     thread,
     time::Duration,
 };
+mod controls;
+mod deck;
+mod discord;
 mod library;
+mod plays;
 mod transfer;
+use controls::{Controls, Press};
+use deck::Deck;
+use discord::Discord;
 use library::*;
 
 #[cxx::bridge]
@@ -25,20 +41,34 @@ mod ffi {
 type Events = mpsc::Sender<(String, Value)>;
 pub struct Core {
     player: Arc<OnceLock<Player>>,
-    commands: mpsc::Sender<(String, String)>,
+    commands: Option<mpsc::Sender<(String, String)>>,
     events: mpsc::Receiver<(String, Value)>,
+    window: Arc<AtomicUsize>,
+    worker: Option<thread::JoinHandle<()>>,
+}
+/// Closing the app waits for the last listen to be written.
+impl Drop for Core {
+    fn drop(&mut self) {
+        self.commands = None;
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
 }
 fn start(path: &str) -> Box<Core> {
     let (commands, rx) = mpsc::channel();
     let (tx, events) = mpsc::channel();
-    let core = Box::new(Core {
+    let mut core = Box::new(Core {
         player: Arc::default(),
-        commands,
+        commands: Some(commands),
         events,
+        window: Arc::default(),
+        worker: None,
     });
     let shared = core.player.clone();
+    let window = core.window.clone();
     let file = PathBuf::from(path);
-    thread::spawn(move || {
+    core.worker = Some(thread::spawn(move || {
         let session_file = file.with_file_name("session.json");
         let mut db = Store::open(file, tx.clone());
         let player = match Player::builder()
@@ -56,7 +86,18 @@ fn start(path: &str) -> Box<Core> {
             }
         };
         let _ = shared.set(player.clone());
-        player.set_embed_bounds(20., 180., 360., 220.);
+        // A song that only plays on its web page used to open the browser on its own. Now the listener is asked.
+        let ask = tx.clone();
+        set_page_opener(Arc::new(move |page| {
+            if let PageRequest::Open(url) = page {
+                let _ = ask.send(("page".into(), json!(url)));
+            }
+        }));
+        let mut deck = Deck::new(1.0);
+        let (mut spread, mut endless) = (true, false);
+        let mut extended = String::new();
+        let mut controls = None::<Controls>;
+        let mut discord = None::<(String, Discord)>;
         let mut last_saved = Session::default();
         let mut last_save = std::time::Instant::now();
         if let Some(session) = Session::load(&session_file) {
@@ -64,7 +105,7 @@ fn start(path: &str) -> Box<Core> {
             player.play_at(session.index.min(session.queue.len() - 1));
             player.pause();
             player.seek(Duration::from_secs_f64(session.position.max(0.0)));
-            player.set_volume(session.volume);
+            deck.volume = session.volume;
             last_saved = session;
         }
         db.discover(&player);
@@ -72,6 +113,9 @@ fn start(path: &str) -> Box<Core> {
         let mut last_queue = None;
         let mut last_lyrics = Value::Null;
         let mut history = String::new();
+        // The song a listener chose by hand stays when it cannot play, so they can retry it. Others are skipped.
+        let mut picked = None;
+        let mut skipped = vec![];
         loop {
             match rx.recv_timeout(Duration::from_millis(33)) {
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -81,7 +125,70 @@ fn start(path: &str) -> Box<Core> {
                         continue;
                     };
                     let number = v.as_f64().unwrap_or_default();
+                    if ["play", "queue", "restoreQueue", "at", "previous", "next"]
+                        .contains(&action.as_str())
+                    {
+                        deck.wake()
+                    }
+                    let at = |i: usize| player.state().queue.get(i).and_then(track).map(|s| s.id);
                     match action.as_str() {
+                        "play" => picked = v["id"].as_str().map(str::to_owned),
+                        "at" => picked = at(number as usize),
+                        "previous" => {
+                            picked = player.state().index.and_then(|i| at(i.saturating_sub(1)))
+                        }
+                        _ => {}
+                    }
+                    match action.as_str() {
+                        // Every playback preference arrives together, at the start and after each change.
+                        "setup" => {
+                            let on = |k: &str| v[k] == true;
+                            (spread, endless, deck.soft) =
+                                (on("spread"), on("endless"), on("soft"));
+                            player.set_crossfade(Duration::from_secs_f64(
+                                v["crossfade"].as_f64().unwrap_or(0.).clamp(0., 20.),
+                            ));
+                            let mut gains = [0f32; 10];
+                            for (g, want) in gains
+                                .iter_mut()
+                                .zip(v["gains"].as_array().into_iter().flatten())
+                            {
+                                *g = want.as_f64().unwrap_or(0.) as f32
+                            }
+                            eq::set(on("eq"), gains);
+                            let id = v["discord"].as_str().filter(|id| {
+                                (15..=21).contains(&id.len())
+                                    && id.bytes().all(|b| b.is_ascii_digit())
+                            });
+                            if id != discord.as_ref().map(|d| d.0.as_str()) {
+                                discord = id.map(|id| {
+                                    (id.to_owned(), Discord::new(id.to_owned(), tx.clone()))
+                                })
+                            }
+                        }
+                        "sleep" => deck.set_sleep(&v, &history),
+                        "section" => deck.set_section(&v, &history),
+                        "moveQueue" => player.move_item(
+                            v["from"].as_u64().unwrap_or(u64::MAX) as usize,
+                            v["to"].as_u64().unwrap_or(u64::MAX) as usize,
+                        ),
+                        "enqueueAll" => {
+                            for s in serde_json::from_value::<Vec<Song>>(v).unwrap_or_default() {
+                                player.enqueue(s.hit())
+                            }
+                        }
+                        "removeAll" if v["queue"].is_array() => {
+                            // From the end, so the earlier positions stay valid.
+                            let mut at = v["queue"]
+                                .as_array()
+                                .unwrap()
+                                .iter()
+                                .filter_map(Value::as_u64)
+                                .collect::<Vec<_>>();
+                            at.sort();
+                            at.dedup();
+                            at.into_iter().rev().for_each(|i| player.remove(i as usize))
+                        }
                         "search" => player.search(v.as_str().unwrap_or_default()),
                         "lyricsRetry" => {
                             player.set_lyrics(false);
@@ -128,18 +235,24 @@ fn start(path: &str) -> Box<Core> {
                         }
                         "at" => player.play_at(number as usize),
                         "remove" => player.remove(number as usize),
-                        "toggle" => {
-                            if player.state().status == Status::Failed {
-                                player.resume()
-                            } else {
-                                player.toggle()
-                            }
-                        }
+                        "toggle" => deck.toggle(&player, &player.state()),
                         "previous" => player.previous(),
                         "next" => player.next(),
+                        "shuffle" if spread => {
+                            let s = player.state();
+                            let start = s.index.map_or(0, |i| i + 1);
+                            let artist = |q: &QueueItem| plays::lead(q.artist()).to_lowercase();
+                            let tail = s.queue.iter().skip(start).map(artist).collect::<Vec<_>>();
+                            let before = s.current().map(artist);
+                            let order =
+                                deck::spread(&tail, before.as_deref(), &mut deck::Rng::random());
+                            for (from, to) in deck::moves(&order) {
+                                player.move_item(start + from, start + to)
+                            }
+                        }
                         "shuffle" => player.shuffle(),
                         "seek" => player.seek(Duration::from_millis((number * 1000.) as u64)),
-                        "volume" => player.set_volume(number.clamp(0., 1.) as f32),
+                        "volume" => deck.volume = number.clamp(0., 1.) as f32,
                         "repeat" => player.set_repeat(match player.state().repeat {
                             Repeat::Off => Repeat::All,
                             Repeat::All => Repeat::One,
@@ -149,8 +262,31 @@ fn start(path: &str) -> Box<Core> {
                     }
                 }
             }
-            db.receive();
+            db.receive(&player);
             let s = player.state();
+            deck.tick(&player, &s, &history);
+            if controls.is_none() && window.load(Relaxed) != 0 {
+                controls = Some(Controls::new(window.load(Relaxed)))
+            }
+            for press in controls.iter().flat_map(|c| c.presses.try_iter()) {
+                let at = s.position.as_secs_f64();
+                let seek = |to: f64| player.seek(Duration::from_secs_f64(to.max(0.)));
+                match press {
+                    Press::Toggle => deck.toggle(&player, &s),
+                    Press::Play => deck.pause(&player, &s, false),
+                    Press::Pause => deck.pause(&player, &s, true),
+                    Press::Next => {
+                        deck.wake();
+                        player.next()
+                    }
+                    Press::Previous => {
+                        deck.wake();
+                        player.previous()
+                    }
+                    Press::By(by) => seek(at + by),
+                    Press::To(to) => seek(to),
+                }
+            }
             if !last_search
                 .as_ref()
                 .is_some_and(|prev| Arc::ptr_eq(prev, &s.search))
@@ -176,7 +312,7 @@ fn start(path: &str) -> Box<Core> {
                         queue: Vec::new(),
                         index: 0,
                         position: 0.0,
-                        volume: s.volume,
+                        volume: deck.volume,
                     };
                     if session.save(&session_file).is_ok() {
                         last_saved = session;
@@ -187,7 +323,7 @@ fn start(path: &str) -> Box<Core> {
                 let current_index = s.index.unwrap_or(0);
                 let changed = queue_songs.len() != last_saved.queue.len()
                     || current_index != last_saved.index
-                    || (s.volume - last_saved.volume).abs() > 0.001
+                    || (deck.volume - last_saved.volume).abs() > 0.001
                     || queue_songs
                         .iter()
                         .zip(&last_saved.queue)
@@ -203,7 +339,7 @@ fn start(path: &str) -> Box<Core> {
                         queue: queue_songs,
                         index: current_index,
                         position,
-                        volume: s.volume,
+                        volume: deck.volume,
                     };
                     if session.save(&session_file).is_ok() {
                         last_saved = session;
@@ -220,6 +356,45 @@ fn start(path: &str) -> Box<Core> {
                     history = song.id.clone();
                     db.played(song.clone());
                 }
+            }
+            if s.status == Status::Playing {
+                skipped.clear()
+            }
+            if let (Some(PlayerError::Startup(_)), Some(song), Some(i)) =
+                (s.error.as_deref(), &now, s.index)
+            {
+                // Three in a row point to a lost connection rather than to missing songs.
+                if s.status == Status::Failed
+                    && picked.as_ref() != Some(&song.id)
+                    && i + 1 < s.queue.len()
+                    && skipped.len() < 3
+                    && !skipped.contains(&i)
+                {
+                    skipped.push(i);
+                    db.error(format!("Skipped “{}”. No source has it.", song.title));
+                    player.next()
+                }
+            }
+            let playing = s.status == Status::Playing && !deck.stopping();
+            let position = s.position.as_secs_f64();
+            if db.plays.follow(now.as_ref(), playing, position) {
+                db.publish()
+            }
+            if let Some(c) = &mut controls {
+                c.follow(now.as_ref(), playing, position)
+            }
+            if let Some((_, d)) = &mut discord {
+                d.follow(now.as_ref(), playing, position)
+            }
+            if endless
+                && playing
+                && s.repeat == Repeat::Off
+                && extended != history
+                && s.index.is_some_and(|i| i + 1 == s.queue.len())
+            {
+                extended = history.clone();
+                let known = s.queue.iter().filter_map(track).collect::<Vec<_>>();
+                db.extend(&player, &known)
             }
             let (lyrics, line) = match &s.lyrics {
                 LyricsState::Found(l) => {
@@ -238,9 +413,10 @@ fn start(path: &str) -> Box<Core> {
                 let _ = tx.send(("lyrics".into(), lyrics.clone()));
                 last_lyrics = lyrics
             }
-            let _=tx.send(("state".into(),json!({"song":now,"error":s.error.as_ref().map(|e|e.to_string()),"status":format!("{:?}",s.status),"position":s.position.as_secs_f64(),"duration":s.duration.unwrap_or_default().as_secs_f64(),"volume":s.volume,"repeat":format!("{:?}",s.repeat),"spectrum":s.spectrum,"embed":s.embed.is_some(),"index":s.index,"line":line})));
+            let _=tx.send(("state".into(),json!({"song":now,"error":s.error.as_ref().map(|e|e.to_string()),"status":if deck.stopping(){"Paused".into()}else{format!("{:?}",s.status)},"position":s.position.as_secs_f64(),"duration":s.duration.unwrap_or_default().as_secs_f64(),"volume":deck.volume,"sleep":deck.sleep_state(),"section":deck.section.as_ref().map(|s|json!({"from":s.from,"to":s.to})),"repeat":format!("{:?}",s.repeat),"spectrum":s.spectrum,"embed":s.embed.is_some(),"index":s.index,"line":line})));
         }
-    });
+        db.plays.finish();
+    }));
     core
 }
 fn track(q: &QueueItem) -> Option<Song> {
@@ -252,7 +428,9 @@ fn track(q: &QueueItem) -> Option<Song> {
 }
 impl Core {
     fn dispatch(&self, action: &str, data: &str) {
-        let _ = self.commands.send((action.into(), data.into()));
+        if let Some(commands) = &self.commands {
+            let _ = commands.send((action.into(), data.into()));
+        }
     }
     fn poll(&self) -> String {
         let mut updates = serde_json::Map::new();
@@ -269,6 +447,7 @@ impl Core {
         let Some(p) = self.player.get() else {
             return false;
         };
+        self.window.store(handle, Relaxed);
         #[cfg(target_os = "windows")]
         let host = raw_window_handle::Win32WindowHandle::new(
             std::num::NonZeroIsize::new(handle as isize).unwrap(),
@@ -283,7 +462,9 @@ impl Core {
         if let Err(e) = p.attach_embed_host(host) {
             eprintln!("Using external player: {e}");
         }
-        let _ = (p, handle);
+        // The widget only carries sound here, so it stays outside the window.
+        p.set_embed_bounds(-4000., 0., 320., 200.);
+        let _ = handle;
         true
     }
     fn pump(&self) {

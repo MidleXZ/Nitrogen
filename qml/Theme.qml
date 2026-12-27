@@ -10,6 +10,8 @@ QtObject {
     readonly property color muted: Qt.alpha(ink, 0.72)
     readonly property color lyricPast: Qt.alpha(ink, 0.34)
     readonly property color lyricNext: Qt.alpha(ink, 0.62)
+    // Words of the current line that are still to come. Opaque, because rich text drops the alpha.
+    readonly property color lyricRest: "#7F93B4"
     readonly property color blue: "#3B82F6"
     readonly property color blueDeep: "#2563CF"
     readonly property color primary: "#235FCC"

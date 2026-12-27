@@ -118,6 +118,10 @@ Item {
         if (mockScenes.includes(p)) {
             win.go("Now")
             win.focusMode = p === "MockFocus" || p === "MockQuiet"
+        } else if (p === "PaceVisual") {
+            mock()
+            prefs.visual = 3
+            win.go("Visual")
         } else if (nowScenes.includes(p)) {
             if (!review.started) {
                 if (!win.library.likes.length) return false
@@ -263,6 +267,125 @@ Item {
         }
     }
     property alias burst: burstDemo
+    // Holds one playing song, so a scene looks the same each time.
+    function mock(position = 51, extra = {}) {
+        win.held = true
+        const song = win.library.likes.find(s => s.title.includes("Lucky")) || win.library.likes[0]
+        win.queue = win.library.likes.slice(0, 14)
+        win.lyrics = { message: "", lines: [[1, "Like the legend of the phoenix, huh"], [8, "Our ends were beginnings"], [15, "What keeps the planet spinning? Ah"], [22, "The force from the beginning"], [42, "To give up who we are"], [50, "So let's raise the bar and our cups"], [55, "And our cups to the stars"], [62, "She's all night 'til the sun"]].map(l => ({ time: l[0], text: l[1] })) }
+        win.playback = Object.assign({ song, status: "Playing", position, duration: 370, line: 5, volume: 0.6, index: 0, repeat: "Off",
+            spectrum: Array.from({ length: 32 }, (_, i) => Math.max(0.05, 0.62 * Math.exp(-i / 14) + 0.16 * Math.sin(i * 1.3))) }, extra)
+    }
+    function settings(tab) { win.go("Settings"); Qt.callLater(() => win.screenItem.tab = tab) }
+    function bigList() { return win.library.lists.findIndex(l => l.songs.length > 8 && !l.rule) }
+    // Scenes made of steps: [what to do, what must be true afterwards or null, name of the picture or "", ticks to wait].
+    readonly property var missing: ({ id: "zqxv nobody\u001fqqzz no such song", title: "Qqzz No Such Song", artist: "Zqxv Nobody", album: "", cover: "", duration: 200000, isrc: null, sources: [] })
+    readonly property var tours: ({
+        Listen: [
+            [() => { prefs.record = false; prefs.words = true; mock(52.2); win.openNow(null, 0) }, null, "words", 6],
+            [() => prefs.record = true, null, "record", 6],
+            [() => win.screenItem.tab = 2, null, "bookmarks-empty", 4],
+            [() => { win.library = Object.assign({}, win.library, { marks: [{ song: win.now, at: 48 }, { song: win.now, at: 201 }, { song: win.library.likes[3], at: 77 }] }); mock(52, { section: { from: 95, to: 160 }, sleep: { left: 1500 } }) }, null, "bookmarks", 4],
+            [() => playerMenu.under(transport), () => playerMenu.opened && win.popped, "player-menu", 3],
+            [() => playerMenu.close(), () => !win.openPop, "", 2],
+            [() => { win.go("Home"); songMenu.openAt(win.now, 300, 300) }, () => win.popped, "song-menu", 3],
+            [() => songMenu.close(), () => !win.popped, "", 3]
+        ],
+        Discover: [
+            [() => { win.go("Recap"); Qt.callLater(() => win.screenItem.span = 2) }, () => win.recap?.plays > 0, "recap", 6],
+            [() => win.screenItem.view.contentY = 420, null, "recap-more", 3],
+            [() => win.go("Map"), () => win.screenItem.ready, "map", 50],
+            [() => win.screenItem.hot = 0, null, "map-hot", 3]
+        ],
+        Online: [
+            [() => { settings(1); prefs.sceneMode = 2; weather.kind = -1; weather.find("Oslo") }, () => prefs.city.startsWith("Oslo") && weather.kind >= 0 && win.sceneKind === weather.kind, "set-oslo", 20],
+            [() => { prefs.sceneMode = 0; prefs.city = prefs.spot = ""; win.send("volume", 0.03); win.send("mix", { kind: "daily", name: "Daily mix", day: 20000 }) }, () => win.queue.length > 20 && win.playback.status === "Playing", "", 60],
+            [() => win.radio(win.library.likes[0]), () => win.queue.length > 10 && win.queue[0].id === win.library.likes[0].id, "", 50],
+            [() => { review.probe = win.library.likes.length; win.send("backup", "captures/backup.json"); win.send("like", win.library.likes[0]) }, () => win.library.likes.length === review.probe - 1, "", 5],
+            [() => win.send("restore", "captures/backup.json"), () => win.library.likes.length === review.probe, "restored", 5]
+        ],
+        // Features outside the window. A script answers each READY line the way Windows would.
+        Desk: [
+            [() => { win.extras = true; prefs.tray = prefs.trayClose = prefs.shortcuts = true; win.send("volume", 0.03); win.send("queue", win.library.likes.slice(0, 3)) }, () => tray.item?.available && !desktop.taken.length && win.playback.status === "Playing", "", 45],
+            [() => { review.probe = win.playback.volume; backend.report("READY hotkey") }, () => win.playback.volume > review.probe, "", 12],
+            [() => backend.report("READY taskbar"), () => win.playback.status === "Paused", "", 12],
+            [() => backend.report("READY media"), () => win.playback.status === "Playing", "", 24],
+            [() => win.close(), () => !win.visible && win.playback.status === "Playing", "", 6],
+            [() => win.bringMain(), () => win.visible, "", 5],
+            [() => win.leave(), () => false, "", 20]
+        ],
+        // A song nobody carries is skipped, unless the listener chose it.
+        Missing: [
+            [() => { win.send("volume", 0.03); win.send("queue", [review.missing, win.library.likes[0]]) }, () => win.now.id === win.library.likes[0].id && win.playback.status === "Playing", "", 50],
+            [() => win.send("play", review.missing), () => win.now.title === review.missing.title && win.playback.status === "Failed", "missing", 40]
+        ],
+        // Real songs through the real player, quietly.
+        Sound: [
+            [() => { win.send("volume", 0.03); prefs.crossfade = 6; win.send("queue", win.library.likes.slice(0, 4)) }, () => win.playback.status === "Playing" && win.playback.position > 1, "sound-play", 45],
+            [() => {}, () => win.playback.spectrum.some(v => v > 0.02), "", 2],
+            [() => { review.probe = [win.now.id]; win.send("seek", win.playback.duration - 9) }, () => win.now.id !== review.probe[0] && win.playback.status === "Playing", "sound-next", 45],
+            [() => win.send("section", { from: 20, to: 23 }), () => win.playback.section?.to === 23, "", 2],
+            [() => win.send("seek", 21), () => win.playback.position < 23.6 && win.playback.position > 19, "", 24],
+            [() => { win.send("section", {}); win.send("toggle") }, () => win.playback.status === "Paused", "", 5],
+            [() => win.send("toggle"), () => win.playback.status === "Playing", "", 6]
+        ],
+        Styles: [0, 1, 2, 3, 4].map(n => [() => { mock(); prefs.visual = n; win.go("Visual"); win.wake() }, null, "visual-" + n, 5]).concat([
+            [() => { win.beat(1) }, null, "visual-beat", 1], [() => {}, () => win.quiet, "visual-quiet", 12], [() => win.go("Home"), () => !win.quiet, "", 3]]),
+        Lists: [
+            [() => { win.openPlaylist(bigList()) }, () => win.screenItem.items.length > 8, "list", 4],
+            [() => { const e = win.screenItem.entry; listMenu.openFor(e, transport) }, () => listMenu.opened, "list-menu", 3],
+            [() => { listMenu.close(); win.edit("folder", win.listIndex) }, null, "folder", 3],
+            [() => { dialog.close(); win.edit("create") }, null, "create", 3],
+            [() => { dialog.close(); win.chooseCover(win.listIndex) }, () => coverSheet.opened, "cover-sheet", 4],
+            [() => { coverSheet.close(); win.options(win.library.likes.slice(0, 3)) }, null, "add-many", 3],
+            [() => { dialog.close(); const s = win.screenItem; s.picks.tap(1, false); s.picks.tap(4, true) }, () => win.screenItem.picks.count === 4, "select", 3],
+            [() => win.screenItem.picks.clear(), () => !win.screenItem.picks.on, "", 2],
+            [() => { const v = win.screenItem.view; v.contentY = v.originY + 240; v.lift(3, 100, 64); v.pointer = 100 + 130 }, () => win.screenItem.view.to === 5, "drag", 2],
+            [() => { review.probe = [win.playlist.songs[3].id, win.screenItem.view.contentY]; win.screenItem.view.drop() }, () => win.playlist.songs[5].id === review.probe[0] && Math.abs(win.screenItem.view.contentY - review.probe[1]) < 2, "dropped", 5],
+            [() => win.screenItem.view.step(5, -2), () => win.playlist.songs[3].id === review.probe[0], "", 4],
+            [() => { twins.look() }, () => win.duplicates !== null, "twins", 4],
+            [() => { twins.close(); win.go("Library"); find(win.screenItem, i => i.needle !== undefined && i.clear !== undefined).text = "daft" }, null, "library-find", 4]
+        ],
+        Tabs: [
+            [() => settings(2), null, "set-motion", 4],
+            [() => settings(3), null, "set-playback", 4],
+            [() => { settings(4); prefs.gains = "6,5.5,4,2,0,0,0,0,0,0"; prefs.eq = true }, null, "set-sound", 5],
+            [() => { settings(5); prefs.discordOn = true }, null, "set-desktop", 4],
+            [() => { prefs.discordOn = false; settings(6) }, null, "set-library", 4],
+            [() => { settings(1); prefs.sceneMode = 0; prefs.kind = 15 }, null, "set-editor", 6],
+            [() => { prefs.kind = 5; prefs.sceneMode = 1 }, () => win.sceneKind !== 5, "set-time", 5],
+            [() => { prefs.sceneMode = 2; prefs.city = ""; prefs.spot = ""; weather.kind = -1 }, () => win.sceneKind === 5, "set-weather", 4],
+            [() => { weather.read(75, true); weather.kind = 12 }, () => win.snowing && win.sceneKind === 12, "set-snow", 5],
+            [() => { prefs.sceneMode = 0; prefs.eq = false }, null, "", 1]
+        ],
+        Windows: [
+            [() => { mock(); prefs.floatLyrics = true }, () => floatLyrics.visible, "", 4],
+            [() => backend.grab(floatLyrics, "float-lyrics"), null, "", 2],
+            [() => { prefs.floatLyrics = false; prefs.songPopup = true; songPopup.last = "x"; songPopup.song = win.now; songPopup.visible = true; find(songPopup.contentItem, i => i.shown !== undefined).shown = 1 }, () => songPopup.visible, "", 3],
+            [() => backend.grab(songPopup, "song-popup"), null, "", 2],
+            [() => { prefs.songPopup = false; songPopup.visible = false; saver.on = true }, () => win.popped, "saver", 8],
+            [() => saver.ended(), () => !saver.on, "", 3]
+        ],
+        Opening: [
+            [() => { win.go("Home"); introLoader.active = true }, () => introLoader.active, "intro-a", 3],
+            [() => {}, null, "intro-b", 1], [() => {}, null, "intro-c", 1], [() => {}, null, "intro-d", 2], [() => {}, null, "intro-e", 2],
+            [() => {}, () => !introLoader.active && titlebar.mark.opacity === 1, "intro-end", 5]
+        ]
+    })
+    property int tourStep: 0
+    property bool tourActed: false
+    function tour(steps) {
+        const [act, test, shot, ticks] = steps[tourStep]
+        if (!tourActed) { act(); tourActed = true; waits = 0; return false }
+        if (waits < ticks) return false
+        if (test) backend.report((test() ? "PASS " : "FAIL ") + scene + " " + tourStep + " " + shot + (["Sound", "Online", "Missing"].includes(scene) ? " " + win.queue.length + " " + win.playback.status + " " + win.playback.position.toFixed(1) + " " + win.now?.title + " " + (win.playback.error || "") : ""))
+        if (shot) win.shot(shot + "-" + size)
+        tourActed = false
+        waits = 0
+        if (++tourStep < steps.length) return false
+        tourStep = 0
+        return true
+    }
     // Saves consecutive frames of one transition, named by elapsed time.
     FrameAnimation {
         id: strip
@@ -307,6 +430,20 @@ Item {
                 return
             }
             if (review.scene === "VerifyAlb") { review.checkAlbum(); return }
+            if (review.tours[review.scene]) {
+                if (!win.library.likes.length) return
+                if (!review.ready) {
+                    win.width = Number(review.size.split("x")[0])
+                    win.height = Number(review.size.split("x")[1])
+                    win.held = false
+                    review.ready = true
+                    return
+                }
+                if (!review.tour(review.tours[review.scene])) return
+                review.ready = false
+                review.step++
+                return
+            }
             if (!review.ready) {
                 if (!review.route()) return
                 review.ready = true
@@ -621,7 +758,7 @@ Item {
                     return;
                 }
                 if (review.waits === 3)
-                    backend.report("AlbDrop remaining=" + (win.albDropSong ? win.albDropSong.title : "done"));
+                    backend.report("AlbDrop remaining=" + (win.tossed ? win.tossed.title : "done"));
             }
             if (p === "Search" && !win.results.songs.length && review.waits < 20) return
             if (p === "Artist" && !win.artist.songs?.length && review.waits < 20) return

@@ -31,7 +31,16 @@ Item {
     }
     property date now: new Date()
     readonly property bool roomy: width > 1300
-    Arrival { id: arrive; blocks: 9 }
+    // Pinned playlists and albums, in the order they were pinned.
+    readonly property var pinned: (win.library.pins || []).map(key => {
+        if (key === "liked") return { kind: "liked", title: "Liked Songs", sub: win.library.likes.length + (win.library.likes.length === 1 ? " track" : " tracks"), songs: win.library.likes }
+        const album = key.startsWith("alb:")
+        const at = (album ? win.library.albums : win.library.lists).findIndex(e => (album ? "alb:" : "list:") + e.key === key)
+        const data = at < 0 ? null : (album ? win.library.albums : win.library.lists)[at]
+        return data ? { kind: album ? "album" : "playlist", index: at, title: data.name, sub: album ? data.songs[0]?.artist || "" : data.songs.length + (data.songs.length === 1 ? " track" : " tracks"), songs: data.songs, data } : null
+    }).filter(Boolean)
+    function openPin(e) { e.kind === "liked" ? win.go("Liked Songs") : e.kind === "album" ? win.openAlbum(e.data, null) : win.openPlaylist(e.index) }
+    Arrival { id: arrive; blocks: 11 }
     component Block: Column {
         required property int turn
         width: parent.width
@@ -172,8 +181,56 @@ Item {
                 onTriggered: win.feed.failed ? win.send("discover") : win.focusSearch()
             }
             Block {
-                id: jump
+                id: pins
                 turn: 2
+                visible: home.pinned.length > 0
+                SectionTitle { text: "Pinned" }
+                Grid {
+                    columns: Math.max(2, Math.floor(pins.width / 270))
+                    spacing: Theme.s3
+                    Repeater {
+                        model: home.pinned
+                        AbstractButton {
+                            id: pin
+                            required property var modelData
+                            property bool keyControl: true
+                            width: (pins.width + Theme.s3) / parent.columns - Theme.s3
+                            height: Theme.s16
+                            hoverEnabled: true
+                            Accessible.name: modelData.title
+                            onClicked: home.openPin(modelData)
+                            background: Rectangle {
+                                radius: Theme.rButton
+                                color: pin.down ? Theme.pressed : pin.hovered ? Theme.hover : Theme.inset
+                                border.width: pin.visualFocus ? 2 : 0
+                                border.color: Theme.mint
+                                Behavior on color { ColorAnimation { duration: win.shortMs } }
+                            }
+                            Art { x: Theme.s1; y: x; width: 56; height: width; rounding: Theme.rSmall; visible: pin.modelData.kind === "album"; url: visible ? pin.modelData.songs[0]?.cover || "" : "" }
+                            Loader {
+                                x: Theme.s1
+                                y: x
+                                width: 56
+                                height: width
+                                active: pin.modelData.kind !== "album"
+                                sourceComponent: CollectionArt { likes: pin.modelData.kind === "liked"; songs: pin.modelData.songs; cover: pin.modelData.data?.cover || "" }
+                            }
+                            Column {
+                                x: Theme.s16 + Theme.s2
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - x - (pin.hovered || pinMore.activeFocus ? Theme.s12 : Theme.s4)
+                                Ink { width: parent.width; text: pin.modelData.title; font.bold: true }
+                                Ink { width: parent.width; text: pin.modelData.sub; color: Theme.muted; font.pixelSize: Theme.smallPx }
+                            }
+                            Act { id: pinMore; anchors.right: parent.right; anchors.rightMargin: Theme.s2; anchors.verticalCenter: parent.verticalCenter; opacity: pin.hovered || activeFocus ? 1 : 0; glyph: "ellipsis"; hint: "More actions"; onClicked: listMenu.openFor(pin.modelData, pinMore) }
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        }
+                    }
+                }
+            }
+            Block {
+                id: jump
+                turn: 3
                 visible: home.quick.length > 0
                 SectionTitle { text: "Jump back in" }
                 Row {
@@ -220,13 +277,18 @@ Item {
                     }
                 }
             }
-            Shelf { id: picks; opacity: arrive.of(3); title: "Songs you may like"; items: home.others; loading: win.feed.busy }
-            Shelf { id: albs; opacity: arrive.of(4); title: "Your Alb's"; items: win.library.albums; albums: true }
+            Block {
+                turn: 4
+                SectionTitle { text: "Mixes" }
+                Mixes { width: parent.width }
+            }
+            Shelf { id: picks; opacity: arrive.of(5); title: "Songs you may like"; items: home.others; loading: win.feed.busy }
+            Shelf { id: albs; opacity: arrive.of(6); title: "Your Alb's"; items: win.library.albums; albums: true }
             Item {
                 id: likedStrip
                 width: parent.width
                 height: 136
-                opacity: arrive.of(5)
+                opacity: arrive.of(7)
                 layer.enabled: true
                 layer.effect: MultiEffect { maskEnabled: true; maskSource: stripCut; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
                 Rectangle { id: stripCut; anchors.fill: parent; radius: Theme.rCard; visible: false; layer.enabled: true }
@@ -275,9 +337,51 @@ Item {
                     }
                 }
             }
+            Row {
+                id: views
+                spacing: Theme.s4
+                opacity: arrive.of(7)
+                Repeater {
+                    model: [["Recap", "Recap", "Your minutes, songs and artists, counted on this computer", 12], ["Map", "Artist map", "Who you play, and who is close to them", 10]]
+                    AbstractButton {
+                        id: view
+                        required property var modelData
+                        required property int index
+                        property bool keyControl: true
+                        width: (stack.width - Theme.s4) / 2
+                        height: 136
+                        hoverEnabled: true
+                        Accessible.name: modelData[1]
+                        onClicked: win.go(modelData[0])
+                        background: Item {
+                            layer.enabled: true
+                            layer.effect: MultiEffect { maskEnabled: true; maskSource: viewCut; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+                            Rectangle { id: viewCut; anchors.fill: parent; radius: Theme.rCard; visible: false; layer.enabled: true }
+                            Field { anchors.fill: parent; kind: view.modelData[3]; tint: view.index ? Theme.mint : Theme.blue; animated: false; light: view.hovered ? 0.85 : 0.6 }
+                            Rectangle {
+                                anchors.fill: parent
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+                                    GradientStop { position: 0; color: Qt.alpha(Theme.base, 0.9) }
+                                    GradientStop { position: 1; color: Qt.alpha(Theme.base, 0.1) }
+                                }
+                            }
+                        }
+                        Rectangle { anchors.fill: parent; radius: Theme.rCard; color: view.down ? Theme.pressed : Theme.clear; border.width: view.visualFocus ? 2 : 0; border.color: Theme.mint }
+                        Column {
+                            x: Theme.s6
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - Theme.s12
+                            Wordmark { x: -2; text: view.modelData[1]; size: 46; pitch: Math.max(2, Math.round(3 * dpr)) }
+                            Ink { width: Math.min(parent.width, 330); text: view.modelData[2]; color: Theme.muted; wrapMode: Text.Wrap; maximumLineCount: 2 }
+                        }
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    }
+                }
+            }
             Block {
                 id: genres
-                turn: 6
+                turn: 8
                 SectionTitle { text: "Music genres" }
                 Item {
                     id: prints
@@ -347,7 +451,7 @@ Item {
             }
             Block {
                 id: gemsCol
-                turn: 7
+                turn: 9
                 SectionTitle { text: "Hidden Gems" }
                 StateMessage {
                     width: parent.width
@@ -424,7 +528,7 @@ Item {
             }
             Block {
                 id: history
-                turn: 8
+                turn: 10
                 visible: win.library.recent.length > 0
                 spacing: 0
                 SectionTitle { text: "Recently played"; bottomPadding: Theme.s2; height: implicitHeight + Theme.s2 }

@@ -43,18 +43,29 @@ Item {
     Image {
         id: picture
         onStatusChanged: if (status === Image.Ready) {
-            if (win.moving && oldPicture.source.toString() !== "")
+            if (win.moving && oldPicture.source.toString() !== "" && oldPicture.source !== source) {
+                turn = 0;
                 fade.restart();
+            }
             else
                 oldPicture.source = source;
+        }
+        // The next cover grows out of dots over the one before.
+        property real turn: 1
+        layer.enabled: fade.running
+        layer.effect: ShaderEffect {
+            property real progress: picture.turn
+            property real pitch: Math.max(3, Math.round(Math.min(9, art.width / 26) * Screen.devicePixelRatio))
+            property vector2d resolution: Qt.vector2d(Math.max(1, Math.round(width * Screen.devicePixelRatio)), Math.max(1, Math.round(height * Screen.devicePixelRatio)))
+            fragmentShader: "qrc:/shaders/dissolve.frag.qsb"
         }
         NumberAnimation {
             id: fade
             target: picture
-            property: "opacity"
+            property: "turn"
             from: 0
             to: 1
-            duration: win.pageMs
+            duration: win.moving ? Math.round(Theme.pageMs * (art.width > 160 ? 2 : 1.3)) : 0
             onFinished: oldPicture.source = picture.source
         }
         onSourceChanged: if (source.toString() === "")

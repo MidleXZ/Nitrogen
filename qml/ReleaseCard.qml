@@ -13,6 +13,9 @@ FocusScope {
     property bool stacked: false
     property bool likes: false
     property bool playlist: false
+    property bool pinned: false
+    // Cover chosen for a playlist. See CollectionArt.
+    property string own
     property bool artist: false
     property bool keyControl: true
     property alias art: art
@@ -99,7 +102,19 @@ FocusScope {
         Loader {
             anchors.fill: parent
             active: card.likes || card.playlist
-            sourceComponent: CollectionArt { likes: card.likes; songs: card.songs }
+            sourceComponent: CollectionArt { likes: card.likes; songs: card.songs; cover: card.own }
+        }
+        Rectangle {
+            visible: card.pinned
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: Theme.s2
+            width: Theme.target
+            height: width
+            radius: width / 2
+            color: Theme.overlay
+            Accessible.ignored: true
+            Image { anchors.centerIn: parent; width: 15; height: 15; sourceSize: Qt.size(30, 30); source: "qrc:/icons/pin.svg" }
         }
         Rectangle {
             anchors.fill: parent

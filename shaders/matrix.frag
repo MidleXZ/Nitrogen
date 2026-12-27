@@ -10,6 +10,8 @@ layout(std140,binding=0) uniform buf {
     float pitch;
     float radius;
     int mode;
+    float level;
+    float phase;
 };
 float b2(vec2 p) {
     vec2 b=mod(floor(p),2.);
@@ -45,6 +47,15 @@ void main() {
         c=mix(blue.rgb,mint.rgb,clamp(label*.9+shine*.6,0.,1.));
         float s=.47*sqrt(power);
         a=(1.-smoothstep(s-.09,s+.09,d))*smoothstep(.02,.08,power)*(.35+.65*power);
+    }
+    else if(mode==5){
+        // A swell under the volume bar, as tall as the music is loud.
+        float x=p.x*resolution.x/resolution.y,open=smoothstep(0.,.10,level-p.x+.05);
+        float crest=(.10+.34*level)*(.55+.45*sin(x*2.2-phase*7.))*(.35+.65*p.x/max(level,.05));
+        float power=open*exp(-pow((abs(p.y-.5)-crest)/.11,2.));
+        c=mix(blue.rgb,mint.rgb,p.x);
+        float s=.48*sqrt(power);
+        a=(1.-smoothstep(s-.16,s+.16,d))*smoothstep(.03,.1,power)*(.3+.7*power);
     }
     vec2 delta=abs(px-resolution*.5)-resolution*.5+radius;
     a*=1.-smoothstep(radius-.6,radius+.6,length(max(delta,vec2(0.))));

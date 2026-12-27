@@ -30,9 +30,10 @@ Row {
         onClicked: {
             const liking = !win.liked(controls.song);
             win.send("like", controls.song);
-            if (liking && win.moving) {
-                pop.restart();
-                burst.fire();
+            if (win.moving) {
+                if (liking)
+                    pop.restart();
+                burst.fire(!liking);
             }
             if (liking)
                 win.toast("Added to Liked Songs", "like", controls.song);

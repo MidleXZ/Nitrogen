@@ -7,12 +7,19 @@ Panel {
     height: Theme.barHeight
     borderRadius: Theme.rCapsule
     property alias cover: art
+    property alias queueButton: queueButton
     property bool playing: win.playback.status === "Playing"
     property real savedVolume: 0.6
     readonly property int upper: 28
     readonly property int lower: 59
     readonly property real middle: Math.max(320, Math.min(760, width * 0.42))
     readonly property real wing: (width - middle) / 2
+
+    Ripples {
+        anchors.fill: parent
+        place: { const p = bar.mapToItem(null, 0, 0); return Qt.point(p.x, p.y) }
+        from: Qt.point(width / 2, bar.upper)
+    }
 
     Item {
         id: songCol
@@ -148,24 +155,7 @@ Panel {
             Act { anchors.verticalCenter: parent.verticalCenter; glyph: "skip-back"; hint: "Previous"; enabled: !!win.now; onClicked: win.send("previous") }
             Act {
                 id: playButton
-                property real turn: bar.playing ? 1 : 0
-                Behavior on turn { NumberAnimation { duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.OutCubic } }
-                Repeater {
-                    model: ["play", "pause"]
-                    Image {
-                        required property string modelData
-                        required property int index
-                        readonly property real part: index ? playButton.turn : 1 - playButton.turn
-                        anchors.centerIn: parent
-                        source: "qrc:/icons/" + modelData + ".svg"
-                        width: 20
-                        height: 20
-                        sourceSize: Qt.size(40, 40)
-                        scale: 0.6 + part * 0.4
-                        opacity: part
-                        rotation: (part - 1) * (index ? 65 : -65)
-                    }
-                }
+                Morph { anchors.centerIn: parent; width: 20; height: 20; playing: bar.playing }
                 primary: true
                 circle: true
                 implicitWidth: 40
@@ -225,10 +215,11 @@ Panel {
             y: bar.upper - height / 2
             spacing: 2
             TrackActions { song: win.now; enabled: !!win.now; anchors.verticalCenter: parent.verticalCenter }
-            Item { width: Theme.s2; height: 1 }
+            Item { width: Theme.s1; height: 1 }
             Act { glyph: "mic-vocal"; hint: "Lyrics"; chosen: win.page === "Now" && win.screenItem?.tab === 0; onClicked: win.go("Lyrics") }
-            Act { glyph: "list-music"; hint: "Queue"; chosen: win.page === "Queue" || (win.page === "Now" && win.screenItem?.tab === 1); onClicked: win.openNow(art, 1) }
+            Act { id: queueButton; glyph: "list-music"; hint: "Queue"; chosen: win.page === "Queue" || (win.page === "Now" && win.screenItem?.tab === 1); onClicked: win.openNow(art, 1) }
             Act { glyph: "picture-in-picture-2"; hint: "Mini player"; chosen: win.miniOpen; onClicked: win.miniOpen = !win.miniOpen }
+            Act { id: extra; glyph: "ellipsis"; hint: win.playback.sleep ? "Sleep timer is on" : "Sleep timer, loop and more"; chosen: !!win.playback.sleep || !!win.playback.section; onClicked: playerMenu.opened ? playerMenu.close() : playerMenu.under(extra) }
         }
         RowLayout {
             width: parent.width
@@ -247,11 +238,34 @@ Panel {
                 }
             }
             Bar {
+                id: volume
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 reading: win.playback.volume || 0
                 Accessible.name: "Volume"
                 onMoved: win.send("volume", value)
+                onReadingChanged: if (win.moving) swell.restart()
+                // A dotted wave rises with the volume and settles again.
+                Matrix {
+                    id: surge
+                    property real high: 0
+                    x: Theme.s2
+                    y: -Theme.s2
+                    width: parent.width - Theme.s4
+                    height: Theme.s6
+                    mode: 5
+                    level: volume.reading
+                    phase: visible ? win.clock : 0
+                    opacity: high
+                    visible: high > 0.01
+                    Accessible.ignored: true
+                    SequentialAnimation {
+                        id: swell
+                        NumberAnimation { target: surge; property: "high"; to: 1; duration: Theme.hoverMs }
+                        PauseAnimation { duration: 500 }
+                        NumberAnimation { target: surge; property: "high"; to: 0; duration: Theme.pageMs }
+                    }
+                }
             }
             Ink {
                 Layout.preferredWidth: 38

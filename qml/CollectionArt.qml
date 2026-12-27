@@ -5,6 +5,9 @@ Item {
     id: collection
     property bool likes: false
     property var songs: []
+    // The listener's own choice: a dotted scene or a picture. Empty shows the songs' covers.
+    property string cover
+    readonly property int scene: cover.startsWith("scene:") ? Math.max(0, Math.min(14, Number(cover.slice(6)) || 0)) : -1
     property real rounding: width > 88 ? Theme.rCard : Theme.rSmall
     readonly property var covers: (songs || []).filter(s => !!s.cover).slice(0, 4).map(s => s.cover)
     layer.enabled: true
@@ -24,18 +27,36 @@ Item {
         }
         Matrix { anchors.fill: parent; mode: 2; visible: collection.likes; blue: Theme.ink }
     }
+    Loader {
+        anchors.fill: parent
+        active: collection.scene >= 0
+        sourceComponent: Field {
+            kind: collection.scene
+            tint: Theme.blueJade[collection.scene][1]
+            animated: false
+            pitch: Math.max(3, Math.round(Math.max(3, collection.width / 46) * dpr))
+        }
+    }
+    Image {
+        anchors.fill: parent
+        visible: collection.cover !== "" && collection.scene < 0
+        source: visible ? collection.cover : ""
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
+    }
     // An empty playlist gets a picture of its own.
     Rectangle {
         anchors.fill: parent
-        visible: !collection.likes && !collection.covers.length
+        visible: !collection.likes && !collection.cover && !collection.covers.length
         color: Theme.night
         DotGlyph { anchors.fill: parent; glyph: "list-music"; inset: 0.24 }
     }
     Grid {
-        visible: !collection.likes && collection.covers.length > 0
+        visible: !collection.likes && !collection.cover && collection.covers.length > 0
         columns: 2
         Repeater {
-            model: collection.likes || !collection.covers.length ? 0 : 4
+            model: collection.likes || collection.cover || !collection.covers.length ? 0 : 4
             Item {
                 required property int index
                 width: Math.ceil(collection.width / 2)

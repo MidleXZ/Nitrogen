@@ -6,6 +6,7 @@ Item {
     readonly property int searchHeight: Theme.control
     readonly property int settingsSize: Theme.control
     readonly property int controlGap: Theme.s2
+    property alias mark: wordmark
     readonly property real brandRight: brand.x + brand.width
     readonly property real buttonsLeft: buttons.x
     readonly property real maxSearchWidth: Math.max(0, Math.min(600, 2 * (width / 2 - brandRight - Theme.s2), 2 * (buttonsLeft - Theme.s2 - controlGap - settingsSize - width / 2)))
@@ -37,12 +38,14 @@ Item {
             mipmap: true
             opacity: 0.9
         }
-        Ink {
+        // At this size the name is drawn dot by dot. Sampling the font would leave uneven stems.
+        Wordmark {
+            id: wordmark
             anchors.verticalCenter: parent.verticalCenter
-            text: "Nitrogen"
-            font.pixelSize: Theme.smallPx
-            font.bold: true
-            color: Theme.muted
+            pitch: Math.floor(2 * dpr)
+            source: Image { source: "qrc:/icons/logo/word.png"; smooth: false }
+            implicitWidth: 48 * pitch / dpr
+            implicitHeight: 12 * pitch / dpr
         }
     }
     Row {

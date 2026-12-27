@@ -1,6 +1,6 @@
 #include "core.h"
+#include "desktop.h"
 #include "updater.h"
-#include <QAbstractNativeEventFilter>
 #include <QDir>
 #include <QFontDatabase>
 #include <QGuiApplication>
@@ -21,10 +21,6 @@
 #include <QStandardPaths>
 #include <QThreadPool>
 #include <QTimer>
-#include <functional>
-#ifdef Q_OS_WIN
-#include <QtCore/qt_windows.h>
-#endif
 
 static QFile *logFile = nullptr;
 static QMutex logLock;
@@ -48,7 +44,9 @@ protected:
         auto request = original;
         if (request.url().scheme() == "https") {
             request.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
-            request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::PreferCache);
+            // Covers never change. The weather does.
+            request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, request.url().host().endsWith("open-meteo.com")
+                ? QNetworkRequest::AlwaysNetwork : QNetworkRequest::PreferCache);
         }
         return QNetworkAccessManager::createRequest(op, request, outgoing);
     }
@@ -94,7 +92,6 @@ public:
             file.write(line.toUtf8() + "\n");
         }
     }
-    void emitMedia(const QString &action) { emit media(action); }
     void tick(QQuickWindow *window) {
         if (!attached) attached = core->attach(window->winId());
         core->pump();
@@ -120,35 +117,7 @@ private:
     }
 signals:
     void changed(const QVariantMap &patch);
-    void media(const QString &action);
 };
-
-#ifdef Q_OS_WIN
-class MediaKeys final : public QAbstractNativeEventFilter {
-    std::function<void(const QString &)> callback;
-public:
-    explicit MediaKeys(std::function<void(const QString &)> cb) : callback(std::move(cb)) {}
-    bool nativeEventFilter(const QByteArray &type, void *message, qintptr *) override {
-        if (type != "windows_generic_MSG" && type != "windows_dispatcher_MSG")
-            return false;
-        auto *msg = static_cast<MSG *>(message);
-        if (msg->message != WM_APPCOMMAND)
-            return false;
-        const char *name = nullptr;
-        switch (GET_APPCOMMAND_LPARAM(msg->lParam)) {
-        case APPCOMMAND_MEDIA_PLAY_PAUSE: name = "playpause"; break;
-        case APPCOMMAND_MEDIA_NEXTTRACK: name = "next"; break;
-        case APPCOMMAND_MEDIA_PREVIOUSTRACK: name = "previous"; break;
-        case APPCOMMAND_MEDIA_STOP: name = "stop"; break;
-        default: break;
-        }
-        if (!name)
-            return false;
-        callback(QString::fromLatin1(name));
-        return true;
-    }
-};
-#endif
 
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
@@ -156,6 +125,8 @@ int main(int argc, char **argv) {
     app.setApplicationName("Nitrogen");
     app.setApplicationVersion(NITROGEN_VERSION);
     app.setWindowIcon(QIcon(":/packaging/nitrogen.svg"));
+    // Main.qml quits when the main window closes. In the tray, no other window may end the app.
+    app.setQuitOnLastWindowClosed(false);
     QQuickStyle::setStyle("Basic");
     QFontDatabase::addApplicationFont(":/qml/Manrope.ttf");
     const bool capture = app.arguments().contains("--capture");
@@ -180,23 +151,29 @@ int main(int argc, char **argv) {
         qWarning("Could not lock the Nitrogen library. Check whether another copy is running.");
         return 2;
     }
+#ifdef Q_OS_WIN
+    // WebView2 keeps its data beside the program by default. An installed copy cannot write
+    // there, so the web player failed to start and songs opened in the browser instead.
+    const auto webData = QDir::toNativeSeparators(
+        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/WebView2");
+    QDir().mkpath(webData);
+    SetEnvironmentVariableW(L"WEBVIEW2_USER_DATA_FOLDER", reinterpret_cast<const wchar_t *>(webData.utf16()));
+#endif
     Backend backend(folder + "/library.json");
     backend.setVerbose(capture);
     Updater updater(capture);
+    Desktop desktop(capture);
     ArtworkFactory artwork;
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&artwork);
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("updater", &updater);
+    engine.rootContext()->setContextProperty("desktop", &desktop);
     engine.rootContext()->setContextProperty("capturing", capture);
     engine.load(QUrl("qrc:/qml/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;
     auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-#ifdef Q_OS_WIN
-    MediaKeys keys([&backend](const QString &action) { backend.emitMedia(action); });
-    app.installNativeEventFilter(&keys);
-#endif
     QTimer timer;
     QObject::connect(&timer, &QTimer::timeout, window, [&] { backend.tick(window); });
     timer.start(16);

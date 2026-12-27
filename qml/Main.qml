@@ -33,13 +33,40 @@ ApplicationWindow {
     readonly property int pitch: Math.max(4, Math.round((prefs.dots + 2) * Screen.devicePixelRatio))
     readonly property int gap: width >= 1800 ? Theme.s12 : width >= 1200 ? Theme.s8 : Theme.s4
     readonly property int pad: Theme.s4
-    readonly property var names: ["Sunrise", "Horizon", "Beam", "Band", "Sun", "Aurora", "Tide", "Dunes", "Orbit", "Ripple", "Constellation", "Rain", "Ridgeline", "Nebula", "Bloom"]
+    readonly property var names: ["Sunrise", "Horizon", "Beam", "Band", "Sun", "Aurora", "Tide", "Dunes", "Orbit", "Ripple", "Constellation", "Rain", "Ridgeline", "Nebula", "Bloom", "Yours"]
+    // The scene on screen: the chosen one, one for the time of day or one for the weather.
+    property int hour: new Date().getHours()
+    readonly property int sceneKind: prefs.sceneMode === 1 ? hour < 5 ? 10 : hour < 8 ? 0 : hour < 11 ? 2 : hour < 16 ? 4 : hour < 18 ? 7 : hour < 21 ? 1 : 5
+        : prefs.sceneMode === 2 && weather.kind >= 0 ? weather.kind : prefs.kind
+    readonly property bool snowing: prefs.sceneMode === 2 && weather.snow
+    readonly property var recipe: numbers(prefs.recipe, 8)
+    Timer { interval: 60000; repeat: true; running: true; onTriggered: win.hour = new Date().getHours() }
+    Weather { id: weather }
+    // Reads a stored list of numbers. Anything unreadable counts as zero.
+    function numbers(text, count) {
+        const parts = String(text).split(",");
+        return Array.from({ length: count }, (_, i) => Number(parts[i]) || 0);
+    }
     property var library: ({
             likes: [],
             albums: [],
             lists: [],
             recent: []
         })
+    // Answers from the backend, each set by an event of the same name.
+    property var mix: ({})
+    property var map: null
+    property var recap: null
+    property var duplicates: null
+    property string discord
+    onMixChanged: {
+        if (mix.busy) {
+            toast("Building " + mix.name + "…");
+            toastTimer.interval = 60000;
+            toastTimer.restart();
+        } else if (mix.name)
+            toast(mix.failed ? "This mix couldn’t be built. Check your connection and try again." : "Playing " + mix.name + ", " + mix.count + (mix.count === 1 ? " song" : " songs"));
+    }
     property var playback: ({})
     property var now: playback.song || null
     property var results: ({
@@ -57,6 +84,13 @@ ApplicationWindow {
     property var transfer: null
     property var apps: []
     readonly property alias transferDialog: transferSheet
+    readonly property alias queueButton: transport.queueButton
+    // The small menu that is open now, if any.
+    property var openPop: null
+    readonly property bool sheeted: dialog.opened || transferSheet.opened || updateSheet.opened || coverSheet.opened || twins.opened
+    readonly property bool popped: !!openPop || sheeted || suggestPop.visible || saver.on || introLoader.active
+    // The review runs turn these on one at a time.
+    property bool extras: !capturing
     property var genres: []
     property var artist: ({})
     readonly property real playerBottom: frame.y + transport.y + transport.height
@@ -71,12 +105,16 @@ ApplicationWindow {
         source: Qt.application.arguments.some(a => a.startsWith("--review=")) ? "Review.qml" : "Capture.qml"
     }
     property string notice
-    property string undoAction
+    property var undoAction: ""
     property var undoData
-    function toast(msg, action = "", data = null) {
+    // The action is a command for the backend or a function of its own.
+    property string undoLabel
+    function toast(msg, action = "", data = null, label = "Undo") {
         win.notice = msg;
         win.undoAction = action;
         win.undoData = data;
+        win.undoLabel = label;
+        toastTimer.interval = label === "Undo" ? 5000 : 20000;
         toastTimer.restart();
     }
     function undo() {
@@ -86,6 +124,11 @@ ApplicationWindow {
         const data = undoData;
         undoAction = "";
         undoData = null;
+        if (typeof action === "function") {
+            win.notice = "";
+            action();
+            return;
+        }
         win.send(action, data);
         win.toast("Undone");
     }
@@ -106,17 +149,34 @@ ApplicationWindow {
     property bool typing: false
     property bool focusMode: false
     property bool quiet: false
+    readonly property bool resting: focusMode || page === "Visual"
     function wake() {
         quiet = false
-        if (focusMode) idle.restart()
+        if (resting) idle.restart()
         else idle.stop()
     }
-    onFocusModeChanged: wake()
-    onActiveFocusItemChanged: if (focusMode) wake()
-    HoverHandler { onPointChanged: if (win.focusMode) win.wake() }
-    TapHandler { onPressedChanged: if (win.focusMode) win.wake() }
-    WheelHandler { target: null; blocking: false; onWheel: if (win.focusMode) win.wake() }
-    Timer { id: idle; interval: 3000; onTriggered: win.quiet = win.focusMode && win.page === "Now" }
+    onRestingChanged: wake()
+    onActiveFocusItemChanged: if (resting) wake()
+    HoverHandler {
+        // A pointer at rest is reported again whenever something moves under it.
+        property point last
+        onPointChanged: {
+            const at = point.scenePosition;
+            if (Math.abs(at.x - last.x) + Math.abs(at.y - last.y) < 2) return;
+            last = at;
+            if (win.resting) win.wake();
+        }
+    }
+    TapHandler { onPressedChanged: if (win.resting) win.wake() }
+    WheelHandler { target: null; blocking: false; onWheel: if (win.resting) win.wake() }
+    Timer { id: idle; interval: 3000; onTriggered: win.quiet = win.resting && !win.openPop }
+    // The idle screen waits until nobody has touched Nitrogen for a while.
+    Timer {
+        interval: 5000
+        repeat: true
+        running: prefs.idle > 0 && win.active && win.extras && !saver.on
+        onTriggered: if (desktop.idleFor() > prefs.idle * 60 && !win.resting && !win.popped && !win.playback.embed) saver.on = true
+    }
     property bool miniOpen: false
     // Set while the mini player is only up because this window is minimized.
     property bool miniAuto: false
@@ -134,27 +194,42 @@ ApplicationWindow {
                 miniOpen = false;
         }
     }
-    // The mini player is its own window, so it would keep the app running.
-    onClosing: miniOpen = false
+    // Quitting from the tray, for an update or with the system always closes the app.
+    property bool leaving: false
+    readonly property bool staysOpen: prefs.trayClose && !!tray.item?.available && !leaving && !desktop.leaving && updater.state !== "ready"
+    function leave() {
+        leaving = true;
+        close();
+    }
+    onClosing: close => {
+        if (staysOpen) {
+            close.accepted = false;
+            hide();
+            return;
+        }
+        // Other windows of the app would keep it running.
+        miniOpen = false;
+        Qt.callLater(Qt.quit);
+    }
     property Item nowCover: null
     property rect coverTo: Qt.rect(0, 0, 0, 0)
     property bool coverFlying: false
     property int flightToken: 0
     property int landToken: 0
     property int landTries: 0
-    property var albDropSong: null
-    property point albDropTo: Qt.point(0, 0)
+    property var tossed: null
+    property point tossTo: Qt.point(0, 0)
     function stopFlights() {
         flightToken++;
         landToken++;
         landTimer.stop();
         coverFlight.stop();
-        albDropAnim.stop();
+        tossAnim.stop();
         coverFlying = false;
-        albDropSong = null;
+        tossed = null;
     }
     function bringMain() {
-        if (visibility === Window.Minimized) {
+        if (visibility === Window.Minimized || visibility === Window.Hidden) {
             if (wasMaximized)
                 showMaximized();
             else
@@ -195,25 +270,30 @@ ApplicationWindow {
             coverFlight.restart();
         });
     }
-    function dropAlb(song, source) {
-        if (!song || !source || !moving)
+    // The song's cover flies from the control that was used to the place it went to.
+    function toss(song, source, target) {
+        if (!song || !source || !target || !moving)
             return;
         const p = source.mapToItem(win.contentItem, source.width / 2, source.height / 2);
-        const r = rail.mapToItem(win.contentItem, rail.width / 2, rail.height - 42);
-        albDropAnim.stop();
-        albDropSong = song;
-        albFlying.width = 56;
-        albFlying.height = 56;
-        albFlying.opacity = 1;
-        albFlying.x = p.x - 28;
-        albFlying.y = p.y - 28;
-        albDropTo = Qt.point(r.x, r.y);
-        albDropAnim.start();
+        const r = target.mapToItem(win.contentItem, target.width / 2, target.height / 2);
+        tossAnim.stop();
+        tossed = song;
+        tossing.width = 56;
+        tossing.opacity = 1;
+        tossing.x = p.x - 28;
+        tossing.y = p.y - 28;
+        tossTo = Qt.point(r.x, r.y);
+        tossAnim.start();
+    }
+    function dropAlb(song, source) {
+        toss(song, source, libraryDrop);
     }
     property var playlist: library.lists[listIndex] || null
-    property var selectedTrack: null
+    // What the shared dialog works on.
+    property var chosenSongs: []
+    property string smartRule
+    property string smartName
     property string mode
-    property string backgroundName: names[prefs.kind]
     property real energy: playback.status === "Playing" && !playback.embed ? (playback.spectrum || []).reduce((a, b) => a + b, 0) / 32 : 0
     property real clock: 0
     Binding { target: Theme; property: "tint"; value: prefs.tint }
@@ -224,8 +304,9 @@ ApplicationWindow {
         }
     }
     property var owned: [...library.likes, ...library.recent, ...library.albums.reduce((r, a) => r.concat(a.songs), []), ...library.lists.reduce((r, a) => r.concat(a.songs), [])]
-    property var recommendations: feed.picks.filter(s => !has(owned, s.id))
-    property var gems: feed.gems.filter(s => !has(owned, s.id))
+    function fresh(s) { return !has(owned, s.id) && !has(library.hidden || [], s.id) }
+    property var recommendations: feed.picks.filter(fresh)
+    property var gems: feed.gems.filter(fresh)
     Component.onCompleted: {
         try {
             const list = JSON.parse(prefs.recent || "[]");
@@ -234,8 +315,100 @@ ApplicationWindow {
             recentSearches = [];
         }
         send("volume", prefs.volume);
+        setup();
+        if (!capturing)
+            desktop.setShortcuts(prefs.shortcuts);
         if (prefs.askUpdates)
             updater.check();
+    }
+    readonly property var tuning: ({
+            soft: prefs.softPause,
+            spread: prefs.spread,
+            endless: prefs.endless,
+            crossfade: prefs.crossfade,
+            eq: prefs.eq,
+            gains: numbers(prefs.gains, 10),
+            discord: prefs.discordOn ? prefs.discordId : ""
+        })
+    onTuningChanged: Qt.callLater(setup)
+    function setup() {
+        send("setup", tuning);
+    }
+    // Strong low notes, compared with how loud they have been lately.
+    signal beat(real strength)
+    property real lowLevel: 0
+    property real lastBeat: 0
+    function listen() {
+        const bands = playback.spectrum;
+        if (!moving || playback.status !== "Playing" || playback.embed || !bands || bands.length < 4)
+            return;
+        const low = (bands[0] + bands[1] + bands[2] + bands[3]) / 4;
+        const now = Date.now();
+        if (low > 0.1 && low > lowLevel * 1.22 && now - lastBeat > 240) {
+            lastBeat = now;
+            beat(Math.min(1, 0.35 + (low - lowLevel) * 2.2));
+        }
+        lowLevel += (low - lowLevel) * (low > lowLevel ? 0.22 : 0.08);
+    }
+    // Where to go in a song that is still loading.
+    property var landing: null
+    onPlaybackChanged: {
+        listen();
+        desktop.follow(!!playback.song, playback.status === "Playing");
+        if (landing && Date.now() > landing.until)
+            landing = null;
+        if (landing && playback.song?.id === landing.id && playback.status === "Playing") {
+            send("seek", landing.at);
+            landing = null;
+        }
+    }
+    function playAt(song, at) {
+        if (song.id === now?.id) {
+            send("seek", at);
+            if (playback.status !== "Playing")
+                send("toggle");
+            return;
+        }
+        landing = { id: song.id, at: at, until: Date.now() + 20000 };
+        send("play", song);
+    }
+    function bookmark() {
+        if (!now)
+            return;
+        const mark = { song: now, at: Math.round((playback.position || 0) * 10) / 10 };
+        const gone = (library.marks || []).some(m => m.song.id === now.id && Math.abs(m.at - mark.at) < 1.5);
+        send("mark", mark);
+        toast(gone ? "Bookmark removed" : "Bookmarked at " + time(mark.at), "mark", mark);
+    }
+    function radio(song) {
+        if (song)
+            send("mix", { name: song.title + " Radio", song: song });
+    }
+    // The key a playlist or album is pinned under.
+    function pinKey(entry) {
+        return !entry ? "" : entry.kind === "liked" ? "liked" : (entry.kind === "playlist" ? "list:" : "alb:") + entry.data?.key;
+    }
+    function chooseCover(index) {
+        coverSheet.index = index;
+        coverSheet.open();
+    }
+    // One action from a global shortcut, a taskbar button or the tray.
+    function press(action) {
+        if (action === "next") {
+            if (queue.length > 1)
+                send("next");
+        } else if (action === "louder" || action === "quieter")
+            send("volume", Math.max(0, Math.min(1, (playback.volume || 0) + (action === "louder" ? 1 : -1) * prefs.volumeStep)));
+        else if (now)
+            send(action === "playpause" ? "toggle" : action, action === "like" ? now : null);
+    }
+    Connections {
+        target: desktop
+        function onPressed(action) { win.press(action) }
+    }
+    Connections {
+        target: prefs
+        function onShortcutsChanged() { desktop.setShortcuts(prefs.shortcuts) }
     }
     Settings {
         id: prefs
@@ -257,6 +430,32 @@ ApplicationWindow {
         property bool askUpdates: true
         property int miniWidth: 460
         property int miniHeight: 112
+        property bool softPause: true
+        property bool spread: true
+        property bool endless: false
+        property int crossfade: 0
+        property bool eq: false
+        property string gains
+        property bool discordOn: false
+        property string discordId
+        property bool shortcuts: false
+        property bool songPopup: false
+        property bool floatLyrics: false
+        property string lyricsAt
+        property bool tray: true
+        property bool trayClose: false
+        // 0 keeps the chosen scene, 1 follows the time of day, 2 follows the weather.
+        property int sceneMode: 0
+        property string city
+        property string spot
+        property string recipe: "1,0.55,0.35,0.6,0,-0.1,0.55,0.55"
+        property bool seasons: true
+        property int idle: 10
+        property bool intro: true
+        property bool ripples: true
+        property bool words: true
+        property bool record: false
+        property int visual: 0
     }
     function send(action, data = null) {
         backend.send(action, JSON.stringify(data));
@@ -276,11 +475,12 @@ ApplicationWindow {
             return;
         songMenu.openAt(s, x, y);
     }
-    function enqueue(song) {
+    function enqueue(song, source = null) {
         if (!song)
             return;
         const index = (win.queue || []).length;
         send("enqueue", song);
+        toss(song, source, queueButton);
         win.toast("Added to queue · " + song.title, "remove", index);
     }
     function clearQueue() {
@@ -497,33 +697,33 @@ ApplicationWindow {
         }
     }
     Art {
-        id: albFlying
+        id: tossing
         z: 104
         width: 56
         height: width
         rounding: Theme.rSmall
-        visible: albDropAnim.running
-        url: win.albDropSong?.cover || ""
+        visible: tossAnim.running
+        url: win.tossed?.cover || ""
     }
     ParallelAnimation {
-        id: albDropAnim
-        onFinished: win.albDropSong = null
+        id: tossAnim
+        onFinished: win.tossed = null
         NumberAnimation {
-            target: albFlying
+            target: tossing
             property: "x"
-            to: win.albDropTo.x - 9
+            to: win.tossTo.x - 9
             duration: Theme.dropMs + 50
             easing.type: Easing.OutCubic
         }
         NumberAnimation {
-            target: albFlying
+            target: tossing
             property: "y"
-            to: win.albDropTo.y - 9
+            to: win.tossTo.y - 9
             duration: Theme.dropMs
             easing.type: Easing.InCubic
         }
         NumberAnimation {
-            target: albFlying
+            target: tossing
             property: "width"
             from: 56
             to: 18
@@ -532,14 +732,14 @@ ApplicationWindow {
         }
         SequentialAnimation {
             NumberAnimation {
-                target: albFlying
+                target: tossing
                 property: "opacity"
                 from: 1
                 to: 1
                 duration: Theme.dropMs - 170
             }
             NumberAnimation {
-                target: albFlying
+                target: tossing
                 property: "opacity"
                 from: 1
                 to: 0
@@ -565,6 +765,14 @@ ApplicationWindow {
     ParallelAnimation {
         id: changePage
         NumberAnimation {
+            target: wave
+            property: "progress"
+            from: 0
+            to: 1
+            duration: win.pageMs * 2
+            easing.type: Easing.OutQuad
+        }
+        NumberAnimation {
             target: shift
             property: "x"
             from: Theme.slidePx
@@ -581,28 +789,41 @@ ApplicationWindow {
             easing.type: Easing.OutCubic
         }
     }
-    function options(s) {
-        selectedTrack = s;
+    // Takes one song or several.
+    function options(songs) {
+        if (!songs)
+            return;
+        chosenSongs = songs.length === undefined ? [songs] : songs;
         mode = "add";
         dialog.open();
     }
     function edit(action, i = -1) {
         mode = action;
-        listIndex = i;
-        if (action !== "createWithSong")
-            selectedTrack = null;
-        input.text = action === "rename" ? playlist.name : "";
+        if (i >= 0)
+            listIndex = i;
+        smartRule = "";
+        if (action !== "createWith")
+            chosenSongs = [];
+        input.text = action === "rename" ? playlist.name : action === "folder" ? playlist.folder || "" : "";
         dialog.open();
         input.forceActiveFocus();
     }
+    function saveQueue() {
+        chosenSongs = queue;
+        edit("createWith");
+    }
+    // A folder without a name takes the playlist out of its folder.
+    readonly property bool canSubmit: mode === "delete" || mode === "folder" || input.text.trim().length > 0
     function submit() {
-        if (mode !== "delete" && !input.text.trim())
+        if (!canSubmit)
             return;
-        send(mode === "createWithSong" ? "create" : mode, {
-            name: input.text,
-            index: listIndex,
-            song: selectedTrack
-        });
+        if (mode.startsWith("create"))
+            send("create", { name: input.text, songs: chosenSongs, rule: smartRule });
+        else
+            send(mode, { name: input.text, index: listIndex });
+        // The page of a deleted playlist would show the next one.
+        if (mode === "delete" && page === "Playlist")
+            go("Library");
         dialog.close();
     }
     // The review driver sets this to hold one playback state for repeatable captures.
@@ -614,7 +835,11 @@ ApplicationWindow {
             for (const k in patch) {
                 if (k === "state")
                     win.playback = patch[k];
-                else if (k === "notice") {
+                else if (k === "page") {
+                    // Only the listener opens a browser.
+                    const page = patch[k];
+                    win.toast("This song only plays in YouTube’s player, which couldn’t open here.", () => Qt.openUrlExternally(page), null, "Open in browser");
+                } else if (k === "notice") {
                     win.toast(patch[k]);
                 } else if (k === "foundAlbum") {
                     if (patch[k].songId !== win.selectedSong || win.albumKey) continue
@@ -623,21 +848,6 @@ ApplicationWindow {
                         win.expanded = !!patch[k].album;
                 } else if (k !== "artist" || patch[k].query === win.artistQuery)
                     win[k] = patch[k];
-            }
-        }
-        function onMedia(action) {
-            if (action === "playpause") {
-                if (win.now)
-                    win.send("toggle");
-            } else if (action === "next") {
-                if (win.queue.length > 1)
-                    win.send("next");
-            } else if (action === "previous") {
-                if (win.now)
-                    win.send("previous");
-            } else if (action === "stop") {
-                if (win.playback.status === "Playing")
-                    win.send("toggle");
             }
         }
     }
@@ -686,10 +896,16 @@ ApplicationWindow {
         onActivated: win.send("volume", Math.max(0, (win.playback.volume || 0) - prefs.volumeStep))
     }
     Shortcut {
+        sequence: "Ctrl+B"
+        enabled: !!win.now
+        onActivated: win.bookmark()
+    }
+    Shortcut {
         sequence: "Escape"
-        enabled: !dialog.opened && !songMenu.opened
+        enabled: !win.sheeted && !win.openPop && !saver.on
         onActivated: {
             if (win.focusMode) { win.focusMode = false; return }
+            if (screen.item?.picks?.on) { screen.item.picks.clear(); return }
             if (win.suggestOpen) {
                 win.suggestOpen = false;
                 return;
@@ -697,7 +913,7 @@ ApplicationWindow {
             win.page === "Home" ? body.forceActiveFocus() : win.back();
         }
     }
-    readonly property bool blocked: win.typing || dialog.opened || transferSheet.opened || updateSheet.opened || songMenu.opened || !!activeFocusItem?.horizontal
+    readonly property bool blocked: win.typing || win.sheeted || !!win.openPop || saver.on || !!activeFocusItem?.horizontal
     FrameAnimation {
         running: win.moving
         onTriggered: win.clock += Math.min(frameTime, 0.05) * prefs.speed
@@ -705,11 +921,16 @@ ApplicationWindow {
     Field {
         id: field
         anchors.fill: parent
-        kind: prefs.kind
+        kind: win.sceneKind
         tint: prefs.tint
         animated: prefs.animateBackground && win.moving
         // Scenes step back wherever a cover already lights the page.
         light: win.quiet ? 0.5 : win.page === "Library" ? 0.30 : win.page === "Settings" ? 0.13 : win.page === "Now" && !win.now ? 0.30 : 0.16
+    }
+    Season {
+        anchors.fill: parent
+        opacity: win.page === "Visual" ? 0 : win.page === "Home" || win.page === "Library" ? 0.6 : 0.4
+        Behavior on opacity { NumberAnimation { duration: win.moving ? Theme.pageMs : 0 } }
     }
     TitleBar {
         id: titlebar
@@ -874,6 +1095,8 @@ ApplicationWindow {
         }
         Panel {
             id: rail
+            // Covers of saved albums land on the Library button.
+            Item { id: libraryDrop; x: rail.width / 2; y: rail.height - 42 }
             z: 3
             opacity: win.quiet ? 0 : 1
             enabled: !win.quiet
@@ -937,6 +1160,23 @@ ApplicationWindow {
                 }
             }
         }
+        // One crest of dots crosses the page as it changes.
+        ShaderEffect {
+            id: wave
+            readonly property real dpr: Screen.devicePixelRatio
+            x: -frame.x
+            y: -frame.y
+            width: win.width
+            height: win.height
+            visible: changePage.running && progress < 1
+            property real pitch: win.pitch
+            property vector2d resolution: Qt.vector2d(Math.round(width * dpr), Math.round(height * dpr))
+            property vector2d origin: Qt.vector2d(0, 0)
+            property real progress: 0
+            property color blue: Theme.blue
+            property color mint: Theme.mint
+            fragmentShader: "qrc:/shaders/wave.frag.qsb"
+        }
         Item {
             id: body
             // Where page content starts, in window coordinates. Cover echoes bleed from here.
@@ -955,7 +1195,7 @@ ApplicationWindow {
                 anchors.fill: parent
                 anchors.margins: 0
                 anchors.bottomMargin: 0
-                source: win.page === "Settings" ? "Appearance.qml" : win.page === "Now" ? "NowPlaying.qml" : win.page === "Search" ? "SearchPage.qml" : win.page === "Home" || win.page === "Library" ? "Browse.qml" : "Tracks.qml"
+                source: win.page === "Settings" ? "Appearance.qml" : win.page === "Now" ? "NowPlaying.qml" : win.page === "Visual" ? "Visualizer.qml" : win.page === "Recap" ? "Recap.qml" : win.page === "Map" ? "ArtistMap.qml" : win.page === "Search" ? "SearchPage.qml" : win.page === "Home" || win.page === "Library" ? "Browse.qml" : "Tracks.qml"
             }
         }
         // Suggestions drop down under the search bar, above the player and pages.
@@ -980,6 +1220,23 @@ ApplicationWindow {
     MiniPlayer {
         id: mini
     }
+    FloatLyrics {
+        id: floatLyrics
+    }
+    SongPopup {
+        id: songPopup
+    }
+    Loader {
+        id: tray
+        active: win.extras && prefs.tray
+        source: "Tray.qml"
+    }
+    CoverSheet {
+        id: coverSheet
+    }
+    Twins {
+        id: twins
+    }
     Transfer {
         id: transferSheet
     }
@@ -995,14 +1252,15 @@ ApplicationWindow {
                 width: parent.width
                 font.bold: true
                 font.pixelSize: Theme.sectionPx
-                text: win.mode === "add" ? win.selectedTrack?.title || "" : win.mode === "delete" ? "Delete \u201c" + (win.playlist?.name || "") + "\u201d?" : win.mode === "rename" ? "Rename playlist" : "New playlist"
+                text: win.mode === "add" ? win.chosenSongs.length === 1 ? win.chosenSongs[0].title : win.chosenSongs.length + " songs" : win.mode === "delete" ? "Delete \u201c" + (win.playlist?.name || "") + "\u201d?" : win.mode === "rename" ? "Rename playlist" : win.mode === "folder" ? "Folder for \u201c" + (win.playlist?.name || "") + "\u201d" : "New playlist"
             }
             TextField {
                 id: input
                 width: parent.width
                 height: 40
                 visible: !["add", "delete"].includes(win.mode)
-                placeholderText: "Playlist name"
+                placeholderText: win.mode === "folder" ? "Folder name" : "Playlist name"
+                Accessible.name: placeholderText
                 placeholderTextColor: Theme.muted
                 color: Theme.ink
                 font.family: Theme.family
@@ -1019,12 +1277,73 @@ ApplicationWindow {
                 onActiveFocusChanged: if (visible)
                     win.typing = activeFocus
             }
+            // Folders that already exist.
+            Flow {
+                id: folders
+                readonly property var names: [...new Set(win.library.lists.map(l => l.folder).filter(Boolean))]
+                width: parent.width
+                spacing: Theme.s2
+                visible: win.mode === "folder" && names.length > 0
+                Repeater {
+                    model: folders.names
+                    Act {
+                        required property string modelData
+                        text: modelData
+                        glyph: "folder"
+                        pill: true
+                        outlined: true
+                        chosen: input.text === modelData
+                        onClicked: input.text = chosen ? "" : modelData
+                    }
+                }
+            }
+            Ink {
+                visible: win.mode === "folder"
+                width: parent.width
+                color: Theme.muted
+                text: "Leave the name empty to keep the playlist outside every folder."
+                wrapMode: Text.Wrap
+            }
+            // A smart playlist fills itself.
+            Column {
+                width: parent.width
+                visible: win.mode === "create"
+                spacing: Theme.s2
+                Ink { text: "Or let it fill itself"; color: Theme.muted }
+                Flow {
+                    width: parent.width
+                    spacing: Theme.s2
+                    Repeater {
+                        model: [["month", "Liked this month"], ["most", "Most played"], ["week", "Top of the week"], ["forgotten", "Forgotten favourites"]]
+                        Act {
+                            required property var modelData
+                            text: modelData[1]
+                            glyph: chosen ? "check" : "wand-sparkles"
+                            pill: true
+                            outlined: true
+                            chosen: win.smartRule === modelData[0]
+                            onClicked: {
+                                const named = !input.text || input.text === win.smartName;
+                                win.smartRule = chosen ? "" : modelData[0];
+                                win.smartName = win.smartRule ? modelData[1] : "";
+                                if (named)
+                                    input.text = win.smartName;
+                            }
+                        }
+                    }
+                }
+            }
             Act {
                 visible: win.mode === "add"
                 glyph: "list-end"
                 text: "Add to queue"
                 onClicked: {
-                    win.enqueue(win.selectedTrack);
+                    if (win.chosenSongs.length === 1)
+                        win.enqueue(win.chosenSongs[0], this);
+                    else {
+                        win.send("enqueueAll", win.chosenSongs);
+                        win.toast("Added " + win.chosenSongs.length + " songs to the queue");
+                    }
                     dialog.close();
                 }
             }
@@ -1033,22 +1352,26 @@ ApplicationWindow {
                 height: Math.min(240, count * 40)
                 clip: true
                 visible: win.mode === "add" && count > 0
-                model: win.library.lists
+                // Smart playlists choose their own songs.
+                model: win.library.lists.map((l, i) => ({ name: l.name, songs: l.songs, at: i, smart: !!l.rule })).filter(l => !l.smart)
+                ScrollBar.vertical: VBar {}
                 delegate: Act {
+                    id: choice
                     required property var modelData
-                    required property int index
-                    width: parent.width
-                    glyph: win.selectedTrack && win.has(modelData.songs, win.selectedTrack.id) ? "check" : "plus"
+                    readonly property bool holds: win.chosenSongs.length > 0 && win.chosenSongs.every(s => win.has(modelData.songs, s.id))
+                    width: parent ? parent.width : 0
+                    alignLeft: true
+                    glyph: holds ? "check" : "plus"
                     text: fontMetrics.elidedText(modelData.name, Qt.ElideRight, width - 60)
                     FontMetrics {
                         id: fontMetrics
                         font.pixelSize: 16
                     }
                     onClicked: {
-                        win.send("add", {
-                            index: index,
-                            song: win.selectedTrack
-                        });
+                        const fresh = win.chosenSongs.filter(s => !win.has(modelData.songs, s.id));
+                        const data = { index: modelData.at, songs: holds ? win.chosenSongs : fresh };
+                        win.send(holds ? "removeAll" : "addAll", data);
+                        win.toast((holds ? "Removed from " : "Added to ") + modelData.name, holds ? "addAll" : "removeAll", data);
                         dialog.close();
                     }
                 }
@@ -1065,8 +1388,8 @@ ApplicationWindow {
                     text: win.mode === "add" ? "New playlist" : win.mode === "delete" ? "Delete playlist" : "Save"
                     primary: true
                     pill: true
-                    enabled: win.mode === "add" || win.mode === "delete" || input.text.trim().length > 0
-                    onClicked: win.mode === "add" ? win.edit("createWithSong") : win.submit()
+                    enabled: win.mode === "add" || win.canSubmit
+                    onClicked: win.mode === "add" ? win.edit("createWith") : win.submit()
                 }
             }
         }
@@ -1112,8 +1435,8 @@ ApplicationWindow {
             Act {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: win.undoAction !== ""
-                text: "Undo"
-                glyph: "rotate-ccw"
+                text: win.undoLabel
+                glyph: win.undoLabel === "Undo" ? "rotate-ccw" : ""
                 outlined: true
                 pill: true
                 implicitHeight: 32
@@ -1132,6 +1455,29 @@ ApplicationWindow {
     }
     SongMenu {
         id: songMenu
+    }
+    ListMenu {
+        id: listMenu
+    }
+    PlayerMenu {
+        id: playerMenu
+    }
+    Screensaver {
+        id: saver
+        anchors.fill: parent
+        z: 970
+        onEnded: on = false
+    }
+    Loader {
+        id: introLoader
+        anchors.fill: parent
+        z: 980
+        focus: active
+        active: win.extras && prefs.intro && !prefs.reduce
+        sourceComponent: Intro {
+            target: titlebar.mark
+            onFinished: introLoader.active = false
+        }
     }
     Item {
         id: resizeEdges

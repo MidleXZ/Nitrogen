@@ -30,6 +30,9 @@ Use [Theme.qml](qml/Theme.qml) for shared values. The old UI used 12 px spacing 
 - [DotGlyph.qml](qml/DotGlyph.qml) redraws an icon from the set in lit dots. [StateMessage.qml](qml/StateMessage.qml) uses it for every empty or failed view, with one title, one sentence and one action.
 - [Skeleton.qml](qml/Skeleton.qml) stands in for anything still loading. One band of light crosses the window through all of them: a record for songs and albums, rings for artists, plain lines for text. Give a placeholder the size of what replaces it. [Loading.qml](qml/Loading.qml) covers artwork that takes longer than 60 ms and dissolves in dither order. Never use a spinner.
 - [Spectrum.qml](qml/Spectrum.qml) mirrors the bands around the play controls, lets peaks fall and rests on a quiet curve.
+- [Wordmark.qml](qml/Wordmark.qml) sets the name of the app, the clock of the idle screen and the Recap total in round dots from blue through light jade to jade. The title bar draws [word.png](icons/logo/word.png), one pixel for each dot, at two device pixels a dot. Keep it as wide as plain bold text would be. [Intro.qml](qml/Intro.qml) gathers the same word from loose dots and docks it in the title bar.
+- Animate with dots that belong to what they sit on: rings leave the play button on strong beats, covers dissolve in dither order, a heart breaks into its dots and a wave crosses the window between pages.
+- [Visualizer.qml](qml/Visualizer.qml) gives the music the whole window. Its controls leave after three seconds without a touch.
 - Each page dims the scene to suit its reading load. Set the level in [Main.qml](qml/Main.qml).
 
 ## Baseline review and direction
@@ -44,9 +47,11 @@ Use [Theme.qml](qml/Theme.qml) for shared values. The old UI used 12 px spacing 
 | Queue, artist and genre | Repeated play buttons compete with one flat wall of actions. | Use one row pattern with current playback, persistent saved states and contextual actions. |
 | Search | A boxed first result repeats its label. Finding an album means scrolling past every song. | Use an open spotlight, result filters, predictable keyboard paths and a query-aware suggestions menu. |
 | Now Playing and Lyrics | Two separate lyric routes compete. Manual scrolling immediately resets. | Merge them into one listening view with tabs, the cover’s echo behind the open side, temporary manual reading, a return action and an idle focus mode. |
-| Settings | Custom colour controls occupied an extra row, the bottom names fell below the fold and a cover sampler lived at the window origin. | Lead with a panorama of the live scene. Put Appearance, Background, Motion and Playback in tabs. Use one colour row that ends in a custom swatch with its own picker, sliders with values and reset, and a named gallery of all fifteen scenes. |
+| Settings | Custom colour controls occupied an extra row, the bottom names fell below the fold and a cover sampler lived at the window origin. | Lead with a panorama of the live scene. Put Appearance, Background, Motion, Playback, Sound, Desktop and Library in tabs. Use one colour row that ends in a custom swatch with its own picker, sliders with values and reset, and a named gallery of all fifteen scenes. |
 | Background scenes | Each scene was a variation of the same glow. | Fifteen composed scenes with their own subject, depth and motion: Sunrise, Horizon, Beam, Band, Sun, Aurora, Tide, Dunes, Orbit, Ripple, Constellation, Rain, Ridgeline, Nebula and Bloom. |
 
 ## Guardrails
+
+Keep anything that reaches outside the window off until the listener turns it on. The tray icon is the one exception. Never show YouTube's own player. It only carries sound.
 
 Keep preview captures isolated from the listener’s library. Check 1000×700 and 1920×1080 after each phase, then 1280×860 and 2560×1440. Inspect consecutive motion frames and exercise real album selection, expansion and return. Unverified tracks stay separate with a reason. Likes and playlists remain independent of Alb.

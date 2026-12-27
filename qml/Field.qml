@@ -8,6 +8,8 @@ Item {
     property color tint: prefs.tint
     property real light: 1
     property real strength: prefs.strength
+    // Settings of the listener's own scene, kind 15.
+    property var recipe: win.recipe
     property real pitch: win.pitch
     property real phase: animated ? win.clock : 21 + kind * 3
     property real sound: animated && win.moving ? win.energy : 0
@@ -42,6 +44,8 @@ Item {
         property real phase: field.phase
         property real sound: field.sound
         property int kind: field.shown
+        property vector4d form: Qt.vector4d(field.recipe[0], field.recipe[1], field.recipe[2], field.recipe[3])
+        property vector4d place: Qt.vector4d(field.recipe[4], field.recipe[5], field.recipe[6], field.recipe[7])
         fragmentShader: "qrc:/shaders/scene.frag.qsb"
     }
     ShaderEffect {

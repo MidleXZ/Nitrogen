@@ -17,11 +17,24 @@ ColumnLayout {
     readonly property bool checking: collection && !win.album && !missing
     readonly property bool saved: !!win.album?.songs.length
     readonly property bool canExpand: collection && saved && !!win.album?.all.length
+    readonly property bool smart: list && !!win.playlist?.rule
+    // What the pin and playlist menu works on.
+    readonly property var entry: list ? { kind: "playlist", index: win.listIndex, title: pageTitle, data: win.playlist } : liked ? { kind: "liked", title: "Liked Songs" }
+        : collection && saved && !win.album.key.startsWith("found:") ? { kind: "album", title: win.album.name, data: win.album } : null
+    readonly property alias picks: picks
+    readonly property bool findable: (list || liked || queued) && items.length > 0
+    readonly property string needle: findable ? find.needle : ""
+    // Positions of the rows that match, or null when every row shows.
+    readonly property var places: needle ? items.map((s, i) => i).filter(i => find.matches(items[i])) : null
+    onItemsChanged: picks.clear()
+    Picks { id: picks; places: tracks.places }
+    readonly property string subject: win.page + "|" + win.albumKey + "|" + win.selectedSong + "|" + win.listIndex + "|" + win.artistQuery
+    onSubjectChanged: { find.clear(); picks.clear() }
     readonly property var items: collection ? (win.expanded && win.album?.all.length ? win.album.all : win.album?.songs || []) :
                                  list ? win.playlist?.songs || [] : queued ? win.queue : performer ? win.artist.songs || [] : win.library.likes
     readonly property string pageTitle: collection ? (win.album?.name || (missing ? "Album unavailable" : "Checking the album…")) :
                                         list ? win.playlist?.name || "Playlist" : performer ? win.artistName : win.page
-    readonly property string kind: collection ? "Album" : list || liked ? "Playlist" : performer ? (win.artistQuery.includes("|") ? "Genre" : "Artist") : "Queue"
+    readonly property string kind: smart ? "Smart playlist" : collection ? "Album" : list || liked ? "Playlist" : performer ? (win.artistQuery.includes("|") ? "Genre" : "Artist") : "Queue"
     readonly property string countText: items.length + (items.length === 1 ? " track" : " tracks")
     readonly property string artist: collection ? win.album?.songs[0]?.artist || win.album?.all[0]?.artist || "" : ""
     readonly property string note: loading ? "Finding songs…" : !collection ? countText : !win.album ? (missing ? "This track’s release couldn’t be verified." : "Looking up this release…") :
@@ -72,6 +85,9 @@ ColumnLayout {
             text: tracks.pageTitle
             opacity: tracks.queued ? 1 : Math.max(0, (tracks.collapsed - 0.55) / 0.45)
         }
+        Find { id: find; visible: tracks.findable; Layout.preferredWidth: win.width < 1200 ? 180 : 240; placeholderText: tracks.queued ? "Find in queue" : tracks.liked ? "Find in Liked Songs" : "Find in playlist" }
+        Act { visible: tracks.queued && tracks.items.length > 0; glyph: "list-checks"; hint: "Select songs"; chosen: picks.on; onClicked: picks.on ? picks.clear() : picks.open = true }
+        Act { visible: tracks.queued && tracks.items.length > 0; glyph: "save"; hint: "Save queue as playlist"; onClicked: win.saveQueue() }
         ShowSongs { visible: tracks.canExpand && tracks.collapsed > 0.8 }
         PlayAll { visible: !tracks.queued && tracks.collapsed > 0.8 && tracks.items.length > 0 }
         Ink { visible: tracks.queued; text: tracks.countText; numeric: true; color: Theme.muted }
@@ -95,16 +111,12 @@ ColumnLayout {
             reach: Math.max(width, height) * 1.04
             light: 0.85 * (1 - 0.6 * tracks.collapsed)
         }
-        EdgeMask { id: mask; view: rows }
-        ListView {
+        SortList {
             id: rows
             anchors.fill: parent
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: VBar {}
-            layer.enabled: contentHeight > height
-            layer.effect: MultiEffect { maskEnabled: true; maskSource: mask; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
-            model: tracks.items
+            collection: tracks.subject
+            rows: tracks.places ? tracks.places.map(i => tracks.items[i]) : tracks.items
+            onSorted: (from, to) => win.send(tracks.queued ? "moveQueue" : "moveSong", tracks.queued ? { from, to } : { index: win.listIndex, from, to })
             header: Item {
                 id: head
                 property alias coverItem: release
@@ -136,7 +148,7 @@ ColumnLayout {
                     Loader {
                         anchors.fill: parent
                         active: tracks.list || tracks.liked
-                        sourceComponent: CollectionArt { likes: tracks.liked; songs: tracks.items }
+                        sourceComponent: CollectionArt { likes: tracks.liked; songs: tracks.items; cover: tracks.list ? win.playlist?.cover || "" : "" }
                     }
                 }
                 Column {
@@ -171,7 +183,8 @@ ColumnLayout {
                         spacing: Theme.s2
                         PlayAll { visible: tracks.items.length > 0; height: 44 }
                         ShowSongs { visible: tracks.canExpand; height: 44 }
-                        Act { visible: tracks.list; height: 44; pill: true; glyph: "pencil"; hint: "Rename playlist"; onClicked: win.edit("rename", win.listIndex) }
+                        Act { visible: tracks.items.length > 0 && !tracks.performer; height: 44; pill: true; glyph: "list-checks"; hint: "Select songs"; chosen: picks.on; onClicked: picks.on ? picks.clear() : picks.open = true }
+                        Act { id: more; visible: !!tracks.entry; height: 44; pill: true; glyph: "ellipsis"; hint: "More actions"; onClicked: listMenu.openFor(tracks.entry, more) }
                     }
                 }
             }
@@ -180,11 +193,13 @@ ColumnLayout {
                 required property var modelData
                 required property int index
                 width: tracks.measure
-                position: index
+                position: tracks.places ? tracks.places[index] ?? index : index
                 song: modelData
                 numbered: tracks.collection
                 queued: tracks.queued
-                playlist: tracks.list
+                playlist: tracks.list && !tracks.smart
+                sortable: (playlist || queued) && !tracks.places
+                picks: tracks.performer ? null : tracks.picks
                 knownArtist: tracks.artist
                 marked: tracks.collection && win.expanded && win.albed(modelData)
                 quiet: tracks.canExpand && win.expanded && !win.albed(modelData)
@@ -199,19 +214,29 @@ ColumnLayout {
                 }
                 StateMessage {
                     width: parent.width
-                    visible: !tracks.items.length && !tracks.loading && (!tracks.collection || tracks.missing)
+                    visible: (!tracks.items.length || !!tracks.places && !tracks.places.length) && !tracks.loading && (!tracks.collection || tracks.missing)
                     height: implicitHeight
                     centered: tracks.queued
                     art: tracks.performer ? "audio-lines" : tracks.queued ? "list-music" : tracks.liked ? "heart" : tracks.list ? "music" : "disc-3"
-                    title: tracks.performer ? "No songs found" : tracks.queued ? "Your queue is empty" : tracks.liked ? "No liked songs yet" : tracks.list ? "This playlist is empty" : "This album couldn’t be found"
-                    message: tracks.performer ? "Check your connection and try again." : tracks.queued ? "Songs you play or add next wait here." : tracks.liked ? "Press the heart on a song to keep it here." :
+                    title: tracks.places ? "Nothing here matches “" + find.text.trim() + "”" : tracks.smart ? "Nothing here yet" : tracks.performer ? "No songs found" : tracks.queued ? "Your queue is empty" : tracks.liked ? "No liked songs yet" : tracks.list ? "This playlist is empty" : "This album couldn’t be found"
+                    message: tracks.places ? "Search everywhere instead, or clear the field above." : tracks.smart ? "This playlist fills itself as you listen and like songs." : tracks.performer ? "Check your connection and try again." : tracks.queued ? "Songs you play or add next wait here." : tracks.liked ? "Press the heart on a song to keep it here." :
                              tracks.list ? "Open the menu on a song and choose this playlist." : "Search for a different recording of the song."
                     action: tracks.performer ? "Retry" : "Find songs"
                     glyph: tracks.performer ? "refresh-cw" : "search"
-                    onTriggered: tracks.performer ? win.artistPage(win.artistQuery, win.artistName) : win.focusSearch()
+                    onTriggered: tracks.performer ? win.artistPage(win.artistQuery, win.artistName) : tracks.places ? win.previewSearch(find.text.trim()) : win.focusSearch()
                 }
                 Item { width: 1; height: Theme.s16 }
             }
+        }
+        SelectBar {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.s6
+            picks: tracks.picks
+            songs: tracks.items
+            queued: tracks.queued
+            likes: tracks.liked
+            list: tracks.list && !tracks.smart ? win.listIndex : -1
         }
     }
 }

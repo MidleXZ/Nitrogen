@@ -3,12 +3,16 @@
 Nitrogen is a Qt desktop music player for Windows, macOS and Linux. It uses Glyph v0.4.0 for music search and streaming.
 
 - Search for music, choose a track and manage the playback queue.
-- Follow lyrics when available and watch the 32-band spectrum.
+- Follow lyrics when available, word by word if you like, and watch the 32-band spectrum or one of five full-window visualizers.
+- Crossfade up to 20 seconds, a ten-band equalizer, a sleep timer, a looped section and bookmarks for moments in a song.
 - Save selected songs to your library. Songs are grouped when their album identity is verified.
 - Copy your liked songs and playlists straight from the Liner and Glyph desktop apps.
 - Transfer playlists, albums and songs from Spotify, Apple Music, Deezer, SoundCloud, Liner and Glyph with a public link.
+- Drag songs to reorder the queue and playlists, select several at once, sort playlists into folders, pin favorites to Home and give a playlist its own cover. Smart playlists fill themselves.
+- Start a song radio, a daily mix or a mood mix, look around the artist map and read your Nitrogen Recap.
+- Control music from anywhere with the tray icon, global shortcuts, taskbar buttons and the media controls of your system.
 - Manage likes and playlists independently. Browse related recommendations, genres and hidden gems from a personalised Home with a hero pick, recently played tiles and horizontal shelves.
-- Choose from 15 live dither backgrounds or enable reduced motion for a static background.
+- Choose from 15 live dither backgrounds, let the time of day or the weather choose, or make your own scene and share it as a short code. Reduced motion keeps them still.
 - Open Now Playing from the song title or cover for a large cover, large synced lyrics and a queue tab, tinted in blue and jade.
 - Press Ctrl+K or Ctrl+F for live search suggestions and recent searches; the results page shows a top result, then songs, artists and albums.
 - Liked Songs stays first under Playlists. Use the Liked filter to browse individual songs. Verified albums show how many tracks you saved. Open the album to find Show all songs and Play all beneath the artist.
@@ -20,6 +24,35 @@ Nitrogen is a Qt desktop music player for Windows, macOS and Linux. It uses Glyp
 - When Nitrogen opens, it asks GitHub whether a newer version is out and offers to install it. Read what is new first, or choose not to be asked again. Settings, Playback turns this back on. On macOS the installer opens for you to finish.
 - Shortcuts: Space plays or pauses (or activates the focused control), Left/Right seeks 5 seconds, Shift+Left/Right changes track, Up/Down adjusts volume, Ctrl+K or Ctrl+F searches (arrows pick a suggestion, Enter opens it, Esc closes it), Esc goes back. Media keys work on Windows.
 - The last queue, track, paused position, volume and background are restored when you reopen the app.
+
+## Sound and sleep
+
+The **⋯** button at the end of the player holds the sleep timer, the looped section, bookmarks, song radio, the visualizer and floating lyrics. Crossfade and the equalizer are in **Settings**, **Sound**.
+
+Some songs are only available through YouTube's own player. Nitrogen plays it out of sight, so crossfade, the equalizer and the spectrum do not reach those songs.
+
+Lyrics carry one time per line. In word-by-word mode the time of each word is an estimate from its length.
+
+## Desktop
+
+**Settings**, **Desktop** holds everything that works outside the window. Only the tray icon is on at first.
+
+| Setting | What it does |
+| --- | --- |
+| Global shortcuts | Ctrl+Alt with Space, Left, Right, Up, Down and L. Windows only. |
+| Icon in the tray | Play, skip, like and quit from beside the clock. |
+| Keep playing when closed | Closing the window leaves Nitrogen in the tray. |
+| Start with Windows | Opens Nitrogen when you sign in. |
+| Song pop-up | Shows each new song in the corner while another app is in front. |
+| Floating lyrics | Keeps the current line above other windows. |
+| Discord status | Shows the song you play. Create an application at [discord.com/developers](https://discord.com/developers/applications), name it as the status should read, and paste its application ID. |
+
+## What leaves your computer
+
+- Searches, artist pages, covers and lyrics are asked for by song, artist or album name.
+- Weather scenes send the city you typed to [Open-Meteo](https://open-meteo.com). Nitrogen never asks for your location.
+- Discord status passes the song to the Discord app on this computer.
+- Nitrogen Recap counts plays in a file on this computer and sends it nowhere.
 
 ## Build and run
 
@@ -85,4 +118,8 @@ Open **Library** and choose **Transfer music**.
 
 Lists must be public. SoundCloud, Spotify and YouTube Music (which holds Liner's lists) have no open interface for this, so Nitrogen reads what their public web pages use. A change on their side can break a service until Nitrogen is updated. To check every service, run `cargo test --locked live -- --ignored --nocapture`.
 
-Your library is stored as `library.json` in Qt’s per-user application data directory. The playback session is kept beside it as `session.json`. Both are written atomically.
+## Your library
+
+Your library is stored as `library.json` in Qt’s per-user application data directory. The playback session is kept beside it as `session.json`. Both are written atomically. `plays.jsonl` lists what you played for Recap and smart playlists, and `covers` holds the pictures you chose for playlists.
+
+**Settings**, **Library** saves a backup of likes, albums, playlists, folders and bookmarks to one file and restores it. Restoring keeps the library it replaces as `library-before-restore.json`.

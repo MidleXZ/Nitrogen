@@ -20,7 +20,7 @@ fn selected_tracks_are_independent_of_likes() {
             key: "catalog:1".into(),
             name: a.album.clone(),
             all: vec![a.clone(), b.clone()],
-            songs: vec![],
+            ..Default::default()
         },
     );
     assert_eq!(lib.albums[0].songs.len(), 1);
@@ -227,14 +227,131 @@ fn a_stopped_transfer_saves_nothing() {
     assert!(job.load(Relaxed) && store.transfer.is_none());
     let late = Done::Transfer(job.clone(), vec![list()], vec![], false);
     store.send.send(late).unwrap();
-    store.receive();
+    store.receive(&p);
     assert!(!file.exists());
 
     store.transfer = Some(job.clone());
     let kept = Done::Transfer(job, vec![list()], vec![], false);
     store.send.send(kept).unwrap();
-    store.receive();
+    store.receive(&p);
     assert_eq!(Library::read(&file).unwrap().lists[0].songs.len(), 1);
     let last = events.try_iter().filter(|(k, _)| k == "transfer").last();
     assert_eq!(last.unwrap().1["done"][0]["name"], "Mix");
+}
+
+#[test]
+fn library_tools_keep_order_and_rules() {
+    let dir = tempfile::tempdir().unwrap();
+    let (tx, rx) = mpsc::channel();
+    let file = dir.path().join("library.json");
+    // A library written by an earlier version has none of the new fields.
+    fs::write(
+        &file,
+        json!({"version":1,"likes":[song("Old")],"albums":[],"recent":[],"lists":[],"serial":0})
+            .to_string(),
+    )
+    .unwrap();
+    let mut store = Store::open(file.clone(), tx);
+    let p = Player::new().unwrap();
+    let (a, b, c) = (song("A"), song("B"), song("C"));
+    store.command(&p, "create", json!({"name":"One","songs":[a, b, c, a]}));
+    store.command(&p, "moveSong", json!({"index":0,"from":0,"to":2}));
+    let titles = |s: &Store, i: usize| {
+        s.db.lists[i]
+            .songs
+            .iter()
+            .map(|s| s.title.clone())
+            .collect::<String>()
+    };
+    assert_eq!(titles(&store, 0), "BCA");
+    store.command(&p, "removeAll", json!({"index":0,"songs":[c]}));
+    store.command(&p, "addAll", json!({"index":0,"songs":[a, c]}));
+    assert_eq!(titles(&store, 0), "BAC");
+    // Liking now has a date. The old like has none, so only the new one is from this month.
+    store.command(&p, "likeAll", json!({"songs":[a, b, a]}));
+    store.command(&p, "create", json!({"name":"Month","rule":"month"}));
+    store.command(&p, "create", json!({"name":"Forgotten","rule":"forgotten"}));
+    store.command(&p, "add", json!({"index":1,"song":c}));
+    let shown = || {
+        let mut last = Value::Null;
+        for (k, v) in rx.try_iter() {
+            if k == "library" {
+                last = v
+            }
+        }
+        last
+    };
+    let view = shown();
+    let count = |v: &Value, i: usize| v["lists"][i]["songs"].as_array().unwrap().len();
+    assert_eq!((count(&view, 1), count(&view, 2)), (2, 3));
+    assert!(store.db.lists[1].songs.is_empty());
+    store.command(&p, "unlikeAll", json!({"songs":[a]}));
+    assert_eq!(count(&shown(), 1), 1);
+    for key in ["list:1", "list:2", "list:1"] {
+        store.command(&p, "pin", json!(key));
+    }
+    assert_eq!(store.db.pins, ["list:2"]);
+    store.command(&p, "delete", json!({"index":1}));
+    assert!(store.db.pins.is_empty());
+    store.command(&p, "mark", json!({"song":b,"at":61.0}));
+    store.command(&p, "mark", json!({"song":b,"at":90.0}));
+    store.command(&p, "mark", json!({"song":b,"at":61.4}));
+    assert_eq!(store.db.marks.len(), 1);
+    // A backup brings everything back, and a wrong file changes nothing.
+    let spare = dir.path().join("backup.json");
+    store.command(&p, "backup", json!(spare.to_str()));
+    store.command(&p, "delete", json!({"index":0}));
+    let less = json!(store.db);
+    fs::write(dir.path().join("wrong.json"), "[1]").unwrap();
+    for wrong in ["wrong.json", "missing.json"] {
+        store.command(&p, "restore", json!(dir.path().join(wrong).to_str()));
+    }
+    assert_eq!(json!(store.db), less);
+    store.command(&p, "restore", json!(spare.to_str()));
+    assert_eq!(titles(&store, 0), "BAC");
+    assert_eq!(json!(Library::read(&file).unwrap()), json!(store.db));
+    assert_eq!(
+        json!(Library::read(&dir.path().join("library-before-restore.json")).unwrap()),
+        less
+    );
+}
+#[test]
+fn duplicates_leave_other_versions_alone() {
+    let titles = [
+        "Get Lucky",
+        "Get Lucky (feat. Pharrell Williams)",
+        "Get Lucky - Remastered 2011",
+        "Get Lucky [Official Audio]",
+        "Get Lucky (Live)",
+        "Get Lucky (Remix)",
+        "Get Lucky - Radio Edit",
+    ];
+    let mut list = titles.map(song).to_vec();
+    let mut other = song("Get Lucky (feat. Someone)");
+    other.duration = Some(300_000);
+    list.push(other);
+    let found = twins(&list);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].0.title, "Get Lucky");
+    assert_eq!(found[0].1.len(), 3);
+}
+#[test]
+#[ignore = "uses the network"]
+fn live_mix() {
+    let p = Player::builder().online().build().unwrap();
+    let seeds = ["Daft Punk".to_owned(), "SZA".to_owned()];
+    let mix = |seed| gather(&p, &seeds, 30, &HashSet::new(), &mut Rng::new(seed));
+    let found = mix(7);
+    for s in &found {
+        println!("{} - {}", s.artist, s.title)
+    }
+    assert_eq!(found.len(), 30);
+    assert!(found
+        .windows(2)
+        .all(|w| lead(&w[0].artist) != lead(&w[1].artist)));
+    assert_eq!(
+        json!(found),
+        json!(mix(7)),
+        "the same day gives the same mix"
+    );
 }
