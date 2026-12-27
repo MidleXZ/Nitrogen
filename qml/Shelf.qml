@@ -42,7 +42,14 @@ Column {
         spacing: Theme.s4
         Repeater {
             model: parent.visible ? shelf.columns : 0
-            Skeleton { width: shelf.tile; height: width; radius: Theme.rCard }
+            // As tall as the cards that replace it.
+            Item {
+                width: shelf.tile
+                height: width + (shelf.albums ? 108 : 76)
+                Skeleton { width: parent.width; height: width; rounding: Theme.rCard; shape: Skeleton.Record }
+                Skeleton { y: shelf.tile + Theme.s3; width: parent.width * 0.7; height: 14 }
+                Skeleton { y: shelf.tile + Theme.s8; width: parent.width * 0.42; height: 11 }
+            }
         }
     }
     ListView {

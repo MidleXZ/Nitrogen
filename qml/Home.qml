@@ -144,14 +144,17 @@ Item {
                     }
                 }
                 Row {
+                    y: stage.y
                     visible: !home.hero
                     spacing: Theme.s8
-                    Skeleton { width: spotlight.height; height: width; radius: Theme.rCard }
+                    Skeleton { width: stage.height; height: width; rounding: Theme.rCard; shape: Skeleton.Record }
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: Theme.s4
-                        Skeleton { width: 310; height: Theme.s8 }
+                        Skeleton { width: 110; height: 14 }
+                        Skeleton { width: 340; height: Theme.s8 }
                         Skeleton { width: 200; height: Theme.s4 }
+                        Skeleton { width: 112; height: 44; rounding: height / 2 }
                     }
                 }
             }
@@ -217,7 +220,7 @@ Item {
                     }
                 }
             }
-            Shelf { id: picks; opacity: arrive.of(3); title: "Songs you may like"; items: home.others; loading: win.feed.busy && !!home.hero }
+            Shelf { id: picks; opacity: arrive.of(3); title: "Songs you may like"; items: home.others; loading: win.feed.busy }
             Shelf { id: albs; opacity: arrive.of(4); title: "Your Alb's"; items: win.library.albums; albums: true }
             Item {
                 id: likedStrip
@@ -356,7 +359,29 @@ Item {
                     glyph: "refresh-cw"
                     onTriggered: win.send("discover")
                 }
-                Skeleton { width: parent.width; height: 120; visible: win.feed.busy && !win.gems.length }
+                Grid {
+                    visible: win.feed.busy && !win.gems.length
+                    columns: gemGrid.columns
+                    width: parent.width
+                    spacing: gemGrid.spacing
+                    Repeater {
+                        model: parent.visible ? gemGrid.columns : 0
+                        Item {
+                            width: (gemGrid.width + gemGrid.spacing) / gemGrid.columns - gemGrid.spacing
+                            height: 160
+                            Skeleton { width: 160; height: 160; rounding: Theme.rCard; shape: Skeleton.Record }
+                            Column {
+                                x: 160 + Theme.s6
+                                y: Theme.s6
+                                width: parent.width - x
+                                spacing: Theme.s3
+                                Skeleton { width: parent.width * 0.7; height: 22 }
+                                Skeleton { width: parent.width * 0.4; height: 14 }
+                                Skeleton { width: parent.width * 0.85; height: 14 }
+                            }
+                        }
+                    }
+                }
                 Grid {
                     id: gemGrid
                     columns: Math.max(2, Math.floor(width / 480))

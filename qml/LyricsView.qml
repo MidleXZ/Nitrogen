@@ -202,7 +202,7 @@ Item {
             Skeleton {
                 required property real modelData
                 height: 24
-                radius: 9
+                rounding: 9
                 width: Math.max(80, Math.min(460, view.width - 60) * modelData)
             }
         }

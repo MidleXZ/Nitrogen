@@ -301,7 +301,7 @@ Item {
                     visible: root.searching && !root.showingRecents
                     Layout.preferredWidth: 54
                     Layout.preferredHeight: 10
-                    radius: 5
+                    rounding: 5
                 }
             }
         }

@@ -28,6 +28,7 @@ Use [Theme.qml](qml/Theme.qml) for shared values. The old UI used 12 px spacing 
 - [scene.frag](shaders/scene.frag) composes each background at one sample per dot. [field.frag](shaders/field.frag) turns those samples into round dots, so a full window costs little more than a thumbnail.
 - [Echo.qml](qml/Echo.qml) projects the hero’s cover through the lattice beside it. The cover itself stays untouched. Dim the echo behind rows and let it fade before small text.
 - [DotGlyph.qml](qml/DotGlyph.qml) redraws an icon from the set in lit dots. [StateMessage.qml](qml/StateMessage.qml) uses it for every empty or failed view, with one title, one sentence and one action.
+- [Skeleton.qml](qml/Skeleton.qml) stands in for anything still loading. One band of light crosses the window through all of them: a record for songs and albums, rings for artists, plain lines for text. Give a placeholder the size of what replaces it. [Loading.qml](qml/Loading.qml) covers artwork that takes longer than 60 ms and dissolves in dither order. Never use a spinner.
 - [Spectrum.qml](qml/Spectrum.qml) mirrors the bands around the play controls, lets peaks fall and rests on a quiet curve.
 - Each page dims the scene to suit its reading load. Set the level in [Main.qml](qml/Main.qml).
 

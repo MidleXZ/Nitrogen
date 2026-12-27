@@ -43,13 +43,15 @@ Item {
                 readonly property bool full: index < collection.covers.length
                 Rectangle { anchors.fill: parent; color: (parent.index + (parent.index > 1 ? 1 : 0)) % 2 ? Theme.surface : Theme.night }
                 Image {
+                    id: tile
                     anchors.fill: parent
                     visible: parent.full
-                    source: collection.covers[parent.index] || ""
+                    source: collection.covers[parent.index % collection.covers.length] || ""
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
                 }
+                Loading { busy: tile.status === Image.Loading }
                 // Short lists finish the mosaic with their own covers seen in dots.
                 Echo {
                     anchors.fill: parent

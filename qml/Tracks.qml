@@ -14,6 +14,7 @@ ColumnLayout {
     readonly property bool performer: win.page === "Artist"
     readonly property bool loading: performer && win.artist.query !== win.artistQuery
     readonly property bool missing: collection && !win.album && win.foundAlbum?.songId === win.selectedSong
+    readonly property bool checking: collection && !win.album && !missing
     readonly property bool saved: !!win.album?.songs.length
     readonly property bool canExpand: collection && saved && !!win.album?.all.length
     readonly property var items: collection ? (win.expanded && win.album?.all.length ? win.album.all : win.album?.songs || []) :
@@ -23,7 +24,7 @@ ColumnLayout {
     readonly property string kind: collection ? "Album" : list || liked ? "Playlist" : performer ? (win.artistQuery.includes("|") ? "Genre" : "Artist") : "Queue"
     readonly property string countText: items.length + (items.length === 1 ? " track" : " tracks")
     readonly property string artist: collection ? win.album?.songs[0]?.artist || win.album?.all[0]?.artist || "" : ""
-    readonly property string note: !collection ? countText : !win.album ? (missing ? "This track’s release couldn’t be verified." : "Looking up this release…") :
+    readonly property string note: loading ? "Finding songs…" : !collection ? countText : !win.album ? (missing ? "This track’s release couldn’t be verified." : "Looking up this release…") :
         win.album.all.length ? (saved ? win.savedCount(win.album) : countText) :
         win.pending.includes(win.album.songs[0]?.id || "") ? "Checking the album…" : "Show all songs is unavailable because this release couldn’t be verified."
     readonly property string length: {
@@ -130,6 +131,7 @@ ColumnLayout {
                         opacity: win.coverFlying ? 0 : 1
                         rounding: tracks.performer ? width / 2 : Theme.rCard
                         url: tracks.cover
+                        busy: tracks.loading || tracks.checking
                     }
                     Loader {
                         anchors.fill: parent
@@ -191,10 +193,9 @@ ColumnLayout {
             }
             footer: Column {
                 width: tracks.measure
-                spacing: Theme.s3
                 Repeater {
-                    model: tracks.loading || (tracks.collection && !win.album && !tracks.missing) ? 4 : 0
-                    Skeleton { width: parent.width; height: Theme.s12 }
+                    model: tracks.loading || tracks.checking ? 6 : 0
+                    SkeletonRow { width: parent.width; numbered: tracks.collection }
                 }
                 StateMessage {
                     width: parent.width

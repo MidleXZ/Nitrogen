@@ -153,6 +153,20 @@ Item {
             prefs.libView = "grid"
             prefs.libFilter = "all"
             win.go(p === "FirstLibrary" ? "Library" : "Home")
+        } else if (p.startsWith("Load") || p.startsWith("PaceLoad")) {
+            firstRun()
+            const from = Qt.application.arguments.find(a => a.startsWith("--covers="))?.slice(9) || "http://127.0.0.1:9"
+            const song = i => ({ id: "load" + i, title: "Song " + i, artist: "Artist " + i % 5, album: "Album " + i, duration: 200000, sources: [], cover: from + "/" + p + size + i + ".png" })
+            const some = (at, n) => Array.from({ length: n }, (_, i) => song(at + i))
+            win.library = { likes: some(0, 6), recent: [], albums: some(10, 6).map(s => ({ key: s.id, name: s.album, songs: [s], all: [s] })),
+                lists: [0, 1, 2].map(i => ({ key: "l" + i, name: "Playlist " + i, songs: some(20 + i * 4, 4 - i), all: [] })) }
+            win.feed = { busy: true, failed: false, picks: [], gems: [] }
+            prefs.libView = p === "LoadList" ? "list" : "grid"
+            prefs.libFilter = "all"
+            if (p === "LoadArtist") { win.artistQuery = win.artistName = "Bonobo"; win.artist = {}; win.go("Artist") }
+            else if (p === "LoadAlbum") { win.albumKey = ""; win.selectedSong = "none"; win.foundAlbum = null; win.go("Album") }
+            else if (p === "LoadPlaylist") win.openPlaylist(0)
+            else win.go(p.includes("Home") ? "Home" : "Library")
         } else if (p === "EmptyPlaylist") {
             firstRun()
             win.library = { likes: [], albums: [], lists: [{ name: "Late drive", tracks: [], songs: [] }], recent: [] }
@@ -176,7 +190,7 @@ Item {
             win.go("Settings")
             const tab = p === "SettingsBackground" || p === "SettingsGalleryBottom" ? 1 : p === "SettingsMotion" || p === "SettingsReduced" ? 2 : p === "SettingsPlayback" ? 3 : 0
             Qt.callLater(() => { if (win.page === "Settings" && win.screenItem) win.screenItem.tab = tab; })
-        } else if (p === "Genres" || p === "Recent" || p === "Shelves" || p === "Reduced" || p === "AlbDrop" || p === "HeartBurst" || p === "HoverLight" || p === "PaceHome" || p === "Dialog") win.go("Home")
+        } else if (p === "Genres" || p === "Recent" || p === "Shelves" || p === "Reduced" || p === "AlbDrop" || p === "HeartBurst" || p === "HoverLight" || p === "Dissolve" || p === "PaceHome" || p === "Dialog") win.go("Home")
         else if (p.startsWith("Transfer")) {
             prefs.libFilter = "all"
             win.go("Library")
@@ -194,7 +208,23 @@ Item {
         parent: win.contentItem
         anchors.fill: parent
         z: 800
-        visible: review.scene === "HoverLight" || review.scene === "HeartBurst"
+        visible: ["HoverLight", "HeartBurst", "Dissolve"].includes(review.scene)
+        // A cover coming out of its placeholder, held at four moments.
+        Row {
+            visible: review.scene === "Dissolve"
+            anchors.centerIn: parent
+            spacing: Theme.s4
+            Repeater {
+                model: [0, 0.3, 0.55, 0.8]
+                CollectionArt {
+                    required property real modelData
+                    likes: true
+                    width: 220
+                    height: width
+                    Skeleton { anchors.fill: parent; rounding: 0; shape: Skeleton.Record; base: Theme.night; reveal: parent.modelData }
+                }
+            }
+        }
         Rectangle {
             visible: review.scene === "HoverLight"
             anchors.centerIn: parent
@@ -333,7 +363,7 @@ Item {
                 if (p === "MockQuiet" && !win.quiet && review.waits < 30)
                     return
             }
-            if (p === "PaceHome" || p === "PaceNow") {
+            if (p.startsWith("Pace")) {
                 if (review.waits < 8) return
                 pace.scroll = p === "PaceHome"
                 pace.running = review.waits < 32
@@ -499,6 +529,11 @@ Item {
                 if (review.probeStep < shapes.length || review.waits < 26) return
                 review.probeStep = 0
                 win.miniOpen = false
+            }
+            if (p === "LoadHomeEnd" && review.waits === 3) page.item.view.contentY = page.item.view.contentHeight - page.item.view.height
+            if (p.startsWith("Load")) {
+                if (review.waits === 3) strip.restart()
+                if (review.waits < 7) return
             }
             if (p === "Update") {
                 // Needs --update-feed. Ends by starting the downloaded package.

@@ -165,19 +165,19 @@ Item {
                         height: root.heroSize
                         Row {
                             spacing: Theme.s6
-                            Skeleton { width: root.heroSize; height: root.heroSize; radius: Theme.rCard }
+                            Skeleton { width: root.heroSize; height: root.heroSize; rounding: Theme.rCard; shape: Skeleton.Record }
                             Column {
                                 y: (root.heroSize - height) / 2
                                 width: Math.max(160, stack.width - root.heroSize - Theme.s6 - Theme.s3)
                                 spacing: Theme.s3
-                                Skeleton { width: parent.width * 0.28; height: 14; radius: 7 }
-                                Skeleton { width: parent.width * 0.72; height: 28; radius: 9 }
-                                Skeleton { width: parent.width * 0.34; height: 14; radius: 7 }
+                                Skeleton { width: parent.width * 0.28; height: 14; rounding: 7 }
+                                Skeleton { width: parent.width * 0.72; height: 28; rounding: 9 }
+                                Skeleton { width: parent.width * 0.34; height: 14; rounding: 7 }
                                 Row {
                                     spacing: Theme.s2
-                                    Skeleton { width: 86; height: 36; radius: Theme.rButton }
-                                    Skeleton { width: 36; height: 36; radius: Theme.rButton }
-                                    Skeleton { width: 36; height: 36; radius: Theme.rButton }
+                                    Skeleton { width: 86; height: 36; rounding: Theme.rButton }
+                                    Skeleton { width: 36; height: 36; rounding: Theme.rButton }
+                                    Skeleton { width: 36; height: 36; rounding: Theme.rButton }
                                 }
                             }
                         }
@@ -185,32 +185,11 @@ Item {
                     Skeleton {
                         width: 132
                         height: 22
-                        radius: 8
+                        rounding: 8
                     }
                     Repeater {
                         model: 4
-                        Item {
-                            width: stack.width
-                            height: 48
-                            Row {
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: Theme.s3
-                                Skeleton { width: 44; height: 44; radius: Theme.rSmall }
-                                Column {
-                                    y: (44 - height) / 2
-                                    spacing: 6
-                                    Skeleton { width: 240; height: 15; radius: 7 }
-                                    Skeleton { width: 110; height: 12; radius: 6 }
-                                }
-                                Skeleton {
-                                    visible: stack.width > 740
-                                    y: (44 - height) / 2
-                                    width: 150
-                                    height: 12
-                                    radius: 6
-                                }
-                            }
-                        }
+                        SkeletonRow { width: stack.width }
                     }
                 }
                 Item {

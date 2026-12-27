@@ -7,6 +7,9 @@ Item {
     property real rounding: width >= 88 ? Theme.rCard : Theme.rButton
     readonly property int pixels: Math.max(32, Math.min(1024, Math.ceil(width * Screen.devicePixelRatio / 32) * 32))
     property bool loaded: picture.status === Image.Ready
+    // Set while the page is still finding out which cover belongs here.
+    property bool busy: false
+    readonly property bool waiting: busy || picture.status === Image.Loading
     layer.enabled: true
     layer.effect: MultiEffect {
         maskEnabled: true
@@ -28,7 +31,7 @@ Item {
             GradientStop { position: 0; color: Theme.surface }
             GradientStop { position: 1; color: Theme.night }
         }
-        Matrix { anchors.fill: parent; mode: 4 }
+        Matrix { anchors.fill: parent; mode: 4; visible: !art.waiting }
     }
     Image {
         id: oldPicture
@@ -63,5 +66,10 @@ Item {
         sourceSize: Qt.size(art.pixels, art.pixels)
         retainWhileLoading: true
         cache: true
+    }
+    // A cover that replaces another one fades over it instead.
+    Loading {
+        busy: art.waiting && oldPicture.status !== Image.Ready
+        shape: art.rounding * 2 >= art.width ? Skeleton.Rings : art.width >= 88 ? Skeleton.Record : Skeleton.Plain
     }
 }
