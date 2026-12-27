@@ -328,6 +328,11 @@ Item {
                     onMoved: value => { prefs.volume = value; win.send("volume", value) }
                     onResetRequested: { prefs.volume = 0.6; win.send("volume", 0.6) }
                 }
+                Setting {
+                    title: "Ask about updates"
+                    hint: "Looks for a newer version when Nitrogen opens. You have " + Qt.application.version + "."
+                    Toggle { checked: prefs.askUpdates; hint: "Ask about updates"; onToggled: { prefs.askUpdates = !prefs.askUpdates; if (prefs.askUpdates) updater.check() } }
+                }
             }
             Column {
                 width: sound.cell

@@ -1,5 +1,7 @@
 #define MyAppName "Nitrogen"
-#define MyAppVersion "1.0"
+#ifndef MyAppVersion
+  #error Pass the version from CMakeLists.txt with /DMyAppVersion=
+#endif
 #define MyAppPublisher "Nitrogen"
 #define MyAppExeName "Nitrogen.exe"
 
@@ -41,3 +43,11 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+; Nitrogen passes /RELAUNCH=1 when it updates itself.
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: Relaunch
+
+[Code]
+function Relaunch: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:RELAUNCH|0}') = '1');
+end;

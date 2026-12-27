@@ -34,4 +34,8 @@ To capture chosen screens, pass scene names and window sizes, such as `--capture
 | macOS | `Nitrogen-macos-universal.pkg`, containing an x86_64 + arm64 app bundle with Qt deployed by `macdeployqt`. |
 | Linux | `Nitrogen-linux-x86_64.AppImage`, built with `linuxdeploy` and its Qt plugin. |
 
+The version lives in `CMakeLists.txt`. The packages, the app and its update check read it from there.
+
+The updater offers the GitHub release marked latest when its tag, such as `v1.0.1`, is higher than the running version. It needs the three file names above and shows the release notes up to a `## Download` heading, so start the notes with what is new. To try it without a release, run `--capture --review=Update --sizes=1000x700 --update-feed=http://127.0.0.1:PORT/latest` against a local copy of GitHub’s release JSON.
+
 The packages are unsigned. Sign and notarize them before distributing them, and verify the packaged app on each target first.

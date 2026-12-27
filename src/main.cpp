@@ -1,4 +1,5 @@
 #include "core.h"
+#include "updater.h"
 #include <QAbstractNativeEventFilter>
 #include <QDir>
 #include <QFontDatabase>
@@ -153,6 +154,7 @@ int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
     app.setOrganizationName("Nitrogen");
     app.setApplicationName("Nitrogen");
+    app.setApplicationVersion(NITROGEN_VERSION);
     app.setWindowIcon(QIcon(":/packaging/nitrogen.svg"));
     QQuickStyle::setStyle("Basic");
     QFontDatabase::addApplicationFont(":/qml/Manrope.ttf");
@@ -180,10 +182,12 @@ int main(int argc, char **argv) {
     }
     Backend backend(folder + "/library.json");
     backend.setVerbose(capture);
+    Updater updater(capture);
     ArtworkFactory artwork;
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&artwork);
     engine.rootContext()->setContextProperty("backend", &backend);
+    engine.rootContext()->setContextProperty("updater", &updater);
     engine.rootContext()->setContextProperty("capturing", capture);
     engine.load(QUrl("qrc:/qml/Main.qml"));
     if (engine.rootObjects().isEmpty())
@@ -199,6 +203,9 @@ int main(int argc, char **argv) {
     if (capture) {
         QObject::connect(window, SIGNAL(shot(QString)), &backend, SLOT(snapshot(QString)));
     }
-    return app.exec();
+    const int code = app.exec();
+    lock.unlock();
+    updater.launch();
+    return code;
 }
 #include "main.moc"

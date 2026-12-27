@@ -490,8 +490,62 @@ Item {
             if (p === "MockMini") {
                 win.miniOpen = true
                 if (review.waits < 8) return
-                backend.grab(mini, "Mini-" + review.size)
+                const shapes = [[460, 112], [360, 112], [520, 200], [360, 380], [560, 640]]
+                if (review.waits % 3 === 2) backend.grab(mini, "Mini-" + mini.width + "x" + mini.height)
+                else if (review.waits % 3 === 0 && review.probeStep < shapes.length) {
+                    mini.width = shapes[review.probeStep][0]
+                    mini.height = shapes[review.probeStep++][1]
+                }
+                if (review.probeStep < shapes.length || review.waits < 26) return
+                review.probeStep = 0
                 win.miniOpen = false
+            }
+            if (p === "Update") {
+                // Needs --update-feed. Ends by starting the downloaded package.
+                if (!updateSheet.opened && updater.state !== "found") return
+                if (review.waits < 6) return
+                if (review.probeStep === 0) { win.shot("update-ask"); updateSheet.reading = true }
+                else if (review.probeStep === 1) { win.shot("update-news"); updater.install() }
+                else if (updater.state === "failed") {
+                    win.shot("update-failed")
+                    backend.report("FAIL update")
+                    Qt.callLater(Qt.quit)
+                    return
+                } else if (updater.progress > 0.2 && review.probeStep === 2) win.shot("update-loading")
+                else return
+                review.probeStep++
+                review.waits = 2
+                return
+            }
+            if (p === "MiniWindow") {
+                // Each line acts, then the next tick checks what the windows did.
+                const small = win.visibility === Window.Minimized
+                const steps = [
+                    [() => win.showMinimized(), () => small && mini.visible && mini.visibility !== Window.Minimized && !mini.active],
+                    [() => win.bringMain(), () => !small && !mini.visible],
+                    [() => { win.miniOpen = true; win.showMinimized() }, () => small && mini.visible],
+                    [() => win.showNormal(), () => !small && mini.visible],
+                    [() => { win.miniOpen = false; win.showMaximized() }, () => win.maximized && !mini.visible],
+                    [() => win.showMinimized(), () => small && mini.visible],
+                    [() => { mini.width = 500; mini.height = 420 }, () => prefs.miniWidth === 500 && prefs.miniHeight === 420],
+                    [() => mini.close(), () => small && !mini.visible && !win.miniOpen],
+                    [() => win.bringMain(), () => win.maximized && !mini.visible],
+                    [() => win.showNormal(), () => !win.maximized],
+                    [() => win.showMinimized(), () => small && mini.visible]
+                ]
+                if (review.waits % 3 === 0) { steps[review.probeStep][0](); return }
+                if (review.waits % 3 !== 2 || review.waits < 3) return
+                if (!steps[review.probeStep][1]()) {
+                    backend.report("FAIL mini window step " + review.probeStep + " main=" + win.visibility + " mini=" + mini.visibility + " active=" + mini.active)
+                    Qt.quit()
+                    return
+                }
+                if (++review.probeStep < steps.length) return
+                // Closing the main window must end the app even with the mini player up.
+                backend.report("PASS mini window")
+                review.probeStep = -1
+                win.close()
+                return
             }
             if (p === "Picker") {
                 if (review.waits === 3) find(win.screenItem, i => i.custom === true)?.choose()

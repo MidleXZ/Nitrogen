@@ -13,7 +13,8 @@ ApplicationWindow {
     title: "Nitrogen"
     color: Theme.night
     flags: Qt.Window | Qt.FramelessWindowHint | Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint | Qt.WindowSystemMenuHint
-    readonly property bool maximized: visibility === Window.Maximized
+    // Windows can report a maximized frameless window as full screen.
+    readonly property bool maximized: visibility === Window.Maximized || visibility === Window.FullScreen
     function toggleMaximize() {
         if (maximized)
             showNormal();
@@ -117,6 +118,24 @@ ApplicationWindow {
     WheelHandler { target: null; blocking: false; onWheel: if (win.focusMode) win.wake() }
     Timer { id: idle; interval: 3000; onTriggered: win.quiet = win.focusMode && win.page === "Now" }
     property bool miniOpen: false
+    // Set while the mini player is only up because this window is minimized.
+    property bool miniAuto: false
+    property bool wasMaximized: false
+    onMiniOpenChanged: if (!miniOpen) miniAuto = false
+    onVisibilityChanged: {
+        if (win.visibility === Window.Minimized) {
+            if (!miniOpen) {
+                miniAuto = true;
+                miniOpen = true;
+            }
+        } else if (win.visibility !== Window.Hidden) {
+            wasMaximized = maximized;
+            if (miniAuto)
+                miniOpen = false;
+        }
+    }
+    // The mini player is its own window, so it would keep the app running.
+    onClosing: miniOpen = false
     property Item nowCover: null
     property rect coverTo: Qt.rect(0, 0, 0, 0)
     property bool coverFlying: false
@@ -135,8 +154,12 @@ ApplicationWindow {
         albDropSong = null;
     }
     function bringMain() {
-        if (visibility === Window.Minimized)
-            showNormal();
+        if (visibility === Window.Minimized) {
+            if (wasMaximized)
+                showMaximized();
+            else
+                showNormal();
+        }
         raise();
         requestActivate();
     }
@@ -211,6 +234,8 @@ ApplicationWindow {
             recentSearches = [];
         }
         send("volume", prefs.volume);
+        if (prefs.askUpdates)
+            updater.check();
     }
     Settings {
         id: prefs
@@ -229,6 +254,9 @@ ApplicationWindow {
         property string libFilter: "all"
         property string libSort: "custom"
         property string libView: "grid"
+        property bool askUpdates: true
+        property int miniWidth: 460
+        property int miniHeight: 112
     }
     function send(action, data = null) {
         backend.send(action, JSON.stringify(data));
@@ -669,7 +697,7 @@ ApplicationWindow {
             win.page === "Home" ? body.forceActiveFocus() : win.back();
         }
     }
-    readonly property bool blocked: win.typing || dialog.opened || transferSheet.opened || songMenu.opened || !!activeFocusItem?.horizontal
+    readonly property bool blocked: win.typing || dialog.opened || transferSheet.opened || updateSheet.opened || songMenu.opened || !!activeFocusItem?.horizontal
     FrameAnimation {
         running: win.moving
         onTriggered: win.clock += Math.min(frameTime, 0.05) * prefs.speed
@@ -954,6 +982,9 @@ ApplicationWindow {
     }
     Transfer {
         id: transferSheet
+    }
+    Update {
+        id: updateSheet
     }
     Sheet {
         id: dialog

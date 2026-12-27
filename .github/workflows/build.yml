@@ -62,8 +62,22 @@ jobs:
             choco install innosetup -y --no-progress
             $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
           }
-          & $iscc 'packaging\windows\Nitrogen.iss'
+          $version = [regex]::Match((Get-Content CMakeLists.txt -Raw), 'project\(Nitrogen VERSION ([\d.]+)').Groups[1].Value
+          & $iscc "/DMyAppVersion=$version" 'packaging\windows\Nitrogen.iss'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # The same command the updater runs. A broken one could not be fixed by a later update.
+      - name: Check that a silent update installs and reopens Nitrogen
+        shell: pwsh
+        run: |
+          $setup = 'dist\Nitrogen-windows-x64-setup.exe'
+          $p = Start-Process $setup '/SILENT','/NORESTART','/ALLUSERS','/RELAUNCH=1' -PassThru
+          if (-not $p.WaitForExit(180000)) { throw 'The installer did not finish' }
+          if ($p.ExitCode -ne 0) { throw "The installer returned $($p.ExitCode)" }
+          Start-Sleep 5
+          $app = Get-Process Nitrogen -ErrorAction Stop
+          if ($app.Path -ne "$env:ProgramFiles\Nitrogen\Nitrogen.exe") { throw "Unexpected path $($app.Path)" }
+          $app | Stop-Process
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
@@ -126,13 +140,15 @@ jobs:
         run: |
           mkdir -p dist root
           mv Universal.app root/Nitrogen.app
+          version="$(sed -n 's/^project(Nitrogen VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          test -n "$version"
           # 1.0 follows a beta numbered 1.1, and the installer skips an app that looks older.
           pkgbuild --analyze --root root parts.plist
           plutil -replace 0.BundleIsVersionChecked -bool NO parts.plist
           pkgbuild --root root --component-plist parts.plist \
             --install-location /Applications \
             --identifier com.midlexz.nitrogen \
-            --version 1.0.0 \
+            --version "$version" \
             dist/Nitrogen-macos-universal.pkg
 
       - name: Upload macOS installer

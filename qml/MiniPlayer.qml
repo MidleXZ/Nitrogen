@@ -6,13 +6,38 @@ import QtQuick.Window
 // Compact always-on-top player that mirrors the main window's playback state.
 Window {
     id: mini
+    minimumWidth: 360
+    minimumHeight: 112
+    maximumWidth: 720
+    maximumHeight: 860
     width: 460
     height: 112
-    visible: win.miniOpen
     title: "Nitrogen Mini Player"
-    flags: Qt.Window | Qt.WindowStaysOnTopHint | Qt.FramelessWindowHint
+    // Without this the system hides the mini player along with a minimized main window.
+    transientParent: null
+    // A tool window stays off the Windows taskbar. On macOS it would hide with the app.
+    flags: (Qt.platform.os === "windows" ? Qt.Tool : Qt.Window) | Qt.WindowStaysOnTopHint | Qt.FramelessWindowHint
     color: "transparent"
+    // Read by Qt when the window is shown: minimizing must not take the keyboard from the next app.
+    property bool _q_showWithoutActivating: win.miniAuto
     readonly property bool playing: win.playback.status === "Playing"
+    // Room for a large cover above the controls.
+    readonly property bool tall: card.height >= card.width * 0.85
+    readonly property bool open: win.miniOpen
+    property bool placed: false
+    onOpenChanged: {
+        if (open && !placed) {
+            placed = true;
+            width = Math.max(minimumWidth, Math.min(maximumWidth, prefs.miniWidth));
+            height = Math.max(minimumHeight, Math.min(maximumHeight, prefs.miniHeight));
+            // Bottom right, clear of a taskbar.
+            x = win.screen.virtualX + win.screen.width - width - Theme.s3;
+            y = win.screen.virtualY + win.screen.height - height - Theme.s16;
+        }
+        visible = open;
+    }
+    onWidthChanged: if (visible) prefs.miniWidth = width
+    onHeightChanged: if (visible) prefs.miniHeight = height
     onClosing: win.miniOpen = false
     RectangularShadow {
         anchors.fill: card
@@ -49,18 +74,24 @@ Window {
         color: Theme.clear
         border.width: 1
         border.color: Theme.edge
-        RowLayout {
+        GridLayout {
             anchors.fill: parent
-            anchors.leftMargin: Theme.s3
-            anchors.rightMargin: Theme.s3
-            spacing: Theme.s2
+            anchors.leftMargin: mini.tall ? Theme.s4 : Theme.s3
+            anchors.rightMargin: mini.tall ? Theme.s4 : Theme.s3 + close.width + Theme.s2
+            anchors.topMargin: mini.tall ? Theme.s4 : 0
+            anchors.bottomMargin: mini.tall ? Theme.s4 : 0
+            columns: mini.tall ? 1 : 3
+            columnSpacing: Theme.s2
+            rowSpacing: Theme.s2
             Item {
-                Layout.rightMargin: Theme.s1
-                Layout.preferredWidth: Theme.s16
-                Layout.preferredHeight: Theme.s16
+                // Tall leaves a gutter beside the cover for the close button.
+                readonly property real side: mini.tall ? Math.min(card.width - 96, card.height - 156) : Math.min(card.height - Theme.s6, card.width * 0.4)
+                Layout.alignment: Qt.AlignCenter
+                Layout.rightMargin: mini.tall ? 0 : Theme.s1
+                Layout.preferredWidth: side
+                Layout.preferredHeight: side
                 Art {
                     anchors.fill: parent
-                    rounding: Theme.rButton
                     url: win.now?.cover || ""
                 }
                 HoverHandler {
@@ -72,19 +103,23 @@ Window {
             }
             ColumnLayout {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.topMargin: Theme.s3
-                Layout.bottomMargin: Theme.s2
+                Layout.fillHeight: !mini.tall
+                Layout.maximumHeight: 68
+                Layout.preferredHeight: 68
+                Layout.topMargin: mini.tall ? 0 : Theme.s3
+                Layout.bottomMargin: mini.tall ? 0 : Theme.s2
                 spacing: 0
                 Ink {
                     Layout.fillWidth: true
                     text: win.now?.title || "Nothing playing"
+                    horizontalAlignment: mini.tall ? Text.AlignHCenter : Text.AlignLeft
                     font.bold: true
                     font.pixelSize: Theme.bodyPx
                 }
                 Ink {
                     Layout.fillWidth: true
                     text: win.now?.artist || "Choose a song"
+                    horizontalAlignment: mini.tall ? Text.AlignHCenter : Text.AlignLeft
                     color: Theme.muted
                     font.pixelSize: Theme.smallPx
                 }
@@ -92,53 +127,81 @@ Window {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.leftMargin: -Theme.s2
+                    Layout.rightMargin: mini.tall ? -Theme.s2 : 0
                     enabled: !!win.playback.duration
                     to: win.playback.duration || 1
                     reading: win.playback.position || 0
                 }
             }
-            Act {
-                implicitWidth: 32
-                implicitHeight: 32
-                size: 17
-                glyph: "skip-back"
-                hint: "Previous"
-                enabled: !!win.now
-                onClicked: win.send("previous")
+            RowLayout {
+                Layout.alignment: Qt.AlignCenter
+                spacing: Theme.s2
+                Act {
+                    // The narrowest bar keeps its room for the title.
+                    visible: mini.tall || mini.width >= 420
+                    implicitWidth: 32
+                    implicitHeight: 32
+                    size: 17
+                    glyph: "skip-back"
+                    hint: "Previous"
+                    enabled: !!win.now
+                    onClicked: win.send("previous")
+                }
+                Act {
+                    primary: true
+                    circle: true
+                    implicitWidth: 38
+                    implicitHeight: 38
+                    size: 18
+                    glyph: mini.playing ? "pause" : "play"
+                    hint: mini.playing ? "Pause" : "Play"
+                    enabled: !!win.now
+                    onClicked: win.send("toggle")
+                }
+                Act {
+                    implicitWidth: 32
+                    implicitHeight: 32
+                    size: 17
+                    glyph: "skip-forward"
+                    hint: "Next"
+                    enabled: win.queue.length > 1
+                    onClicked: win.send("next")
+                }
             }
-            Act {
-                primary: true
-                circle: true
-                implicitWidth: 38
-                implicitHeight: 38
-                size: 18
-                glyph: mini.playing ? "pause" : "play"
-                hint: mini.playing ? "Pause" : "Play"
-                enabled: !!win.now
-                onClicked: win.send("toggle")
-            }
-            Act {
-                implicitWidth: 32
-                implicitHeight: 32
-                size: 17
-                glyph: "skip-forward"
-                hint: "Next"
-                enabled: win.queue.length > 1
-                onClicked: win.send("next")
-            }
-            Act {
-                implicitWidth: 32
-                implicitHeight: 32
-                size: 17
-                glyph: "x"
-                hint: "Close mini player"
-                onClicked: win.miniOpen = false
-            }
+        }
+        Act {
+            id: close
+            anchors.right: parent.right
+            anchors.rightMargin: mini.tall ? Theme.s2 : Theme.s3
+            y: mini.tall ? Theme.s2 : (parent.height - height) / 2
+            implicitWidth: 32
+            implicitHeight: 32
+            size: 17
+            glyph: "x"
+            hint: "Close mini player"
+            onClicked: win.miniOpen = false
         }
         DragHandler {
             target: null
             onActiveChanged: if (active)
                 mini.startSystemMove()
+        }
+    }
+    // Every edge and corner resizes, from the shadow to just inside the card.
+    Repeater {
+        model: [Qt.LeftEdge, Qt.RightEdge, Qt.TopEdge, Qt.BottomEdge, Qt.TopEdge | Qt.LeftEdge, Qt.BottomEdge | Qt.RightEdge, Qt.TopEdge | Qt.RightEdge, Qt.BottomEdge | Qt.LeftEdge]
+        MouseArea {
+            required property int modelData
+            required property int index
+            readonly property bool side: modelData & (Qt.LeftEdge | Qt.RightEdge)
+            readonly property bool end: modelData & (Qt.TopEdge | Qt.BottomEdge)
+            readonly property int reach: side && end ? 20 : Theme.s4
+            width: side ? reach : mini.width - 40
+            height: end ? reach : mini.height - 40
+            x: modelData & Qt.LeftEdge ? 0 : side ? mini.width - width : 20
+            y: modelData & Qt.TopEdge ? 0 : end ? mini.height - height : 20
+            cursorShape: index < 2 ? Qt.SizeHorCursor : index < 4 ? Qt.SizeVerCursor : index < 6 ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor
+            onPressed: backend.startResize(mini, modelData)
         }
     }
 }
