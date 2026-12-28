@@ -12,10 +12,12 @@
 #include <QGuiApplication>
 #include <QImage>
 #include <QImageReader>
+#include <QNetworkInterface>
 #include <QObject>
 #include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QSysInfo>
 #include <QTimer>
 #include <QUrl>
 #ifdef Q_OS_WIN
@@ -184,6 +186,17 @@ public:
 #endif
     }
     Q_INVOKABLE QString path(const QUrl &file) const { return file.toLocalFile(); }
+    // This computer's name and where to ask every computer on its networks. Review runs stay on this one.
+    Q_INVOKABLE QVariantMap network() const {
+        QStringList reach;
+        if (review) reach << "127.0.0.1";
+        else for (const auto &card : QNetworkInterface::allInterfaces()) {
+            if (!card.flags().testFlags(QNetworkInterface::IsUp | QNetworkInterface::IsRunning | QNetworkInterface::CanBroadcast)) continue;
+            for (const auto &entry : card.addressEntries())
+                if (!entry.broadcast().isNull()) reach << entry.broadcast().toString();
+        }
+        return {{"name", QSysInfo::machineHostName()}, {"reach", reach}};
+    }
     Q_INVOKABLE void copy(const QString &text) const { QGuiApplication::clipboard()->setText(text); }
     Q_INVOKABLE QString pasted() const { return QGuiApplication::clipboard()->text().left(200); }
     // A small square copy in the data folder, so a cover survives a moved or deleted file.

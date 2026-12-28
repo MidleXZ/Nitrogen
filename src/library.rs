@@ -2,7 +2,7 @@ use super::{
     deck::{spread, Rng},
     json,
     plays::{lead, unix, Plays},
-    thread, transfer, Events, PathBuf, Player, Value,
+    thread, transfer, wifi, Events, PathBuf, Player, Value,
 };
 use glyph_framework::{
     image_url, Artist, ArtistPage, Hit, ImageSize, Lookup, ProviderError, Source,
@@ -438,6 +438,115 @@ impl Library {
         }
         done
     }
+    fn is_empty(&self) -> bool {
+        self.likes.is_empty() && self.albums.is_empty() && self.lists.is_empty()
+    }
+    /// The music another computer gets. What was played, hidden or bookmarked here stays here.
+    fn share(&self) -> Self {
+        let mut own = Self {
+            version: 1,
+            likes: self.likes.clone(),
+            liked: self.liked.clone(),
+            albums: self.albums.clone(),
+            lists: self.lists.clone(),
+            ..Self::default()
+        };
+        own.drop_files();
+        own
+    }
+    /// Chosen pictures are files on one computer, so only drawn covers and web addresses can travel.
+    fn drop_files(&mut self) {
+        let groups = self.albums.iter_mut().chain(&mut self.lists);
+        for c in groups {
+            if !c.cover.starts_with("scene:") {
+                c.cover.clear()
+            }
+            for s in c.songs.iter_mut().chain(&mut c.all) {
+                s.cover = cover(&s.cover)
+            }
+        }
+        for s in &mut self.likes {
+            s.cover = cover(&s.cover)
+        }
+    }
+    /// Adds the music of another computer. Nothing is removed, and a second time adds only what is new.
+    fn join(&mut self, mut other: Self) -> Vec<Value> {
+        other.drop_files();
+        let mut done = vec![];
+        let mut say = |kind: &str, key: &str, name: &str, count: usize| {
+            done.push(json!({"kind":kind,"key":key,"name":name,"count":count,"note":""}))
+        };
+        fn add(to: &mut Vec<Song>, from: Vec<Song>) {
+            let mut known = to.iter().map(|s| s.id.clone()).collect::<HashSet<_>>();
+            to.extend(from.into_iter().filter(|s| known.insert(s.id.clone())))
+        }
+        if !other.likes.is_empty() {
+            say("likes", "", "Liked Songs", other.likes.len());
+            let known = self
+                .likes
+                .iter()
+                .map(|s| s.id.clone())
+                .collect::<HashSet<_>>();
+            other.liked.retain(|id, _| !known.contains(id));
+            self.liked.append(&mut other.liked);
+            add(&mut self.likes, other.likes)
+        }
+        // Keys of playlists only mean something on their own computer, so the name decides.
+        let mut taken = HashSet::new();
+        for list in other.lists {
+            let count = list.songs.len();
+            let same = self.lists.iter_mut().find(|l| {
+                l.rule == list.rule
+                    && (l.name == list.name || !l.rule.is_empty())
+                    && !taken.contains(&l.key)
+            });
+            let key = if let Some(own) = same {
+                add(&mut own.songs, list.songs);
+                own.key.clone()
+            } else {
+                self.serial += 1;
+                let key = self.serial.to_string();
+                self.lists.push(Collection {
+                    key: key.clone(),
+                    ..list.clone()
+                });
+                key
+            };
+            if list.rule.is_empty() {
+                say("playlist", &key, &list.name, count)
+            }
+            taken.insert(key);
+        }
+        for album in other.albums {
+            let (name, count) = (album.name.clone(), album.songs.len());
+            let mut key = album.key.clone();
+            if key.starts_with("solo:") {
+                for s in album.songs {
+                    let holds = |a: &Collection| a.songs.iter().any(|x| x.id == s.id);
+                    if !self.albums.iter().any(holds) {
+                        self.alb(s.clone());
+                    }
+                    let holder = self.albums.iter().find(|a| holds(a));
+                    key = holder.map_or(key, |a| a.key.clone())
+                }
+            } else {
+                // The verified release replaces songs that were waiting on their own.
+                self.albums.retain(|a| {
+                    !a.key.starts_with("solo:")
+                        || !a
+                            .songs
+                            .iter()
+                            .all(|s| album.songs.iter().any(|x| x.id == s.id))
+                });
+                match self.albums.iter_mut().find(|a| a.key == key) {
+                    Some(own) => add(&mut own.songs, album.songs),
+                    None => self.albums.push(album),
+                }
+            }
+            say("album", &key, &name, count)
+        }
+        done
+    }
 }
 fn matches_song(a: &Song, b: &Song) -> bool {
     a.id == b.id
@@ -560,6 +669,7 @@ enum Done {
     Album(String, Option<Collection>),
     Progress(Arc<AtomicBool>, Value),
     Transfer(Arc<AtomicBool>, Vec<transfer::List>, Vec<String>, bool),
+    Music(Arc<AtomicBool>, Library),
     Mix(usize, Mix, Vec<Song>),
 }
 /// What happens with the songs of a finished mix.
@@ -832,22 +942,72 @@ impl Store {
                         self.event("mix", json!({"busy": false, "name": name, "failed": !done, "count": queue.len()}))
                     }
                 },
-                Done::Progress(job, at) if current(self, &job) => self.event("transfer", at),
-                Done::Transfer(job, lists, failed, to_likes) if current(self, &job) => {
-                    self.transfer = None;
-                    let mut db = self.db.clone();
-                    let mut done = db.receive(lists, to_likes);
-                    if !done.is_empty() && !self.commit(db) {
-                        done.clear()
+                Done::Progress(job, at) if current(self, &job) => {
+                    if at["busy"] == false {
+                        self.transfer = None
                     }
-                    self.event(
-                        "transfer",
-                        json!({"busy":false,"done":done,"failed":failed}),
-                    )
+                    self.event("transfer", at)
+                }
+                Done::Transfer(job, lists, failed, to_likes) if current(self, &job) => {
+                    let mut db = self.db.clone();
+                    let done = db.receive(lists, to_likes);
+                    self.arrived(db, done, failed)
+                }
+                Done::Music(job, music) if current(self, &job) => {
+                    let mut db = self.db.clone();
+                    let done = db.join(music);
+                    self.arrived(db, done, vec![])
                 }
                 _ => {}
             }
         }
+    }
+    fn arrived(&mut self, db: Library, mut done: Vec<Value>, failed: Vec<String>) {
+        self.transfer = None;
+        if !done.is_empty() && !self.commit(db) {
+            done.clear()
+        }
+        self.event(
+            "transfer",
+            json!({"busy":false,"done":done,"failed":failed}),
+        )
+    }
+    /// Sends the library to another computer on this network, or takes one from there.
+    fn start_wifi(&self, job: Arc<AtomicBool>, v: Value) {
+        let send = self.send.clone();
+        let net = wifi::Net::from(&v["net"]);
+        let own = self.db.share();
+        let sends = v["wifi"] == "send";
+        thread::spawn(move || {
+            let say = |at: Value| {
+                let _ = send.send(Done::Progress(job.clone(), at));
+            };
+            let fail = |why: &str| say(json!({"busy":false,"done":[],"failed":[why]}));
+            if sends {
+                if own.is_empty() {
+                    return fail("There is no music in your library to send yet.");
+                }
+                let code = wifi::code();
+                say(json!({"busy":true,"step":"Ready to send","at":0,"of":0,"code":code}));
+                match wifi::send(&net, &code, json!(own).to_string().as_bytes(), &job) {
+                    Ok(name) => say(json!({"busy":false,"done":[],"failed":[],"sent":name})),
+                    Err(why) => fail(&why),
+                }
+                return;
+            }
+            let step = |step: &str| say(json!({"busy":true,"step":step,"at":0,"of":0}));
+            step("Looking for the other computer");
+            let code = v["code"].as_str().unwrap_or_default();
+            match wifi::receive(&net, code, &job, || step("Copying your music")) {
+                Ok(data) => match serde_json::from_slice::<Library>(&data) {
+                    Ok(music) if music.version == 1 => {
+                        let _ = send.send(Done::Music(job.clone(), music));
+                    }
+                    _ => fail("The other computer has a different version of Nitrogen. Update both and try again."),
+                },
+                Err(why) => fail(&why),
+            }
+        });
     }
     /// Reads the pasted links or an app on this computer in the background. Nothing is saved until all of them are read.
     fn start_transfer(&mut self, p: &Player, v: Value) {
@@ -863,6 +1023,9 @@ impl Store {
             "transfer",
             json!({"busy":true,"step":"Getting ready","at":0,"of":0}),
         );
+        if v["wifi"].is_string() {
+            return self.start_wifi(job, v);
+        }
         let (p, send) = (p.clone(), self.send.clone());
         thread::spawn(move || {
             let say = |step: &str, at: usize, of: usize| {

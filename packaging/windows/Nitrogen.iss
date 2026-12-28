@@ -46,9 +46,15 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Nitrogen"; Flags: uninsdeletevalue dontcreatekey
 
 [Run]
+; Lets another computer on the same network fetch music while Nitrogen sends it. Only an installer with rights may.
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Nitrogen Wi-Fi copy"""; Flags: runhidden; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Nitrogen Wi-Fi copy"" dir=in action=allow program=""{app}\{#MyAppExeName}"" remoteip=localsubnet"; Flags: runhidden; Check: IsAdminInstallMode
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 ; Nitrogen passes /RELAUNCH=1 when it updates itself.
 Filename: "{app}\{#MyAppExeName}"; Flags: nowait runasoriginaluser; Check: Relaunch
+
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Nitrogen Wi-Fi copy"""; Flags: runhidden; RunOnceId: "firewall"; Check: IsAdminInstallMode
 
 [Code]
 function Relaunch: Boolean;

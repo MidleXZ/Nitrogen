@@ -8,6 +8,7 @@ Nitrogen is a Qt desktop music player for Windows, macOS and Linux. It uses Glyp
 - Save selected songs to your library. Songs are grouped when their album identity is verified.
 - Copy your liked songs and playlists straight from the Liner and Glyph desktop apps.
 - Transfer playlists, albums and songs from Spotify, Apple Music, Deezer, SoundCloud, Liner and Glyph with a public link.
+- Copy your library to Nitrogen on another computer over Wi-Fi with a one-time code.
 - Drag songs to reorder the queue and playlists, select several at once, sort playlists into folders, pin favorites to Home and give a playlist its own cover. Smart playlists fill themselves.
 - Start a song radio, a daily mix or a mood mix, look around the artist map and read your Nitrogen Recap.
 - Control music from anywhere with the tray icon, global shortcuts, taskbar buttons and the media controls of your system.
@@ -99,6 +100,13 @@ Choose **Alb** on a track to save it. Open its album to see just the tracks you 
 ## Transferring music
 
 Open **Library** and choose **Transfer music**.
+
+**To or from another computer:** open Nitrogen 1.1.2 or newer on both, on the same Wi-Fi. Choose **Send** on the one with the music. Choose **Receive** on the other and type the code. Liked songs, albums and playlists join the library there. Nothing is removed, playlists with the same name become one, and copying again adds only what is new.
+
+- The music goes straight between the two computers, encrypted with the code. No server is involved.
+- Nitrogen streams songs, so this copies your library and not audio files.
+- What you played, bookmarks, pins, hidden songs and pictures you chose as covers stay behind.
+- If the other computer is not found, allow Nitrogen through the firewall (TCP and UDP port 47126). Guest and public networks often keep devices apart.
 
 **From Liner and Glyph:** if the app is on this computer, choose **Copy** beside its name. Liked songs join Liked Songs and playlists become playlists. Copy again at any time to add what is new. Nothing is removed or duplicated. Nitrogen reads the library files these apps keep, never their logins.
 

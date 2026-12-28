@@ -1916,6 +1916,7 @@ dependencies = [
  "glyph-framework",
  "raw-window-handle",
  "reqwest",
+ "ring",
  "rusty-leveldb",
  "serde",
  "serde_json",

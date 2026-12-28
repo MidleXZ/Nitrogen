@@ -18,6 +18,7 @@ base64 = "0.22"
 flate2 = "1"
 dirs = "7"
 rusty-leveldb = "4"
+ring = "0.17"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 
 [build-dependencies]

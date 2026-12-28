@@ -22,6 +22,7 @@ mod discord;
 mod library;
 mod plays;
 mod transfer;
+mod wifi;
 use controls::{Controls, Press};
 use deck::Deck;
 use discord::Discord;

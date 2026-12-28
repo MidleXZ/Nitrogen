@@ -195,7 +195,7 @@ Item {
             const tab = p === "SettingsBackground" || p === "SettingsGalleryBottom" ? 1 : p === "SettingsMotion" || p === "SettingsReduced" ? 2 : p === "SettingsPlayback" ? 3 : 0
             Qt.callLater(() => { if (win.page === "Settings" && win.screenItem) win.screenItem.tab = tab; })
         } else if (p === "Genres" || p === "Recent" || p === "Shelves" || p === "Reduced" || p === "AlbDrop" || p === "HeartBurst" || p === "HoverLight" || p === "Dissolve" || p === "PaceHome" || p === "Dialog") win.go("Home")
-        else if (p.startsWith("Transfer")) {
+        else if (p.startsWith("Transfer") || p.startsWith("Wifi")) {
             prefs.libFilter = "all"
             win.go("Library")
         }
@@ -642,6 +642,67 @@ Item {
                 }
                 if (review.waits < 6) return
                 Qt.callLater(win.transferDialog.close)
+            }
+            // Two copies of the app: one sends, the other reads the code from its report and receives twice.
+            // Needs QML_XHR_ALLOW_FILE_READ=1 and the two scenes as the first and second group.
+            if (p === "WifiSend") {
+                const sheet = win.transferDialog.get()
+                if (review.probeStep % 2 === 0) {
+                    win.transfer = null
+                    sheet.share()
+                    review.probeStep++
+                    return
+                }
+                if (sheet.sharing && review.probe !== win.transfer.code) {
+                    review.probe = win.transfer.code
+                    win.shot("wifi-code-" + review.size)
+                    backend.report("CODE " + review.probe)
+                }
+                if (win.transfer?.sent === undefined) return
+                win.shot("wifi-sent-" + review.size)
+                if (++review.probeStep < 4) return
+                backend.report("PASS sent twice to " + win.transfer.sent)
+            }
+            if (p === "WifiReceive") {
+                const sheet = win.transferDialog.get(), step = review.probeStep
+                if (step === 0 && !sheet.receiving) {
+                    win.send("create", { name: "Only here", songs: [] })
+                    sheet.open()
+                    sheet.receiving = true
+                    sheet.code = "00000000"
+                    review.waits = 0
+                    return
+                }
+                if (step === 0) {
+                    if (review.waits < 8) return
+                    win.shot("wifi-receive-" + review.size)
+                    sheet.begin()
+                } else if (step === 1) {
+                    if (!sheet.finished) return
+                    win.shot("wifi-wrong-" + review.size)
+                    if (!/does not match|No computer/.test(win.transfer.failed[0])) { backend.report("FAIL wrong code"); Qt.quit() }
+                    win.transfer = null
+                } else if (step === 2 || step === 4) {
+                    const file = new XMLHttpRequest()
+                    file.open("GET", "file:../run1/captures/report.txt", false)
+                    file.send()
+                    const codes = file.responseText.match(/CODE \w+/g) || []
+                    if (codes.length < step / 2) return
+                    win.transfer = null
+                    sheet.receiving = true
+                    sheet.code = codes[step / 2 - 1].slice(5)
+                    sheet.begin()
+                } else {
+                    if (!sheet.finished) return
+                    const now = JSON.stringify([win.library.likes.length, win.library.lists.map(l => [l.name, l.songs.length]), win.library.albums.length])
+                    backend.report("done " + win.transfer.done.length + " failed " + win.transfer.failed + " " + now)
+                    win.shot("wifi-done-" + review.size)
+                    if (!win.transfer.done.length || !win.library.lists.some(l => l.name === "Only here") || (step === 5 && now !== review.probe)) { backend.report("FAIL received"); Qt.quit() }
+                    review.probe = now
+                }
+                review.waits = 2
+                if (++review.probeStep < 6) return
+                backend.report("PASS received twice")
             }
             if (p === "TransferCopy") {
                 // Copies every app on this computer twice. The second time must change nothing.

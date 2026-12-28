@@ -52,13 +52,18 @@ Pair {
         }
         Setting {
             title: "Transfer music"
-            hint: "Brings playlists from other services and apps."
+            hint: "Brings music from other services, apps and computers."
             Act { text: "Open…"; glyph: "arrow-right-left"; outlined: true; pill: true; onClicked: win.transferDialog.get().open() }
         }
     }
     Column {
         width: page.cell
         spacing: Theme.s6
+        Setting {
+            title: "Copy to another computer"
+            hint: "Sends your likes, albums and playlists over Wi-Fi."
+            Act { text: "Send…"; glyph: "upload"; outlined: true; pill: true; onClicked: win.transferDialog.get().share() }
+        }
         Setting {
             title: "Find copies"
             hint: "Looks for songs that are in the same list twice."

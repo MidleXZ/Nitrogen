@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Copies Liner and Glyph libraries on this computer, and playlists, albums and songs from links.
+// Copies libraries over Wi-Fi, Liner and Glyph libraries on this computer, and playlists, albums and songs from links.
 // The work goes on when this is closed.
 Sheet {
     id: sheet
@@ -13,6 +13,7 @@ Sheet {
     readonly property var done: job?.done || []
     readonly property var failed: job?.failed || []
     readonly property bool finished: !busy && !!job?.done
+    readonly property bool sent: job?.sent !== undefined
     readonly property var services: [
         { name: "Spotify", host: /spotify[.:]/i },
         { name: "Apple Music", host: /(music|itunes)\.apple\.com/i },
@@ -24,8 +25,25 @@ Sheet {
     readonly property bool ready: services.some(s => s.host.test(field.text))
     property alias links: field.text
     property bool toLikes: false
+    // The page with the code from the other computer.
+    property bool receiving: false
+    property alias code: codeField.text
+    readonly property bool sharing: busy && !!job.code
+    readonly property bool coded: codeField.text.replace(/[^a-z0-9]/gi, "").length === 8
+    function share() {
+        open()
+        if (busy)
+            return
+        receiving = false
+        win.send("transfer", { wifi: "send", net: desktop.network() })
+    }
     function begin() {
-        if (ready && !busy)
+        if (busy)
+            return
+        if (receiving) {
+            if (coded)
+                win.send("transfer", { wifi: "receive", code: codeField.text, net: desktop.network() })
+        } else if (ready)
             win.send("transfer", { text: field.text, likes: toLikes })
     }
     function holds(app) {
@@ -53,14 +71,27 @@ Sheet {
         if (!busy && !finished)
             field.forceActiveFocus()
     }
-    onClosed: if (finished) win.transfer = null
+    onClosed: {
+        // The code is only good while it is shown.
+        if (sharing)
+            win.send("transferStop")
+        if (finished)
+            win.transfer = null
+        if (!busy)
+            receiving = false
+    }
     onJobChanged: {
         // The other properties may still hold the previous job here.
         const lists = job?.done
         if (!lists)
             return
-        if (lists.length && !job.failed.length)
-            field.clear()
+        if (lists.length && !job.failed.length) {
+            if (receiving)
+                codeField.clear()
+            else
+                field.clear()
+            receiving = false
+        }
         if (!opened)
             win.toast(lists.length ? "Transfer finished · " + songs(lists.reduce((n, d) => n + d.count, 0)) + " in your library" : "The transfer didn’t work. Open Transfer music to see why.")
     }
@@ -73,27 +104,90 @@ Sheet {
                 width: parent.width
                 font.bold: true
                 font.pixelSize: Theme.sectionPx
-                text: sheet.busy ? sheet.job.step : !sheet.finished ? "Transfer music" : sheet.done.length ? "Your music is here" : "Nothing was transferred"
+                text: sheet.busy ? sheet.job.step : !sheet.finished ? (sheet.receiving ? "Receive music" : "Transfer music") : sheet.sent ? "Your music was sent" : sheet.done.length ? "Your music is here" : "Nothing was transferred"
             }
             Ink {
                 width: parent.width
                 color: Theme.muted
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
-                text: sheet.busy ? "You can close this and keep listening. Songs appear in your library when everything is read."
+                text: sheet.sharing ? "On the other computer, open Transfer music in Nitrogen, choose Receive and type this code. Keep this open until the music has arrived."
+                    : sheet.busy ? "You can close this and keep listening. Songs appear in your library when everything is read."
+                    : sheet.finished && sheet.sent ? (sheet.job.sent || "The other computer") + " now has your liked songs, albums and playlists."
                     : sheet.finished ? (sheet.done.length ? "Open a list to start listening." : "Your library has not changed.")
-                    : win.apps.length ? "Copy your library from an app on this computer, or paste public links."
-                    : "Paste links to public playlists, albums or songs. One or many at once."
+                    : sheet.receiving ? "On the computer that has the music, open Transfer music in Nitrogen and choose Send. Both must be on the same Wi-Fi."
+                    : "Copy from another computer" + (win.apps.length ? " or an app on this one" : "") + ", or paste public links."
+            }
+        }
+        Column {
+            width: parent.width
+            spacing: Theme.s3
+            visible: sheet.receiving && !sheet.busy && !sheet.finished
+            Entry {
+                id: codeField
+                width: parent.width
+                height: 60
+                horizontalAlignment: TextInput.AlignHCenter
+                font.pixelSize: Theme.sectionPx
+                font.bold: true
+                font.capitalization: Font.AllUppercase
+                font.letterSpacing: 4
+                maximumLength: 12
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhUppercaseOnly
+                placeholderText: "Code"
+                Accessible.name: "Code from the other computer"
+                onAccepted: sheet.begin()
+            }
+            Ink {
+                width: parent.width
+                color: Theme.muted
+                font.pixelSize: Theme.smallPx
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+                text: "The music joins your library. Nothing here is removed, and playlists with the same name become one."
+            }
+        }
+        Rectangle {
+            width: parent.width
+            height: 104
+            radius: Theme.rButton
+            color: Theme.inset
+            visible: sheet.sharing
+            Ink {
+                anchors.centerIn: parent
+                font.pixelSize: 44
+                font.bold: true
+                font.letterSpacing: 6
+                numeric: true
+                text: (sheet.job?.code || "").replace(/(.{4})/, "$1 ")
+                Accessible.name: "Code " + (sheet.job?.code || "").split("").join(" ")
             }
         }
         Column {
             width: parent.width
             spacing: Theme.s4
-            visible: !sheet.busy && !sheet.finished
+            visible: !sheet.busy && !sheet.finished && !sheet.receiving
             Column {
                 width: parent.width
                 spacing: Theme.s2
-                visible: win.apps.length > 0
+                Rectangle {
+                    width: parent.width
+                    height: 60
+                    radius: Theme.rButton
+                    color: Theme.inset
+                    Column {
+                        anchors { left: parent.left; leftMargin: Theme.s4; right: ways.left; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+                        Ink { width: parent.width; text: "Another computer"; font.bold: true }
+                        Ink { width: parent.width; text: "Over Wi-Fi, with Nitrogen on both"; color: Theme.muted; font.pixelSize: Theme.smallPx }
+                    }
+                    Row {
+                        id: ways
+                        anchors { right: parent.right; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                        spacing: Theme.s2
+                        Act { pill: true; outlined: true; text: "Send"; hint: "Send your music to another computer"; onClicked: sheet.share() }
+                        Act { pill: true; outlined: true; text: "Receive"; hint: "Get the music of another computer"; onClicked: { sheet.receiving = true; codeField.forceActiveFocus() } }
+                    }
+                }
                 Repeater {
                     model: win.apps
                     Rectangle {
@@ -286,22 +380,25 @@ Sheet {
             spacing: Theme.s2
             Act {
                 pill: true
-                text: sheet.busy ? "Stop" : sheet.finished ? "Transfer more" : "Cancel"
+                text: sheet.busy ? "Stop" : sheet.finished ? (sheet.done.length || sheet.sent ? "Transfer more" : "Try again") : sheet.receiving ? "Back" : "Cancel"
                 onClicked: {
                     if (sheet.busy)
                         win.send("transferStop")
                     else if (sheet.finished) {
-                        win.transfer = null
-                        field.forceActiveFocus()
-                    } else
+                        win.transfer = null;
+                        (sheet.receiving ? codeField : field).forceActiveFocus()
+                    } else if (sheet.receiving)
+                        sheet.receiving = false
+                    else
                         sheet.close()
                 }
             }
             Act {
                 pill: true
                 primary: true
-                enabled: sheet.busy || sheet.finished || sheet.ready
-                text: sheet.busy ? "Keep listening" : sheet.finished ? "Done" : "Transfer"
+                visible: !sheet.sharing
+                enabled: sheet.busy || sheet.finished || (sheet.receiving ? sheet.coded : sheet.ready)
+                text: sheet.busy ? "Keep listening" : sheet.finished ? "Done" : sheet.receiving ? "Receive" : "Transfer"
                 onClicked: sheet.busy || sheet.finished ? sheet.close() : sheet.begin()
             }
         }

@@ -210,6 +210,77 @@ fn transfers_add_without_replacing_anything() {
     assert_eq!(db.lists[2].songs.len(), 2);
 }
 #[test]
+fn music_from_another_computer_joins_the_library() {
+    let (a, b, c) = (song("First"), song("Second"), song("Third"));
+    let named = |key: &str, name: &str, songs: &[&Song]| Collection {
+        key: key.into(),
+        name: name.into(),
+        songs: songs.iter().map(|s| (*s).clone()).collect(),
+        ..Default::default()
+    };
+    let mut there = Library {
+        likes: vec![a.clone(), b.clone()],
+        liked: [(a.id.clone(), 5), (b.id.clone(), 6)].into(),
+        recent: vec![c.clone()],
+        hidden: vec![c.clone()],
+        lists: vec![
+            named("1", "Car", &[&b]),
+            named("2", "Gym", &[&c]),
+            named("3", "Gym", &[&a]),
+            Collection {
+                rule: "most".into(),
+                ..named("4", "Most played", &[])
+            },
+        ],
+        albums: vec![
+            Collection {
+                all: vec![a.clone(), b.clone(), c.clone()],
+                ..named("deezer:1", "Record", &[&a, &b])
+            },
+            named(&format!("solo:{}", c.id), "Third", &[&c]),
+        ],
+        ..Default::default()
+    };
+    there.lists[0].cover = "file:///C:/covers/x.jpg".into();
+    there.lists[1].cover = "scene:4".into();
+    let sent: Library = serde_json::from_value(json!(there.share())).unwrap();
+    assert!(sent.version == 1 && sent.recent.is_empty() && sent.hidden.is_empty());
+
+    let mut here = Library {
+        version: 1,
+        serial: 1,
+        likes: vec![a.clone()],
+        liked: [(a.id.clone(), 9)].into(),
+        lists: vec![named("1", "Gym", &[&b])],
+        ..Default::default()
+    };
+    here.alb(a.clone());
+    for _ in 0..2 {
+        // A second copy changes nothing.
+        let done = here.join(sent.clone());
+        assert_eq!(done.len(), 6);
+        let lists = here.lists.iter();
+        let lists = lists.map(|l| (&l.key[..], &l.name[..], l.songs.len(), &l.cover[..]));
+        assert_eq!(
+            lists.collect::<Vec<_>>(),
+            [
+                ("1", "Gym", 2, ""),
+                ("2", "Car", 1, ""),
+                ("3", "Gym", 1, ""),
+                ("4", "Most played", 0, "")
+            ]
+        );
+        assert_eq!((here.likes.len(), here.liked[&a.id]), (2, 9));
+        assert_eq!(here.liked[&b.id], 6);
+        // The song that waited alone here, and the one from there, both belong to the release.
+        assert_eq!(here.albums.len(), 1);
+        assert_eq!(
+            (here.albums[0].songs.len(), here.albums[0].all.len()),
+            (3, 3)
+        );
+    }
+}
+#[test]
 fn a_stopped_transfer_saves_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("library.json");

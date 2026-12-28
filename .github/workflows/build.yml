@@ -78,6 +78,8 @@ jobs:
           $app = Get-Process Nitrogen -ErrorAction Stop
           if ($app.Path -ne "$env:ProgramFiles\Nitrogen\Nitrogen.exe") { throw "Unexpected path $($app.Path)" }
           $app | Stop-Process
+          netsh advfirewall firewall show rule name="Nitrogen Wi-Fi copy" verbose
+          if ($LASTEXITCODE -ne 0) { throw 'The firewall rule for copying over Wi-Fi is missing' }
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
