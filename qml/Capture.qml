@@ -46,7 +46,7 @@ Item {
                 begin();
             } else if (step === 3) {
                 const pane = win.screenItem.lyricView;
-                const pos = win.playback.position;
+                const pos = win.position;
                 const target = checks[passes][1];
                 if (!pane || !pane.currentRow || (target >= 0 && (pos < target - 1 || pos > target + 35)))
                     return;
@@ -248,7 +248,7 @@ Item {
                 win.go("Settings");
             } else if (step === 10) {
                 const sv = win.screenItem && win.screenItem.view ? win.screenItem.view : win.screenItem;
-                backend.report("settings y=" + (sv ? sv.contentY : "?") + " ch=" + (sv ? sv.contentHeight : "?") + " spectrum0=" + JSON.stringify((win.playback.spectrum || []).slice(0, 6)));
+                backend.report("settings y=" + (sv ? sv.contentY : "?") + " ch=" + (sv ? sv.contentHeight : "?") + " spectrum0=" + JSON.stringify((win.spectrum || []).slice(0, 6)));
                 backend.report("layout title=" + titlebar.height + " search=" + searchPanel.width + "x" + searchPanel.height + " sx=" + searchPanel.mapToItem(win.contentItem, 0, 0).x + " sy=" + searchPanel.mapToItem(win.contentItem, 0, 0).y + " center=" + (searchPanel.mapToItem(win.contentItem, 0, 0).x + searchPanel.width / 2) + " winW=" + win.width + " brandRight=" + titlebar.brandRight + " buttonsLeft=" + titlebar.buttonsLeft + " settings=" + settingsPanel.width + "x" + settingsPanel.height + " settingsX=" + settingsPanel.mapToItem(win.contentItem, 0, 0).x + " transport=" + transport.width + "x" + transport.height + " tx=" + transport.x + " ty=" + transport.mapToItem(win.contentItem, 0, 0).y + " body=" + body.width + "x" + body.height + " bodyY=" + body.mapToItem(win.contentItem, 0, 0).y + " suggest=" + suggestPop.mapToItem(win.contentItem, 0, 0).x + "," + suggestPop.mapToItem(win.contentItem, 0, 0).y + "," + suggestPop.width);
                 win.shot("settings");
                 win.send("toggle");
@@ -441,7 +441,7 @@ Item {
                 Qt.quit();
                 return;
             }
-            console.log(step, win.page, win.playback.status, win.playback.position, win.results.songs.length, win.recommendations.length, win.lyrics.lines?.length, win.playback.error, win.energy);
+            console.log(step, win.page, win.playback.status, win.position, win.results.songs.length, win.recommendations.length, win.lyrics.lines?.length, win.playback.error, win.energy);
             step++;
         }
     }

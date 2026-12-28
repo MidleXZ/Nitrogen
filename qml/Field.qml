@@ -15,6 +15,7 @@ Item {
     property real sound: animated && win.moving ? win.energy : 0
     property int shown: kind
     property real dimmer: 1
+    property real corner: 0
     readonly property real dpr: Screen.devicePixelRatio
     readonly property vector2d pixels: Qt.vector2d(Math.max(1, Math.round(width * dpr)), Math.max(1, Math.round(height * dpr)))
     readonly property vector2d cells: Qt.vector2d(Math.ceil(pixels.x / pitch), Math.ceil(pixels.y / pitch))
@@ -60,6 +61,7 @@ Item {
         property color night: Theme.night
         property real strength: field.strength
         property real light: field.light * field.dimmer
+        property real radius: field.corner * field.dpr
         fragmentShader: "qrc:/shaders/field.frag.qsb"
     }
 }

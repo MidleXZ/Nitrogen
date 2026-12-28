@@ -7,6 +7,7 @@ use glyph_framework::{
 };
 use serde_json::{json, Value};
 use std::{
+    collections::HashMap,
     path::PathBuf,
     sync::{
         atomic::{AtomicUsize, Ordering::Relaxed},
@@ -112,6 +113,7 @@ fn start(path: &str) -> Box<Core> {
         let mut last_search = None;
         let mut last_queue = None;
         let mut last_lyrics = Value::Null;
+        let mut last_sent = HashMap::new();
         let mut history = String::new();
         // The song a listener chose by hand stays when it cannot play, so they can retry it. Others are skipped.
         let mut picked = None;
@@ -413,7 +415,20 @@ fn start(path: &str) -> Box<Core> {
                 let _ = tx.send(("lyrics".into(), lyrics.clone()));
                 last_lyrics = lyrics
             }
-            let _=tx.send(("state".into(),json!({"song":now,"error":s.error.as_ref().map(|e|e.to_string()),"status":if deck.stopping(){"Paused".into()}else{format!("{:?}",s.status)},"position":s.position.as_secs_f64(),"duration":s.duration.unwrap_or_default().as_secs_f64(),"volume":deck.volume,"sleep":deck.sleep_state(),"section":deck.section.as_ref().map(|s|json!({"from":s.from,"to":s.to})),"repeat":format!("{:?}",s.repeat),"spectrum":s.spectrum,"embed":s.embed.is_some(),"index":s.index,"line":line})));
+            // Only what changed is sent. Every update makes the interface work out again what depends on it.
+            // The position and the spectrum move all the time, so they travel apart from the rest.
+            let state = json!({"error":s.error.as_ref().map(|e|e.to_string()),"status":if deck.stopping(){"Paused".into()}else{format!("{:?}",s.status)},"duration":s.duration.unwrap_or_default().as_secs_f64(),"volume":deck.volume,"sleep":deck.sleep_state(),"section":deck.section.as_ref().map(|s|json!({"from":s.from,"to":s.to})),"repeat":format!("{:?}",s.repeat),"embed":s.embed.is_some(),"index":s.index,"line":line});
+            for (key, value) in [
+                ("now", json!(now)),
+                ("position", json!(position)),
+                ("spectrum", json!(s.spectrum)),
+                ("state", state),
+            ] {
+                if last_sent.get(key) != Some(&value) {
+                    let _ = tx.send((key.into(), value.clone()));
+                    last_sent.insert(key, value);
+                }
+            }
         }
         db.plays.finish();
     }));

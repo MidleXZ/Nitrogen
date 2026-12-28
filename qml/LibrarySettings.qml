@@ -53,7 +53,7 @@ Pair {
         Setting {
             title: "Transfer music"
             hint: "Brings playlists from other services and apps."
-            Act { text: "Open…"; glyph: "arrow-right-left"; outlined: true; pill: true; onClicked: win.transferDialog.open() }
+            Act { text: "Open…"; glyph: "arrow-right-left"; outlined: true; pill: true; onClicked: win.transferDialog.get().open() }
         }
     }
     Column {
@@ -62,7 +62,7 @@ Pair {
         Setting {
             title: "Find copies"
             hint: "Looks for songs that are in the same list twice."
-            Act { text: "Look"; glyph: "copy"; outlined: true; pill: true; onClicked: twins.look() }
+            Act { text: "Look"; glyph: "copy"; outlined: true; pill: true; onClicked: twins.get().look() }
         }
         Setting {
             title: "Songs you don’t want"

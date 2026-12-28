@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 
 Flickable {
     id: viewport
@@ -9,13 +8,7 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: VBar {}
     layer.enabled: contentHeight > height + 1
-    layer.effect: MultiEffect {
-        maskEnabled: true
-        maskSource: mask
-        maskThresholdMin: 0.5
-        maskSpreadAtMin: 1
-    }
-    EdgeMask { id: mask; parent: viewport; view: viewport }
+    layer.effect: Fade { view: viewport }
     Connections {
         target: win
         function onActiveFocusItemChanged() {

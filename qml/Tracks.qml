@@ -184,7 +184,7 @@ ColumnLayout {
                         PlayAll { visible: tracks.items.length > 0; height: 44 }
                         ShowSongs { visible: tracks.canExpand; height: 44 }
                         Act { visible: tracks.items.length > 0 && !tracks.performer; height: 44; pill: true; glyph: "list-checks"; hint: "Select songs"; chosen: picks.on; onClicked: picks.on ? picks.clear() : picks.open = true }
-                        Act { id: more; visible: !!tracks.entry; height: 44; pill: true; glyph: "ellipsis"; hint: "More actions"; onClicked: listMenu.openFor(tracks.entry, more) }
+                        Act { id: more; visible: !!tracks.entry; height: 44; pill: true; glyph: "ellipsis"; hint: "More actions"; onClicked: listMenu.get().openFor(tracks.entry, more) }
                     }
                 }
             }

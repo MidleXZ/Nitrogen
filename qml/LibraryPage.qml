@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 import QtQuick.Layouts
 
 // Library: filter chips, sort menu, grid/list toggle, then Playlists, Alb's and Liked Songs.
@@ -203,7 +202,7 @@ Item {
         required property var entry
         glyph: "ellipsis"
         hint: "More actions"
-        onClicked: listMenu.openFor(entry, more)
+        onClicked: listMenu.get().openFor(entry, more)
     }
     ColumnLayout {
         anchors.fill: parent
@@ -220,7 +219,7 @@ Item {
                 text: win.library.lists.length + (win.library.lists.length === 1 ? " playlist" : " playlists") + "  ·  " +
                       win.library.albums.length + (win.library.albums.length === 1 ? " album" : " albums") + "  ·  " + win.library.likes.length + " liked"
             }
-            Act { text: win.transfer?.busy ? "Transferring…" : "Transfer music"; glyph: "arrow-right-left"; outlined: true; pill: true; onClicked: win.transferDialog.open() }
+            Act { text: win.transfer?.busy ? "Transferring…" : "Transfer music"; glyph: "arrow-right-left"; outlined: true; pill: true; onClicked: win.transferDialog.get().open() }
             Act { text: "New playlist"; glyph: "plus"; primary: true; pill: true; onClicked: win.edit("create") }
         }
         RowLayout {
@@ -323,11 +322,9 @@ Item {
                                     song: root.entrySong(modelData)
                                     onOpened: root.openEntry(modelData, art)
                                     onPlay: root.playEntry(modelData)
-                                    hasTools: true
-                                    tools: [
-                                        More { entry: gridTile.modelData; visible: gridTile.modelData.kind !== "song" },
-                                        TrackActions { song: gridTile.song; visible: gridTile.modelData.kind === "song" }
-                                    ]
+                                    tools: modelData.kind === "song" ? actions : more
+                                    Component { id: more; More { entry: gridTile.modelData } }
+                                    Component { id: actions; TrackActions { song: gridTile.song } }
                                 }
                             }
                         }

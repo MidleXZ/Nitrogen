@@ -26,7 +26,11 @@ Window {
         card.shown = 1;
         gone.restart();
     }
-    Connections { target: win; function onPlaybackChanged() { note.tell() } }
+    Connections {
+        target: win
+        function onPlaybackChanged() { Qt.callLater(note.tell) }
+        function onNowChanged() { Qt.callLater(note.tell) }
+    }
     Timer { id: gone; interval: 4200; onTriggered: card.shown = 0 }
     Rectangle {
         id: card

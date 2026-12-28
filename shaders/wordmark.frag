@@ -25,7 +25,7 @@ void main(){
     float a=(1.-smoothstep(r-aa,r+aa,length(px-c)/pitch))*smoothstep(.10,.16,lit);
     // Two pixels cannot hold a round dot, so one bright pixel stands for it.
     vec2 cell=mod(floor(px),pitch);
-    if(pitch<3.)a=smoothstep(.10,.16,lit)*(cell.x+cell.y<.5?1.:cell.x+cell.y<1.5?.72:.44);
+    if(pitch<3.)a=smoothstep(.10,.16,lit)*(cell.x+cell.y<.5?1.:cell.x+cell.y<1.5?.86:.62);
     float t=p.x;
     vec3 col=t<.55?mix(blue.rgb,mint.rgb,t/.55):mix(mint.rgb,jade.rgb,(t-.55)/.45);
     col=mix(col,ink.rgb,.75*exp(-pow((t+.18*p.y-glint)/.07,2.)));

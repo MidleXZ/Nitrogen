@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 
 // A turntable for the playing song. Drag the record to seek.
 Item {
@@ -11,7 +10,7 @@ Item {
     readonly property real perTurn: 12
     property real turn: 0
     property real wanted: -1
-    readonly property real at: wanted >= 0 ? wanted : win.playback.position || 0
+    readonly property real at: wanted >= 0 ? wanted : win.position
     readonly property point hub: Qt.point(width * 0.455, height * 0.53)
     Accessible.role: Accessible.Slider
     Accessible.name: "Record. Drag to seek"
@@ -43,7 +42,7 @@ Item {
         Rectangle { anchors.centerIn: parent; width: Math.max(8, parent.width * 0.075); height: width; radius: width / 2; color: Theme.base; border.width: 1; border.color: Theme.edgeStrong }
     }
     FrameAnimation {
-        running: deck.visible && win.moving && deck.playing && !hand.pressed
+        running: deck.visible && win.moving && win.seen && deck.playing && !hand.pressed
         onTriggered: deck.turn = (deck.turn + Math.min(frameTime, 0.05) * 2.1) % (Math.PI * 2)
     }
     MouseArea {
@@ -58,7 +57,7 @@ Item {
         onPressed: mouse => {
             if (!onDisc(mouse.x, mouse.y)) { mouse.accepted = false; return }
             last = angle(mouse)
-            deck.wanted = win.playback.position || 0
+            deck.wanted = win.position
         }
         onPositionChanged: mouse => {
             if (!pressed) return

@@ -5,6 +5,7 @@ import QtQuick.Controls
 Dialog {
     modal: true
     focus: true
+    parent: Overlay.overlay
     anchors.centerIn: parent
     padding: Theme.s6
     Overlay.modal: Rectangle {

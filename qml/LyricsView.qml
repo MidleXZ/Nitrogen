@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 import QtQuick.Layouts
 
 // Synced lyrics: large, left-aligned lines with the active line bright and bold, auto-centered; click a line to seek.
@@ -9,7 +8,7 @@ Item {
     property bool manual: false
     readonly property bool blank: !loading && !lines.length && !instrumental && !hasPlain
     readonly property bool gap: lines.length > 0 && (current < 0 || !lines[current]?.text ||
-        (current + 1 < lines.length && lines[current + 1].time - lines[current].time > 9 && win.playback.position > lines[current].time + 5))
+        (current + 1 < lines.length && lines[current + 1].time - lines[current].time > 9 && win.position > lines[current].time + 5))
     property var lines: win.lyrics.lines || []
     readonly property int current: Math.min(lines.length - 1, win.playback.line ?? -1)
     readonly property Item currentRow: current >= 0 && current < delegates.count ? delegates.itemAt(current) : null
@@ -67,12 +66,7 @@ Item {
         onMovementStarted: { follow.stop(); view.manual = true }
         ScrollBar.vertical: VBar { onPressedChanged: if (pressed) { follow.stop(); view.manual = true } }
         layer.enabled: true
-        layer.effect: MultiEffect {
-            maskEnabled: true
-            maskSource: fadeMask
-            maskThresholdMin: 0.5
-            maskSpreadAtMin: 0.5
-        }
+        layer.effect: Fade { view: flick; edge: Theme.s16; ends: Qt.vector2d(1, 1); ramp: Qt.vector2d(0.25, 0.75) }
         SpringAnimation {
             id: follow
             target: flick
@@ -136,7 +130,7 @@ Item {
                             if (!worded) return line.length;
                             const next = view.lines[row.index + 1]?.time ?? win.playback.duration;
                             const span = Math.max(0.6, Math.min(next - row.modelData.time, 0.9 + line.length * 0.085) * 0.92);
-                            const part = (win.playback.position - row.modelData.time + 0.12) / span;
+                            const part = (win.position - row.modelData.time + 0.12) / span;
                             const at = Math.max(0, Math.min(1, part)) * line.length;
                             if (at >= line.length) return line.length;
                             const end = line.indexOf(" ", Math.floor(at));
@@ -181,30 +175,6 @@ Item {
             view.manual = false
             flick.cancelFlick()
             view.resync(true)
-        }
-    }
-    Rectangle {
-        id: fadeMask
-        anchors.fill: flick
-        visible: false
-        layer.enabled: true
-        gradient: Gradient {
-            GradientStop {
-                position: 0.0
-                color: Theme.clear
-            }
-            GradientStop {
-                position: Math.min(0.5, Theme.s16 / Math.max(1, flick.height))
-                color: Theme.mask
-            }
-            GradientStop {
-                position: 1 - Math.min(0.5, Theme.s16 / Math.max(1, flick.height))
-                color: Theme.mask
-            }
-            GradientStop {
-                position: 1.0
-                color: Theme.clear
-            }
         }
     }
     Column {

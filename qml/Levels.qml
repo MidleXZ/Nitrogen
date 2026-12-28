@@ -24,7 +24,7 @@ Item {
         highPeak = Qt.matrix4x4(...peaks.slice(16));
     }
     function advance(dt) {
-        const bands = win.playback.spectrum || [];
+        const bands = win.spectrum;
         let moved = 0;
         for (let i = 0; i < 32; i++) {
             const aim = live ? Math.max(0.06, Math.pow(Math.min(1, (bands[i] || 0) * (0.85 + i * 0.085)), 0.62)) : rest(i);
@@ -57,7 +57,7 @@ Item {
         function onMovingChanged() { if (!win.moving) root.snap(); else root.settled = false }
     }
     FrameAnimation {
-        running: root.running && win.moving && !root.settled
+        running: root.running && win.moving && win.seen && !root.settled
         onTriggered: root.advance(Math.min(frameTime, 0.05))
     }
 }

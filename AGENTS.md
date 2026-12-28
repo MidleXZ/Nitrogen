@@ -17,7 +17,9 @@ Nitrogen is for desktop listeners who want to find music, start playback and org
 | `src/deck.rs` | Fades, sleep timer, looped sections and shuffle order on top of the player |
 | `src/plays.rs` | Local list of plays for Recap, smart playlists and mixes. Never send it anywhere |
 | `src/controls.rs`, `src/discord.rs` | Media controls of the system and the Discord status |
-| `src/desktop.h` | Global shortcuts, taskbar buttons, autostart, clipboard and chosen covers |
+| `src/desktop.h` | Global shortcuts, taskbar buttons, autostart, clipboard, chosen covers and whether the window can be seen |
+| `src/covers.h` | Loads covers at the size they are shown and keeps the files on disk |
+| `src/rest.h` | Hands unused memory back to the system while nobody uses the app |
 | `src/transfer.rs` | Readers for public lists on other services and for the libraries of Liner and Glyph on this computer. Allow new hosts in `HOSTS` |
 | `qml/` | Views, controls and design tokens |
 | `shaders/` | Dither backgrounds and spectrum presentation |

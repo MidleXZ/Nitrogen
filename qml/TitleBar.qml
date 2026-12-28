@@ -44,8 +44,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             pitch: Math.floor(2 * dpr)
             source: Image { source: "qrc:/icons/logo/word.png"; smooth: false }
-            implicitWidth: 48 * pitch / dpr
-            implicitHeight: 12 * pitch / dpr
+            implicitWidth: 35 * pitch / dpr
+            implicitHeight: 9 * pitch / dpr
         }
     }
     Row {

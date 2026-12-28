@@ -16,7 +16,9 @@ Window {
     readonly property string line: lines[at]?.text || ""
     readonly property string next: lines.slice(at + 1).find(l => !!l.text)?.text || ""
     readonly property bool wanted: prefs.floatLyrics && !!win.now
-    onWantedChanged: {
+    onWantedChanged: follow()
+    Component.onCompleted: { backend.pace(float_); follow() }
+    function follow() {
         if (wanted) place();
         visible = wanted;
     }

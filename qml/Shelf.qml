@@ -10,6 +10,14 @@ Column {
     spacing: Theme.s1
     width: parent.width
     visible: items.length > 0 || loading
+    // The cards stay when the list changes. Building them again would stall the page while recommendations arrive.
+    property var shown: []
+    onItemsChanged: {
+        while (rows.count > items.length) rows.remove(rows.count - 1)
+        shown = items
+        while (rows.count < items.length) rows.append({})
+    }
+    ListModel { id: rows }
     readonly property int columns: Theme.columns(width)
     readonly property real tile: (width + Theme.s4) / columns - Theme.s4
     RowLayout {
@@ -57,7 +65,7 @@ Column {
         width: parent.width
         visible: count > 0
         height: shelf.tile + (shelf.albums ? 108 : 76)
-        model: shelf.items
+        model: rows
         orientation: ListView.Horizontal
         boundsBehavior: Flickable.StopAtBounds
         snapMode: ListView.SnapToItem
@@ -91,20 +99,20 @@ Column {
         }
         delegate: ReleaseCard {
             id: tile
-            required property var modelData
             required property int index
+            readonly property var entry: shelf.shown[index]
             width: shelf.tile
             stacked: shelf.albums
-            song: stacked ? modelData.songs[0] : modelData
-            title: stacked ? modelData.name : song.title
+            song: stacked ? entry.songs[0] : entry
+            title: stacked ? entry.name : song.title
             subtitle: song.artist
-            detail: stacked ? win.savedCount(modelData) : ""
+            detail: stacked ? win.savedCount(entry) : ""
             cover: song.cover || ""
-            onOpened: stacked ? win.openAlbum(modelData, art) : win.send("play", song)
-            onPlay: stacked ? win.send("queue", modelData.songs) : win.send("play", song)
+            onOpened: stacked ? win.openAlbum(entry, art) : win.send("play", song)
+            onPlay: stacked ? win.send("queue", entry.songs) : win.send("play", song)
             onActiveFocusChanged: if (activeFocus) strip.positionViewAtIndex(index, ListView.Contain)
-            hasTools: !stacked
-            tools: TrackActions { song: tile.song }
+            tools: stacked ? null : actions
+            Component { id: actions; TrackActions { song: tile.song } }
         }
     }
 }

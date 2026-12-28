@@ -273,22 +273,68 @@ Item {
         const song = win.library.likes.find(s => s.title.includes("Lucky")) || win.library.likes[0]
         win.queue = win.library.likes.slice(0, 14)
         win.lyrics = { message: "", lines: [[1, "Like the legend of the phoenix, huh"], [8, "Our ends were beginnings"], [15, "What keeps the planet spinning? Ah"], [22, "The force from the beginning"], [42, "To give up who we are"], [50, "So let's raise the bar and our cups"], [55, "And our cups to the stars"], [62, "She's all night 'til the sun"]].map(l => ({ time: l[0], text: l[1] })) }
-        win.playback = Object.assign({ song, status: "Playing", position, duration: 370, line: 5, volume: 0.6, index: 0, repeat: "Off",
-            spectrum: Array.from({ length: 32 }, (_, i) => Math.max(0.05, 0.62 * Math.exp(-i / 14) + 0.16 * Math.sin(i * 1.3))) }, extra)
+        win.now = song
+        win.position = position
+        win.spectrum = Array.from({ length: 32 }, (_, i) => Math.max(0.05, 0.62 * Math.exp(-i / 14) + 0.16 * Math.sin(i * 1.3)))
+        win.playback = Object.assign({ status: "Playing", duration: 370, line: 5, volume: 0.6, index: 0, repeat: "Off" }, extra)
     }
     function settings(tab) { win.go("Settings"); Qt.callLater(() => win.screenItem.tab = tab) }
     function bigList() { return win.library.lists.findIndex(l => l.songs.length > 8 && !l.rule) }
     // Scenes made of steps: [what to do, what must be true afterwards or null, name of the picture or "", ticks to wait].
     readonly property var missing: ({ id: "zqxv nobody\u001fqqzz no such song", title: "Qqzz No Such Song", artist: "Zqxv Nobody", album: "", cover: "", duration: 200000, isrc: null, sources: [] })
+    // Stops time, playback and the feed, so two builds can be compared pixel by pixel.
+    function freeze() {
+        prefs.reduce = true
+        prefs.seasons = false
+        prefs.sceneMode = 0
+        mock()
+        const own = win.library, likes = own.likes.filter(s => !!s.cover)
+        const twin = (s, i) => Object.assign({}, s, { id: "still" + i, title: s.title + " II", why: "Because you like " + s.artist })
+        win.library = Object.assign({}, own, { recent: likes.slice(0, 14), pins: ["liked", "alb:" + own.albums[0].key, "list:" + own.lists[0].key] })
+        win.feed = { busy: false, failed: false, picks: likes.map(twin), gems: likes.slice(4, 10).map((s, i) => twin(s, i + 100)) }
+    }
+    function card() { return find(win.screenItem, i => i.tools && i.visible) }
     readonly property var tours: ({
+        Still: [[() => { freeze(); win.go("Home") }, null, "still-0", 7]].concat([560, 1120, 1680, 2240, 2800, 99999].map(y => [() => {
+            const v = win.screenItem.item.view
+            v.contentY = Math.min(y, v.contentHeight - v.height)
+        }, null, "still-" + y, 4]), [
+            [() => { win.screenItem.item.view.contentY = win.screenItem.item.shelfOffset }, null, "", 4],
+            [() => card().forceActiveFocus(), () => card().hot, "still-hot", 3]
+        ]),
+        StillPages: [
+            [() => { freeze(); prefs.libView = "grid"; win.go("Library") }, null, "still-library", 5],
+            [() => prefs.libView = "list", null, "still-list", 4],
+            [() => { prefs.libView = "grid"; win.go("Liked Songs") }, null, "still-liked", 4],
+            [() => win.openAlbum(win.library.albums.find(a => a.all.length > 1), null), null, "still-album", 4],
+            [() => win.openPlaylist(0), null, "still-playlist", 4],
+            [() => { win.go("Now"); win.screenItem.tab = 0 }, null, "still-now", 5],
+            [() => win.screenItem.tab = 1, null, "still-queue", 4],
+            [() => { win.go("Library"); win.showSongMenu(win.now, 300, 300) }, () => win.popped, "still-song-menu", 3],
+            [() => { win.openPop.close(); listMenu.get().openFor({ kind: "playlist", index: 0, title: win.library.lists[0].name, data: win.library.lists[0] }, transport) }, () => win.popped, "still-list-menu", 3],
+            [() => { win.openPop.close(); playerMenu.get().under(transport) }, () => win.popped, "still-player-menu", 3],
+            [() => { win.openPop.close(); win.edit("create") }, () => win.sheeted, "still-create", 3],
+            [() => { dialog.close(); win.options(win.library.likes.slice(0, 1)) }, () => win.sheeted, "still-add", 3],
+            [() => { dialog.close(); win.chooseCover(0) }, () => win.sheeted, "still-cover", 4],
+            [() => { coverSheet.close(); win.transferDialog.get().open() }, () => win.sheeted, "still-transfer", 3],
+            [() => { win.transferDialog.close(); win.toast("Added to queue", "remove", 0) }, null, "still-toast", 3]
+        ],
+        StillMore: [0, 1, 2, 3, 4, 5, 6].map(t => [() => { if (!t) freeze(); settings(t) }, null, "still-set-" + t, 5]).concat([
+            [() => { win.miniOpen = true }, null, "", 5],
+            [() => backend.grab(mini, "still-mini"), null, "", 2],
+            [() => { mini.width = 460; mini.height = 560 }, null, "", 3],
+            [() => backend.grab(mini, "still-mini-tall"), null, "", 2],
+            [() => { mini.height = 112; win.miniOpen = false; win.go("Visual") }, null, "still-visual", 4],
+            [() => { win.go("Home"); saver.on = true }, null, "", 1]
+        ]),
         Listen: [
             [() => { prefs.record = false; prefs.words = true; mock(52.2); win.openNow(null, 0) }, null, "words", 6],
             [() => prefs.record = true, null, "record", 6],
             [() => win.screenItem.tab = 2, null, "bookmarks-empty", 4],
             [() => { win.library = Object.assign({}, win.library, { marks: [{ song: win.now, at: 48 }, { song: win.now, at: 201 }, { song: win.library.likes[3], at: 77 }] }); mock(52, { section: { from: 95, to: 160 }, sleep: { left: 1500 } }) }, null, "bookmarks", 4],
-            [() => playerMenu.under(transport), () => playerMenu.opened && win.popped, "player-menu", 3],
+            [() => playerMenu.get().under(transport), () => playerMenu.opened && win.popped, "player-menu", 3],
             [() => playerMenu.close(), () => !win.openPop, "", 2],
-            [() => { win.go("Home"); songMenu.openAt(win.now, 300, 300) }, () => win.popped, "song-menu", 3],
+            [() => { win.go("Home"); songMenu.get().openAt(win.now, 300, 300) }, () => win.popped, "song-menu", 3],
             [() => songMenu.close(), () => !win.popped, "", 3]
         ],
         Discover: [
@@ -321,11 +367,11 @@ Item {
         ],
         // Real songs through the real player, quietly.
         Sound: [
-            [() => { win.send("volume", 0.03); prefs.crossfade = 6; win.send("queue", win.library.likes.slice(0, 4)) }, () => win.playback.status === "Playing" && win.playback.position > 1, "sound-play", 45],
-            [() => {}, () => win.playback.spectrum.some(v => v > 0.02), "", 2],
+            [() => { win.send("volume", 0.03); prefs.crossfade = 6; win.send("queue", win.library.likes.slice(0, 4)) }, () => win.playback.status === "Playing" && win.position > 1, "sound-play", 45],
+            [() => {}, () => win.spectrum.some(v => v > 0.02), "", 2],
             [() => { review.probe = [win.now.id]; win.send("seek", win.playback.duration - 9) }, () => win.now.id !== review.probe[0] && win.playback.status === "Playing", "sound-next", 45],
             [() => win.send("section", { from: 20, to: 23 }), () => win.playback.section?.to === 23, "", 2],
-            [() => win.send("seek", 21), () => win.playback.position < 23.6 && win.playback.position > 19, "", 24],
+            [() => win.send("seek", 21), () => win.position < 23.6 && win.position > 19, "", 24],
             [() => { win.send("section", {}); win.send("toggle") }, () => win.playback.status === "Paused", "", 5],
             [() => win.send("toggle"), () => win.playback.status === "Playing", "", 6]
         ],
@@ -333,7 +379,7 @@ Item {
             [() => { win.beat(1) }, null, "visual-beat", 1], [() => {}, () => win.quiet, "visual-quiet", 12], [() => win.go("Home"), () => !win.quiet, "", 3]]),
         Lists: [
             [() => { win.openPlaylist(bigList()) }, () => win.screenItem.items.length > 8, "list", 4],
-            [() => { const e = win.screenItem.entry; listMenu.openFor(e, transport) }, () => listMenu.opened, "list-menu", 3],
+            [() => { const e = win.screenItem.entry; listMenu.get().openFor(e, transport) }, () => listMenu.opened, "list-menu", 3],
             [() => { listMenu.close(); win.edit("folder", win.listIndex) }, null, "folder", 3],
             [() => { dialog.close(); win.edit("create") }, null, "create", 3],
             [() => { dialog.close(); win.chooseCover(win.listIndex) }, () => coverSheet.opened, "cover-sheet", 4],
@@ -343,7 +389,7 @@ Item {
             [() => { const v = win.screenItem.view; v.contentY = v.originY + 240; v.lift(3, 100, 64); v.pointer = 100 + 130 }, () => win.screenItem.view.to === 5, "drag", 2],
             [() => { review.probe = [win.playlist.songs[3].id, win.screenItem.view.contentY]; win.screenItem.view.drop() }, () => win.playlist.songs[5].id === review.probe[0] && Math.abs(win.screenItem.view.contentY - review.probe[1]) < 2, "dropped", 5],
             [() => win.screenItem.view.step(5, -2), () => win.playlist.songs[3].id === review.probe[0], "", 4],
-            [() => { twins.look() }, () => win.duplicates !== null, "twins", 4],
+            [() => { twins.get().look() }, () => win.duplicates !== null, "twins", 4],
             [() => { twins.close(); win.go("Library"); find(win.screenItem, i => i.needle !== undefined && i.clear !== undefined).text = "daft" }, null, "library-find", 4]
         ],
         Tabs: [
@@ -359,7 +405,7 @@ Item {
             [() => { prefs.sceneMode = 0; prefs.eq = false }, null, "", 1]
         ],
         Windows: [
-            [() => { mock(); prefs.floatLyrics = true }, () => floatLyrics.visible, "", 4],
+            [() => { mock(); prefs.floatLyrics = true }, () => floatLyrics?.visible, "", 4],
             [() => backend.grab(floatLyrics, "float-lyrics"), null, "", 2],
             [() => { prefs.floatLyrics = false; prefs.songPopup = true; songPopup.last = "x"; songPopup.song = win.now; songPopup.visible = true; find(songPopup.contentItem, i => i.shown !== undefined).shown = 1 }, () => songPopup.visible, "", 3],
             [() => backend.grab(songPopup, "song-popup"), null, "", 2],
@@ -378,7 +424,7 @@ Item {
         const [act, test, shot, ticks] = steps[tourStep]
         if (!tourActed) { act(); tourActed = true; waits = 0; return false }
         if (waits < ticks) return false
-        if (test) backend.report((test() ? "PASS " : "FAIL ") + scene + " " + tourStep + " " + shot + (["Sound", "Online", "Missing"].includes(scene) ? " " + win.queue.length + " " + win.playback.status + " " + win.playback.position.toFixed(1) + " " + win.now?.title + " " + (win.playback.error || "") : ""))
+        if (test) backend.report((test() ? "PASS " : "FAIL ") + scene + " " + tourStep + " " + shot + (["Sound", "Online", "Missing"].includes(scene) ? " " + win.queue.length + " " + win.playback.status + " " + win.position.toFixed(1) + " " + win.now?.title + " " + (win.playback.error || "") : ""))
         if (shot) win.shot(shot + "-" + size)
         tourActed = false
         waits = 0
@@ -473,15 +519,15 @@ Item {
                 {
                     win.held = true
                     const song = win.library.likes.find(s => s.title.includes("Lucky")) || win.library.likes[0]
+                    win.now = song
+                    win.position = p === "MockGap" ? 1.2 : 51
+                    win.spectrum = Array.from({ length: 32 }, (_, i) => 0.25 + 0.2 * Math.sin(i * 0.4))
                     win.playback = {
-                        song: song,
                         status: "Playing",
-                        position: p === "MockGap" ? 1.2 : 51,
                         duration: (song.duration || 370000) / 1000,
                         line: p === "MockGap" ? -1 : 6,
                         volume: 0.04,
-                        index: 0,
-                        spectrum: Array.from({ length: 32 }, (_, i) => 0.25 + 0.2 * Math.sin(i * 0.4))
+                        index: 0
                     }
                     if (win.lyrics.lines?.length !== constLines.length) win.lyrics = { lines: constLines, message: "" }
                     if (!win.queue.length)
@@ -542,12 +588,12 @@ Item {
                 if ((!playing || !win.lyrics.lines?.length) && review.waits < 30)
                     return
                 const seekTarget = p === "Gap" ? -1 : 54
-                if (seekTarget >= 0 && playing && win.lyrics.lines?.length && win.playback.position < seekTarget) {
-                    if (win.playback.position < seekTarget - 4 && review.waits > 1)
+                if (seekTarget >= 0 && playing && win.lyrics.lines?.length && win.position < seekTarget) {
+                    if (win.position < seekTarget - 4 && review.waits > 1)
                         win.send("seek", seekTarget)
                     return
                 }
-                if (p === "Manual" && win.screenItem.lyricView && !win.screenItem.lyricView.manual && win.playback.position >= 54) {
+                if (p === "Manual" && win.screenItem.lyricView && !win.screenItem.lyricView.manual && win.position >= 54) {
                     win.screenItem.lyricView.manual = true
                     return
                 }
@@ -591,8 +637,8 @@ Item {
             }
             if (p === "Transfer") {
                 if (review.waits === 3) {
-                    win.transferDialog.links = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M\nhttps://soundcloud.com/flume/likes"
-                    win.transferDialog.open()
+                    win.transferDialog.get().links = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M\nhttps://soundcloud.com/flume/likes"
+                    win.transferDialog.get().open()
                 }
                 if (review.waits < 6) return
                 Qt.callLater(win.transferDialog.close)
@@ -600,13 +646,13 @@ Item {
             if (p === "TransferCopy") {
                 // Copies every app on this computer twice. The second time must change nothing.
                 const step = review.probeStep, app = win.apps[Math.floor(step / 4)]
-                if (step === 0 && !win.transferDialog.opened) win.transferDialog.open()
+                if (step === 0 && !win.transferDialog.opened) win.transferDialog.get().open()
                 if (!app) return
                 if (step % 2 === 0) {
                     win.transfer = null
                     win.send("transfer", { app: app.name })
                 } else {
-                    if (!win.transferDialog.finished) return
+                    if (!win.transferDialog.item.finished) return
                     const now = JSON.stringify([win.library.likes.length, win.library.lists.map(l => [l.key, l.name, l.songs.length])])
                     if (step % 4 === 1) {
                         review.probe = now
@@ -625,14 +671,14 @@ Item {
                 // A real transfer from five services, then playback of a song that arrived without a source.
                 if (review.probeStep === 0) {
                     review.beforeCount = win.library.lists.length
-                    win.transferDialog.links = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy https://www.deezer.com/album/302127 https://music.apple.com/us/playlist/a-list-pop/pl.5ee8333dbe944d9f9151e97d92d1ead9 https://soundcloud.com/soundcloud-hustle/sets/drippin-best-rap-right-now https://link.tryliner.fun/album?id=MPREb_4pL8gzRtw1p https://www.deezer.com/playlist/999999999999"
-                    win.transferDialog.open()
-                    win.transferDialog.begin()
+                    win.transferDialog.get().links = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy https://www.deezer.com/album/302127 https://music.apple.com/us/playlist/a-list-pop/pl.5ee8333dbe944d9f9151e97d92d1ead9 https://soundcloud.com/soundcloud-hustle/sets/drippin-best-rap-right-now https://link.tryliner.fun/album?id=MPREb_4pL8gzRtw1p https://www.deezer.com/playlist/999999999999"
+                    win.transferDialog.get().open()
+                    win.transferDialog.item.begin()
                 } else if (review.probeStep === 1) {
                     if (win.transfer?.step !== "Finding covers" || win.transfer.at < 9) return
                     win.shot("transfer-busy")
                 } else if (review.probeStep === 2) {
-                    if (!win.transferDialog.finished) return
+                    if (!win.transferDialog.item.finished) return
                     win.shot("transfer-done")
                     review.probe = win.transfer.done
                     backend.report(JSON.stringify(win.transfer))
@@ -642,10 +688,10 @@ Item {
                         backend.report("FAIL transfer lists")
                         Qt.quit()
                     }
-                    win.transferDialog.show(review.probe.find(d => d.kind === "playlist"))
+                    win.transferDialog.item.show(review.probe.find(d => d.kind === "playlist"))
                     win.send("volume", 0)
                     win.send("queue", list.songs)
-                } else if (win.playback.status !== "Playing" || win.playback.position < 1) return
+                } else if (win.playback.status !== "Playing" || win.position < 1) return
                 else {
                     backend.report("PASS transfer, playing " + win.now.title + " from " + JSON.stringify(win.now.sources))
                     win.send("clearQueue")
@@ -676,7 +722,7 @@ Item {
                 // Needs --update-feed. Ends by starting the downloaded package.
                 if (!updateSheet.opened && updater.state !== "found") return
                 if (review.waits < 6) return
-                if (review.probeStep === 0) { win.shot("update-ask"); updateSheet.reading = true }
+                if (review.probeStep === 0) { win.shot("update-ask"); updateSheet.item.reading = true }
                 else if (review.probeStep === 1) { win.shot("update-news"); updater.install() }
                 else if (updater.state === "failed") {
                     win.shot("update-failed")
@@ -693,22 +739,24 @@ Item {
                 // Each line acts, then the next tick checks what the windows did.
                 const small = win.visibility === Window.Minimized
                 const steps = [
-                    [() => win.showMinimized(), () => small && mini.visible && mini.visibility !== Window.Minimized && !mini.active],
-                    [() => win.bringMain(), () => !small && !mini.visible],
-                    [() => { win.miniOpen = true; win.showMinimized() }, () => small && mini.visible],
-                    [() => win.showNormal(), () => !small && mini.visible],
-                    [() => { win.miniOpen = false; win.showMaximized() }, () => win.maximized && !mini.visible],
-                    [() => win.showMinimized(), () => small && mini.visible],
-                    [() => { mini.width = 500; mini.height = 420 }, () => prefs.miniWidth === 500 && prefs.miniHeight === 420],
-                    [() => mini.close(), () => small && !mini.visible && !win.miniOpen],
-                    [() => win.bringMain(), () => win.maximized && !mini.visible],
+                    [() => win.showMinimized(), () => small && mini?.visible && mini.visibility !== Window.Minimized && !mini.active],
+                    [() => win.bringMain(), () => !small && !mini?.visible],
+                    [() => { win.miniOpen = true; win.showMinimized() }, () => small && mini?.visible],
+                    [() => win.showNormal(), () => !small && mini?.visible],
+                    [() => { win.miniOpen = false; win.showMaximized() }, () => win.maximized && !mini?.visible],
+                    [() => win.showMinimized(), () => small && mini?.visible],
+                    // The bubble with hints is shared, so it has to move into this window and back.
+                    [() => win.bubble.show(mini.contentItem, "Hint"), () => win.bubble.opened && win.bubble.parent.Window.window === mini],
+                    [() => { win.bubble.hide(mini.contentItem); mini.width = 500; mini.height = 420 }, () => prefs.miniWidth === 500 && prefs.miniHeight === 420],
+                    [() => mini.close(), () => small && !mini?.visible && !win.miniOpen],
+                    [() => win.bringMain(), () => win.maximized && !mini?.visible],
                     [() => win.showNormal(), () => !win.maximized],
-                    [() => win.showMinimized(), () => small && mini.visible]
+                    [() => win.showMinimized(), () => small && mini?.visible]
                 ]
                 if (review.waits % 3 === 0) { steps[review.probeStep][0](); return }
                 if (review.waits % 3 !== 2 || review.waits < 3) return
                 if (!steps[review.probeStep][1]()) {
-                    backend.report("FAIL mini window step " + review.probeStep + " main=" + win.visibility + " mini=" + mini.visibility + " active=" + mini.active)
+                    backend.report("FAIL mini window step " + review.probeStep + " main=" + win.visibility + " mini=" + mini?.visibility + " active=" + mini?.active)
                     Qt.quit()
                     return
                 }
@@ -775,7 +823,7 @@ Item {
             }
             backend.report(p + " " + win.width + "x" + win.height + " " + (win.album?.name || "") + " rows=" + (page.items?.length ?? ""))
             if (nowScene)
-                backend.report(p + " status=" + win.playback.status + " pos=" + win.playback.position.toFixed(1) + " line=" + win.screenItem.lyricView.current + " quiet=" + win.quiet + " error=" + (win.playback.error || ""))
+                backend.report(p + " status=" + win.playback.status + " pos=" + win.position.toFixed(1) + " line=" + win.screenItem.lyricView.current + " quiet=" + win.quiet + " error=" + (win.playback.error || ""))
             win.shot(p + "-" + review.size)
             review.ready = false
             review.waits = 0

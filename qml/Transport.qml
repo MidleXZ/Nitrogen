@@ -180,7 +180,7 @@ Panel {
             spacing: Theme.s1
             Ink {
                 Layout.preferredWidth: Theme.s12 - Theme.s2
-                text: win.time(seek.pressed ? seek.value : win.playback.position)
+                text: win.time(seek.pressed ? seek.value : win.position)
                 numeric: true
                 font.pixelSize: Theme.smallPx
                 color: Theme.muted
@@ -192,7 +192,7 @@ Panel {
                 Layout.fillHeight: true
                 enabled: !!win.playback.duration
                 to: win.playback.duration || 1
-                reading: win.playback.position || 0
+                reading: win.position
             }
             Ink {
                 Layout.preferredWidth: Theme.s12 - Theme.s2
@@ -219,7 +219,7 @@ Panel {
             Act { glyph: "mic-vocal"; hint: "Lyrics"; chosen: win.page === "Now" && win.screenItem?.tab === 0; onClicked: win.go("Lyrics") }
             Act { id: queueButton; glyph: "list-music"; hint: "Queue"; chosen: win.page === "Queue" || (win.page === "Now" && win.screenItem?.tab === 1); onClicked: win.openNow(art, 1) }
             Act { glyph: "picture-in-picture-2"; hint: "Mini player"; chosen: win.miniOpen; onClicked: win.miniOpen = !win.miniOpen }
-            Act { id: extra; glyph: "ellipsis"; hint: win.playback.sleep ? "Sleep timer is on" : "Sleep timer, loop and more"; chosen: !!win.playback.sleep || !!win.playback.section; onClicked: playerMenu.opened ? playerMenu.close() : playerMenu.under(extra) }
+            Act { id: extra; glyph: "ellipsis"; hint: win.playback.sleep ? "Sleep timer is on" : "Sleep timer, loop and more"; chosen: !!win.playback.sleep || !!win.playback.section; onClicked: playerMenu.opened ? playerMenu.close() : playerMenu.get().under(extra) }
         }
         RowLayout {
             width: parent.width

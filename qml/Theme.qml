@@ -100,6 +100,9 @@ QtObject {
     readonly property int shadowLift: 8
     readonly property int cardBlur: 20
 
+    // Where the interface loads a cover from. See covers.h.
+    function picture(url) { return url ? "image://cover/" + encodeURIComponent(url) : ""; }
+
     // Blend two colors.
     function mix(a, b, t) {
         return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1);

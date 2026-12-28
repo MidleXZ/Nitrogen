@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
-import QtQuick.Effects
 
 // Cover for one playlist: the mosaic of its songs, a picture or a dotted scene.
 Sheet {
@@ -46,12 +45,7 @@ Sheet {
                     hoverEnabled: true
                     Accessible.name: win.names[index] + " cover"
                     onClicked: sheet.choose("scene:" + index)
-                    background: Item {
-                        layer.enabled: true
-                        layer.effect: MultiEffect { maskEnabled: true; maskSource: cut; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
-                        Rectangle { id: cut; anchors.fill: parent; radius: Theme.rButton; visible: false; layer.enabled: true }
-                        Field { anchors.fill: parent; kind: tile.index; tint: Theme.blueJade[tile.index][1]; animated: false; pitch: Math.max(3, Math.round(3 * dpr)) }
-                    }
+                    background: Field { corner: Theme.rButton; kind: tile.index; tint: Theme.blueJade[tile.index][1]; animated: false; pitch: Math.max(3, Math.round(3 * dpr)) }
                     Rectangle { anchors.fill: parent; radius: Theme.rButton; color: Theme.clear; border.width: tile.chosen || tile.hovered || tile.visualFocus ? 2 : 0; border.color: tile.visualFocus ? Theme.ink : tile.chosen ? Theme.mint : Theme.edgeStrong }
                 }
             }

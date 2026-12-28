@@ -14,6 +14,7 @@ layout(std140,binding=0) uniform buf {
     vec4 night;
     float strength;
     float light;
+    float radius;
 };
 layout(binding=1) uniform sampler2D source;
 float b2(vec2 p){vec2 b=mod(floor(p),2.);return 2.*abs(b.x-b.y)+b.y;}
@@ -35,5 +36,7 @@ void main(){
     vec3 hot=mix(cool,mint.rgb,here.g*.92);
     col=mix(col,hot,lit*(.20+.80*tone)*light);
     col+=(b8(px)-.5)/220.;
-    fragColor=vec4(clamp(col,0.,1.),1.)*qt_Opacity;
+    vec2 q=abs(qt_TexCoord0-.5)*resolution-.5*resolution+radius;
+    float edge=length(max(q,vec2(0.)))+min(max(q.x,q.y),0.)-radius;
+    fragColor=vec4(clamp(col,0.,1.),1.)*smoothstep(0.,1.,clamp(.5-edge,0.,1.))*qt_Opacity;
 }

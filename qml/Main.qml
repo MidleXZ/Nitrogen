@@ -29,6 +29,8 @@ ApplicationWindow {
     readonly property int pageMs: prefs.reduce ? 0 : Theme.pageMs
     readonly property int slowMs: prefs.reduce ? 0 : Theme.slowMs
     readonly property bool moving: !prefs.reduce && visible && visibility !== Window.Minimized && visibility !== Window.Hidden
+    // Scenes stand still while nobody can see them and go on from there.
+    readonly property bool seen: !desktop.unseen || miniOpen || !!floatLyrics?.visible
     // One dot lattice, in device pixels, for scenes, cover echoes and hover light.
     readonly property int pitch: Math.max(4, Math.round((prefs.dots + 2) * Screen.devicePixelRatio))
     readonly property int gap: width >= 1800 ? Theme.s12 : width >= 1200 ? Theme.s8 : Theme.s4
@@ -68,7 +70,10 @@ ApplicationWindow {
             toast(mix.failed ? "This mix couldn’t be built. Check your connection and try again." : "Playing " + mix.name + ", " + mix.count + (mix.count === 1 ? " song" : " songs"));
     }
     property var playback: ({})
-    property var now: playback.song || null
+    property var now: null
+    // Seconds into the song and the loudness of 32 bands. Both move many times a second.
+    property real position: 0
+    property var spectrum: []
     property var results: ({
             songs: []
         })
@@ -178,6 +183,12 @@ ApplicationWindow {
         onTriggered: if (desktop.idleFor() > prefs.idle * 60 && !win.resting && !win.popped && !win.playback.embed) saver.on = true
     }
     property bool miniOpen: false
+    // Where the listener left the mini player.
+    property var miniAt: null
+    readonly property var mini: miniWindow.item
+    readonly property var floatLyrics: lyricsWindow.item
+    readonly property var songPopup: songWindow.item
+    readonly property alias bubble: bubble
     // Set while the mini player is only up because this window is minimized.
     property bool miniAuto: false
     property bool wasMaximized: false
@@ -189,7 +200,8 @@ ApplicationWindow {
                 miniOpen = true;
             }
         } else if (win.visibility !== Window.Hidden) {
-            wasMaximized = maximized;
+            // The property above may still hold the state before this change.
+            wasMaximized = win.visibility === Window.Maximized || win.visibility === Window.FullScreen;
             if (miniAuto)
                 miniOpen = false;
         }
@@ -294,7 +306,7 @@ ApplicationWindow {
     property string smartRule
     property string smartName
     property string mode
-    property real energy: playback.status === "Playing" && !playback.embed ? (playback.spectrum || []).reduce((a, b) => a + b, 0) / 32 : 0
+    property real energy: playback.status === "Playing" && !playback.embed ? spectrum.reduce((a, b) => a + b, 0) / 32 : 0
     property real clock: 0
     Binding { target: Theme; property: "tint"; value: prefs.tint }
     property color accent: Theme.accent
@@ -339,8 +351,8 @@ ApplicationWindow {
     property real lowLevel: 0
     property real lastBeat: 0
     function listen() {
-        const bands = playback.spectrum;
-        if (!moving || playback.status !== "Playing" || playback.embed || !bands || bands.length < 4)
+        const bands = spectrum;
+        if (!moving || playback.status !== "Playing" || playback.embed || bands.length < 4)
             return;
         const low = (bands[0] + bands[1] + bands[2] + bands[3]) / 4;
         const now = Date.now();
@@ -352,12 +364,14 @@ ApplicationWindow {
     }
     // Where to go in a song that is still loading.
     property var landing: null
-    onPlaybackChanged: {
-        listen();
-        desktop.follow(!!playback.song, playback.status === "Playing");
+    onSpectrumChanged: listen()
+    onPlaybackChanged: Qt.callLater(follow)
+    onNowChanged: Qt.callLater(follow)
+    function follow() {
+        desktop.follow(!!now, playback.status === "Playing");
         if (landing && Date.now() > landing.until)
             landing = null;
-        if (landing && playback.song?.id === landing.id && playback.status === "Playing") {
+        if (landing && now?.id === landing.id && playback.status === "Playing") {
             send("seek", landing.at);
             landing = null;
         }
@@ -375,7 +389,7 @@ ApplicationWindow {
     function bookmark() {
         if (!now)
             return;
-        const mark = { song: now, at: Math.round((playback.position || 0) * 10) / 10 };
+        const mark = { song: now, at: Math.round(position * 10) / 10 };
         const gone = (library.marks || []).some(m => m.song.id === now.id && Math.abs(m.at - mark.at) < 1.5);
         send("mark", mark);
         toast(gone ? "Bookmark removed" : "Bookmarked at " + time(mark.at), "mark", mark);
@@ -389,8 +403,9 @@ ApplicationWindow {
         return !entry ? "" : entry.kind === "liked" ? "liked" : (entry.kind === "playlist" ? "list:" : "alb:") + entry.data?.key;
     }
     function chooseCover(index) {
-        coverSheet.index = index;
-        coverSheet.open();
+        const sheet = coverSheet.get();
+        sheet.index = index;
+        sheet.open();
     }
     // One action from a global shortcut, a taskbar button or the tray.
     function press(action) {
@@ -473,7 +488,7 @@ ApplicationWindow {
     function showSongMenu(s, x, y) {
         if (!s)
             return;
-        songMenu.openAt(s, x, y);
+        songMenu.get().openAt(s, x, y);
     }
     function enqueue(song, source = null) {
         if (!song)
@@ -489,7 +504,7 @@ ApplicationWindow {
         const snapshot = {
             songs: win.queue,
             index: Math.max(0, win.playback.index || 0),
-            position: win.playback.position || 0,
+            position: win.position,
             playing: win.playback.status === "Playing"
         };
         win.send("clearQueue");
@@ -795,7 +810,7 @@ ApplicationWindow {
             return;
         chosenSongs = songs.length === undefined ? [songs] : songs;
         mode = "add";
-        dialog.open();
+        dialog.get().open();
     }
     function edit(action, i = -1) {
         mode = action;
@@ -804,27 +819,11 @@ ApplicationWindow {
         smartRule = "";
         if (action !== "createWith")
             chosenSongs = [];
-        input.text = action === "rename" ? playlist.name : action === "folder" ? playlist.folder || "" : "";
-        dialog.open();
-        input.forceActiveFocus();
+        dialog.get().ask(action === "rename" ? playlist.name : action === "folder" ? playlist.folder || "" : "");
     }
     function saveQueue() {
         chosenSongs = queue;
         edit("createWith");
-    }
-    // A folder without a name takes the playlist out of its folder.
-    readonly property bool canSubmit: mode === "delete" || mode === "folder" || input.text.trim().length > 0
-    function submit() {
-        if (!canSubmit)
-            return;
-        if (mode.startsWith("create"))
-            send("create", { name: input.text, songs: chosenSongs, rule: smartRule });
-        else
-            send(mode, { name: input.text, index: listIndex });
-        // The page of a deleted playlist would show the next one.
-        if (mode === "delete" && page === "Playlist")
-            go("Library");
-        dialog.close();
     }
     // The review driver sets this to hold one playback state for repeatable captures.
     property bool held: false
@@ -868,12 +867,12 @@ ApplicationWindow {
     Shortcut {
         sequence: "Right"
         enabled: !win.blocked && !!win.now && win.playback.duration > 0
-        onActivated: win.send("seek", Math.min(win.playback.duration, (win.playback.position || 0) + prefs.seekStep))
+        onActivated: win.send("seek", Math.min(win.playback.duration, win.position + prefs.seekStep))
     }
     Shortcut {
         sequence: "Left"
         enabled: !win.blocked && !!win.now && win.playback.duration > 0
-        onActivated: win.send("seek", Math.max(0, (win.playback.position || 0) - prefs.seekStep))
+        onActivated: win.send("seek", Math.max(0, win.position - prefs.seekStep))
     }
     Shortcut {
         sequence: "Shift+Right"
@@ -915,7 +914,7 @@ ApplicationWindow {
     }
     readonly property bool blocked: win.typing || win.sheeted || !!win.openPop || saver.on || !!activeFocusItem?.horizontal
     FrameAnimation {
-        running: win.moving
+        running: win.moving && win.seen
         onTriggered: win.clock += Math.min(frameTime, 0.05) * prefs.speed
     }
     Field {
@@ -1217,183 +1216,35 @@ ApplicationWindow {
             }
         }
     }
-    MiniPlayer {
-        id: mini
+    // Windows of their own exist only while they show. A closing window must not vanish inside its own event.
+    component Extra: Loader {
+        required property bool wanted
+        active: false
+        onWantedChanged: wanted ? active = true : away.restart()
+        Component.onCompleted: active = wanted
+        Timer { id: away; interval: 600; onTriggered: parent.active = parent.wanted }
     }
-    FloatLyrics {
-        id: floatLyrics
-    }
-    SongPopup {
-        id: songPopup
-    }
+    Extra { id: miniWindow; wanted: win.miniOpen; source: "MiniPlayer.qml" }
+    Extra { id: lyricsWindow; wanted: prefs.floatLyrics && !!win.now; source: "FloatLyrics.qml" }
+    Extra { id: songWindow; wanted: prefs.songPopup; source: "SongPopup.qml" }
     Loader {
         id: tray
         active: win.extras && prefs.tray
         source: "Tray.qml"
     }
-    CoverSheet {
-        id: coverSheet
-    }
-    Twins {
-        id: twins
-    }
-    Transfer {
-        id: transferSheet
-    }
-    Update {
+    // Dialogs and menus are built when they open and given back when they close.
+    Lazy { id: coverSheet; source: "CoverSheet.qml" }
+    Lazy { id: twins; source: "Twins.qml" }
+    Lazy { id: transferSheet; source: "Transfer.qml"; keep: true }
+    Lazy {
         id: updateSheet
-    }
-    Sheet {
-        id: dialog
-        width: 420
-        contentItem: Column {
-            spacing: Theme.s4
-            Ink {
-                width: parent.width
-                font.bold: true
-                font.pixelSize: Theme.sectionPx
-                text: win.mode === "add" ? win.chosenSongs.length === 1 ? win.chosenSongs[0].title : win.chosenSongs.length + " songs" : win.mode === "delete" ? "Delete \u201c" + (win.playlist?.name || "") + "\u201d?" : win.mode === "rename" ? "Rename playlist" : win.mode === "folder" ? "Folder for \u201c" + (win.playlist?.name || "") + "\u201d" : "New playlist"
-            }
-            TextField {
-                id: input
-                width: parent.width
-                height: 40
-                visible: !["add", "delete"].includes(win.mode)
-                placeholderText: win.mode === "folder" ? "Folder name" : "Playlist name"
-                Accessible.name: placeholderText
-                placeholderTextColor: Theme.muted
-                color: Theme.ink
-                font.family: Theme.family
-                font.pixelSize: Theme.bodyPx
-                leftPadding: Theme.s3
-                maximumLength: 100
-                background: Rectangle {
-                    radius: Theme.rButton
-                    color: Theme.inset
-                    border.width: input.activeFocus ? 2 : 1
-                    border.color: input.activeFocus ? Theme.mint : Theme.edge
-                }
-                onAccepted: win.submit()
-                onActiveFocusChanged: if (visible)
-                    win.typing = activeFocus
-            }
-            // Folders that already exist.
-            Flow {
-                id: folders
-                readonly property var names: [...new Set(win.library.lists.map(l => l.folder).filter(Boolean))]
-                width: parent.width
-                spacing: Theme.s2
-                visible: win.mode === "folder" && names.length > 0
-                Repeater {
-                    model: folders.names
-                    Act {
-                        required property string modelData
-                        text: modelData
-                        glyph: "folder"
-                        pill: true
-                        outlined: true
-                        chosen: input.text === modelData
-                        onClicked: input.text = chosen ? "" : modelData
-                    }
-                }
-            }
-            Ink {
-                visible: win.mode === "folder"
-                width: parent.width
-                color: Theme.muted
-                text: "Leave the name empty to keep the playlist outside every folder."
-                wrapMode: Text.Wrap
-            }
-            // A smart playlist fills itself.
-            Column {
-                width: parent.width
-                visible: win.mode === "create"
-                spacing: Theme.s2
-                Ink { text: "Or let it fill itself"; color: Theme.muted }
-                Flow {
-                    width: parent.width
-                    spacing: Theme.s2
-                    Repeater {
-                        model: [["month", "Liked this month"], ["most", "Most played"], ["week", "Top of the week"], ["forgotten", "Forgotten favourites"]]
-                        Act {
-                            required property var modelData
-                            text: modelData[1]
-                            glyph: chosen ? "check" : "wand-sparkles"
-                            pill: true
-                            outlined: true
-                            chosen: win.smartRule === modelData[0]
-                            onClicked: {
-                                const named = !input.text || input.text === win.smartName;
-                                win.smartRule = chosen ? "" : modelData[0];
-                                win.smartName = win.smartRule ? modelData[1] : "";
-                                if (named)
-                                    input.text = win.smartName;
-                            }
-                        }
-                    }
-                }
-            }
-            Act {
-                visible: win.mode === "add"
-                glyph: "list-end"
-                text: "Add to queue"
-                onClicked: {
-                    if (win.chosenSongs.length === 1)
-                        win.enqueue(win.chosenSongs[0], this);
-                    else {
-                        win.send("enqueueAll", win.chosenSongs);
-                        win.toast("Added " + win.chosenSongs.length + " songs to the queue");
-                    }
-                    dialog.close();
-                }
-            }
-            ListView {
-                width: parent.width
-                height: Math.min(240, count * 40)
-                clip: true
-                visible: win.mode === "add" && count > 0
-                // Smart playlists choose their own songs.
-                model: win.library.lists.map((l, i) => ({ name: l.name, songs: l.songs, at: i, smart: !!l.rule })).filter(l => !l.smart)
-                ScrollBar.vertical: VBar {}
-                delegate: Act {
-                    id: choice
-                    required property var modelData
-                    readonly property bool holds: win.chosenSongs.length > 0 && win.chosenSongs.every(s => win.has(modelData.songs, s.id))
-                    width: parent ? parent.width : 0
-                    alignLeft: true
-                    glyph: holds ? "check" : "plus"
-                    text: fontMetrics.elidedText(modelData.name, Qt.ElideRight, width - 60)
-                    FontMetrics {
-                        id: fontMetrics
-                        font.pixelSize: 16
-                    }
-                    onClicked: {
-                        const fresh = win.chosenSongs.filter(s => !win.has(modelData.songs, s.id));
-                        const data = { index: modelData.at, songs: holds ? win.chosenSongs : fresh };
-                        win.send(holds ? "removeAll" : "addAll", data);
-                        win.toast((holds ? "Removed from " : "Added to ") + modelData.name, holds ? "addAll" : "removeAll", data);
-                        dialog.close();
-                    }
-                }
-            }
-            Row {
-                anchors.right: parent.right
-                spacing: Theme.s2
-                Act {
-                    text: "Cancel"
-                    pill: true
-                    onClicked: dialog.close()
-                }
-                Act {
-                    text: win.mode === "add" ? "New playlist" : win.mode === "delete" ? "Delete playlist" : "Save"
-                    primary: true
-                    pill: true
-                    enabled: win.mode === "add" || win.canSubmit
-                    onClicked: win.mode === "add" ? win.edit("createWith") : win.submit()
-                }
-            }
+        source: "Update.qml"
+        Connections {
+            target: updater
+            function onChanged() { if (updater.state === "found") updateSheet.get() }
         }
     }
+    Lazy { id: dialog; source: "ListSheet.qml" }
     Panel {
         id: toastBar
         visible: win.notice !== "" || opacity > 0.01
@@ -1453,15 +1304,10 @@ ApplicationWindow {
             }
         }
     }
-    SongMenu {
-        id: songMenu
-    }
-    ListMenu {
-        id: listMenu
-    }
-    PlayerMenu {
-        id: playerMenu
-    }
+    Lazy { id: songMenu; source: "SongMenu.qml" }
+    Lazy { id: listMenu; source: "ListMenu.qml" }
+    Lazy { id: playerMenu; source: "PlayerMenu.qml" }
+    Bubble { id: bubble }
     Screensaver {
         id: saver
         anchors.fill: parent

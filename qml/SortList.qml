@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 
 // A list that keeps its place when its rows change and lets song rows be dragged to a new position.
 ListView {
@@ -22,9 +21,8 @@ ListView {
     boundsBehavior: Flickable.StopAtBounds
     highlightFollowsCurrentItem: false
     ScrollBar.vertical: VBar {}
-    EdgeMask { id: mask; parent: list; view: list }
     layer.enabled: contentHeight > height
-    layer.effect: MultiEffect { maskEnabled: true; maskSource: mask; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+    layer.effect: Fade { view: list }
     onRowsChanged: refresh()
     Component.onCompleted: refresh()
     onCollectionChanged: Qt.callLater(positionViewAtBeginning)

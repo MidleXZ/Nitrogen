@@ -1,7 +1,10 @@
 #include "core.h"
+#include "covers.h"
 #include "desktop.h"
+#include "rest.h"
 #include "updater.h"
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QFile>
@@ -12,15 +15,15 @@
 #include <QMutex>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
-#include <QQmlNetworkAccessManagerFactory>
-#include <QNetworkAccessManager>
-#include <QNetworkDiskCache>
-#include <QNetworkRequest>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QScreen>
 #include <QStandardPaths>
 #include <QThreadPool>
+#include <QThread>
 #include <QTimer>
+#include <atomic>
+#include <memory>
 
 static QFile *logFile = nullptr;
 static QMutex logLock;
@@ -34,35 +37,6 @@ static void logHandler(QtMsgType type, const QMessageLogContext &, const QString
     logFile->flush();
 }
 
-// Artwork is requested at several sizes. Share encoded responses across views and
-// avoid HTTP/2 header compression failures seen with concurrent cover requests.
-class ArtworkNetwork final : public QNetworkAccessManager {
-public:
-    using QNetworkAccessManager::QNetworkAccessManager;
-protected:
-    QNetworkReply *createRequest(Operation op, const QNetworkRequest &original, QIODevice *outgoing) override {
-        auto request = original;
-        if (request.url().scheme() == "https") {
-            request.setAttribute(QNetworkRequest::Http2AllowedAttribute, false);
-            // Covers never change. The weather does.
-            request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, request.url().host().endsWith("open-meteo.com")
-                ? QNetworkRequest::AlwaysNetwork : QNetworkRequest::PreferCache);
-        }
-        return QNetworkAccessManager::createRequest(op, request, outgoing);
-    }
-};
-class ArtworkFactory final : public QQmlNetworkAccessManagerFactory {
-public:
-    QNetworkAccessManager *create(QObject *parent) override {
-        auto *manager = new ArtworkNetwork(parent);
-        auto *cache = new QNetworkDiskCache(manager);
-        cache->setCacheDirectory(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/artwork");
-        cache->setMaximumCacheSize(96 * 1024 * 1024);
-        manager->setCache(cache);
-        return manager;
-    }
-};
-
 class Backend final : public QObject {
     Q_OBJECT
     rust::Box<Core> core;
@@ -73,6 +47,21 @@ public:
     void setVerbose(bool on) { verbose = on; }
     Q_INVOKABLE void send(const QString &name, const QString &data) {
         core->dispatch(name.toStdString(), data.toStdString());
+    }
+    // Not every screen and driver holds frames back. Without this a window can draw each picture two or three times.
+    // Runs on the thread that draws the window, where waiting is what a held back frame does as well.
+    Q_INVOKABLE void pace(QObject *object) {
+        auto *w = qobject_cast<QQuickWindow *>(object);
+        if (!w) return;
+        auto least = std::make_shared<std::atomic<qint64>>(0);
+        const auto measure = [w, least] { *least = w->screen() ? qint64(0.9e9 / std::max(30., w->screen()->refreshRate())) : 0; };
+        measure();
+        connect(w, &QWindow::screenChanged, w, measure);
+        connect(w, &QQuickWindow::frameSwapped, w, [least, last = QElapsedTimer()]() mutable {
+            const auto early = last.isValid() ? *least - last.nsecsElapsed() : 0;
+            if (early > 0) QThread::usleep(early / 1000);
+            last.start();
+        }, Qt::DirectConnection);
     }
     Q_INVOKABLE bool startMove(QObject *window) {
         if (auto *w = qobject_cast<QQuickWindow *>(window))
@@ -158,14 +147,15 @@ int main(int argc, char **argv) {
         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/WebView2");
     QDir().mkpath(webData);
     SetEnvironmentVariableW(L"WEBVIEW2_USER_DATA_FOLDER", reinterpret_cast<const wchar_t *>(webData.utf16()));
+    // The web player only carries sound here, so it needs no graphics process. That saves some 75 MB.
+    SetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", L"--disable-gpu --disable-software-rasterizer --in-process-gpu");
 #endif
     Backend backend(folder + "/library.json");
     backend.setVerbose(capture);
     Updater updater(capture);
     Desktop desktop(capture);
-    ArtworkFactory artwork;
     QQmlApplicationEngine engine;
-    engine.setNetworkAccessManagerFactory(&artwork);
+    engine.addImageProvider("cover", new Covers);
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("updater", &updater);
     engine.rootContext()->setContextProperty("desktop", &desktop);
@@ -174,8 +164,19 @@ int main(int argc, char **argv) {
     if (engine.rootObjects().isEmpty())
         return 1;
     auto window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    Rest rest(desktop, engine, window);
+    backend.pace(window);
+    QObject::connect(&backend, &Backend::changed, window, [&](const QVariantMap &patch) {
+        if (patch.contains("state")) rest.playsWeb(patch["state"].toMap()["embed"].toBool());
+    });
     QTimer timer;
-    QObject::connect(&timer, &QTimer::timeout, window, [&] { backend.tick(window); });
+    QObject::connect(&timer, &QTimer::timeout, window, [&] {
+        backend.tick(window);
+        // While nobody can see a window, nothing on screen waits for news.
+        const auto windows = app.topLevelWindows();
+        const int pace = std::any_of(windows.begin(), windows.end(), [&](const QWindow *w) { return w->isExposed() && !(w == window && desktop.isUnseen()); }) ? 16 : 200;
+        if (timer.interval() != pace) timer.setInterval(pace);
+    });
     timer.start(16);
     if (capture) {
         QObject::connect(window, SIGNAL(shot(QString)), &backend, SLOT(snapshot(QString)));

@@ -12,6 +12,7 @@ Sheet {
     readonly property string news: updater.notes.split(/^## Download/m)[0].trim()
     closePolicy: step === "loading" ? Popup.NoAutoClose : Popup.CloseOnEscape
     onStepChanged: if (step === "found") { reading = false; open() } else if (step === "") close()
+    Component.onCompleted: if (step === "found" && !opened) open()
     onClosed: updater.dismiss()
     contentItem: Column {
         spacing: Theme.s6

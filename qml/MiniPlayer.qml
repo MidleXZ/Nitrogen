@@ -24,18 +24,18 @@ Window {
     // Room for a large cover above the controls.
     readonly property bool tall: card.height >= card.width * 0.85
     readonly property bool open: win.miniOpen
-    property bool placed: false
-    onOpenChanged: {
-        if (open && !placed) {
-            placed = true;
-            width = Math.max(minimumWidth, Math.min(maximumWidth, prefs.miniWidth));
-            height = Math.max(minimumHeight, Math.min(maximumHeight, prefs.miniHeight));
-            // Bottom right, clear of a taskbar.
-            x = win.screen.virtualX + win.screen.width - width - Theme.s3;
-            y = win.screen.virtualY + win.screen.height - height - Theme.s16;
-        }
+    onOpenChanged: visible = open
+    Component.onCompleted: {
+        backend.pace(mini);
+        width = Math.max(minimumWidth, Math.min(maximumWidth, prefs.miniWidth));
+        height = Math.max(minimumHeight, Math.min(maximumHeight, prefs.miniHeight));
+        // Bottom right, clear of a taskbar, until it is moved.
+        x = win.miniAt ? win.miniAt.x : win.screen.virtualX + win.screen.width - width - Theme.s3;
+        y = win.miniAt ? win.miniAt.y : win.screen.virtualY + win.screen.height - height - Theme.s16;
         visible = open;
     }
+    onXChanged: if (visible) win.miniAt = Qt.point(x, y)
+    onYChanged: if (visible) win.miniAt = Qt.point(x, y)
     onWidthChanged: if (visible) prefs.miniWidth = width
     onHeightChanged: if (visible) prefs.miniHeight = height
     onClosing: win.miniOpen = false
@@ -50,7 +50,7 @@ Window {
     Item {
         anchors.fill: card
         layer.enabled: true
-        layer.effect: MultiEffect { maskEnabled: true; maskSource: cutout; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+        layer.effect: Round { corner: card.radius }
         Rectangle { anchors.fill: parent; color: Theme.overlay }
         Echo {
             width: parent.width * 0.62
@@ -65,7 +65,6 @@ Window {
             phase: mini.playing && win.moving ? win.clock : 12
         }
     }
-    Rectangle { id: cutout; anchors.fill: card; radius: card.radius; visible: false; layer.enabled: true }
     Rectangle {
         id: card
         anchors.fill: parent
@@ -130,7 +129,7 @@ Window {
                     Layout.rightMargin: mini.tall ? -Theme.s2 : 0
                     enabled: !!win.playback.duration
                     to: win.playback.duration || 1
-                    reading: win.playback.position || 0
+                    reading: win.position
                 }
             }
             RowLayout {

@@ -16,9 +16,11 @@
 #include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QUrl>
 #ifdef Q_OS_WIN
 #include <QtCore/qt_windows.h>
+#include <dwmapi.h>
 #include <shobjidl.h>
 #endif
 
@@ -29,8 +31,11 @@ class Desktop final : public QObject, public QAbstractNativeEventFilter {
     Q_PROPERTY(QStringList taken MEMBER m_taken NOTIFY takenChanged)
     // The system asked the app to quit, so windows must not stay open in the tray.
     Q_PROPERTY(bool leaving MEMBER leaving NOTIFY leavingChanged)
+    // Other windows hide all of the main window, or the screens are off. Then nothing in it has to move.
+    Q_PROPERTY(bool unseen READ isUnseen NOTIFY unseenChanged)
     const bool review;
-    bool leaving = false;
+    bool leaving = false, dark = false, covered = false;
+    QTimer watch;
     QStringList m_taken;
     QElapsedTimer touched;
 #ifdef Q_OS_WIN
@@ -43,9 +48,42 @@ class Desktop final : public QObject, public QAbstractNativeEventFilter {
     const UINT created = RegisterWindowMessageW(L"TaskbarButtonCreated");
     ITaskbarList3 *bar = nullptr;
     HWND window = nullptr;
+    HPOWERNOTIFY power = nullptr;
     HICON icons[4] = {};
     bool song = false, playing = false, shortcuts = false;
 
+    // Counts a window above only when it is certainly opaque, so in doubt the main window keeps moving.
+    bool hidden() const {
+        if (!window || !IsWindowVisible(window) || IsIconic(window)) return false;
+        DWORD cloaked = 0;
+        // Cloaked windows are on another virtual desktop.
+        if (SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof cloaked)) && cloaked) return true;
+        RECT box;
+        if (FAILED(DwmGetWindowAttribute(window, DWMWA_EXTENDED_FRAME_BOUNDS, &box, sizeof box))) return false;
+        const HRGN open = CreateRectRgnIndirect(&box);
+        bool none = false;
+        int left = 1000;
+        for (HWND above = GetWindow(window, GW_HWNDPREV); above && !none && left--; above = GetWindow(above, GW_HWNDPREV)) {
+            if (!IsWindowVisible(above) || IsIconic(above)) continue;
+            if (GetWindowLongPtrW(above, GWL_EXSTYLE) & (WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP)) continue;
+            if (FAILED(DwmGetWindowAttribute(above, DWMWA_CLOAKED, &cloaked, sizeof cloaked)) || cloaked) continue;
+            if (FAILED(DwmGetWindowAttribute(above, DWMWA_EXTENDED_FRAME_BOUNDS, &box, sizeof box))) continue;
+            const HRGN cover = CreateRectRgnIndirect(&box), own = CreateRectRgn(0, 0, 0, 0);
+            // A window with a shape of its own leaves gaps.
+            if (GetWindowRgn(above, own) == ERROR) none = CombineRgn(open, open, cover, RGN_DIFF) == NULLREGION;
+            DeleteObject(own);
+            DeleteObject(cover);
+        }
+        DeleteObject(open);
+        return none;
+    }
+    void look() {
+        const bool was = isUnseen();
+        covered = hidden();
+        // Looks more often while hidden, so the page moves again as soon as it shows.
+        watch.start(isUnseen() ? 100 : 1000);
+        if (was != isUnseen()) emit unseenChanged();
+    }
     static HICON icon(const char *name) {
         QImageReader reader(QString(":/icons/%1.svg").arg(name));
         const int side = GetSystemMetrics(SM_CXSMICON);
@@ -88,6 +126,7 @@ public:
         }
         return false;
     }
+    bool isUnseen() const { return dark || covered; }
     // Seconds since the last key, click, scroll or movement in a window of the app.
     Q_INVOKABLE qreal idleFor() const { return touched.elapsed() / 1000.0; }
     ~Desktop() override {
@@ -95,6 +134,7 @@ public:
 #ifdef Q_OS_WIN
         setShortcuts(false);
         if (bar) bar->Release();
+        if (power) UnregisterPowerSettingNotification(power);
         for (auto i : icons) if (i) DestroyIcon(i);
 #endif
     }
@@ -179,6 +219,12 @@ public:
         // The main window is created first, so the first taskbar button is its own.
         if (msg->message == created && (!window || window == msg->hwnd)) {
             window = msg->hwnd;
+            // The review runs also work while the screens are off.
+            if (!power && !review) {
+                power = RegisterPowerSettingNotification(window, &GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_WINDOW_HANDLE);
+                connect(&watch, &QTimer::timeout, this, [this] { look(); });
+                look();
+            }
             if (!bar && SUCCEEDED(CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&bar)))) {
                 bar->HrInit();
                 const char *names[] = {"skip-back", "play", "skip-forward", "pause"};
@@ -187,6 +233,12 @@ public:
             showButtons(true);
         } else if (msg->message == WM_COMMAND && HIWORD(msg->wParam) == THBN_CLICKED && msg->hwnd == window) {
             emit pressed(buttons[qMin<int>(LOWORD(msg->wParam), 2)]);
+        } else if (msg->message == WM_POWERBROADCAST && msg->wParam == PBT_POWERSETTINGCHANGE && power) {
+            const auto *change = reinterpret_cast<const POWERBROADCAST_SETTING *>(msg->lParam);
+            if (change->PowerSetting != GUID_CONSOLE_DISPLAY_STATE) return false;
+            const bool was = isUnseen();
+            dark = !change->Data[0];
+            if (was != isUnseen()) emit unseenChanged();
         }
 #else
         Q_UNUSED(message)
@@ -198,4 +250,5 @@ signals:
     void autostartChanged();
     void takenChanged();
     void leavingChanged();
+    void unseenChanged();
 };

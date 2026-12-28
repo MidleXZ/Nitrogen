@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 
 // Mixes that start with one press. Each one is a dotted scene.
 Item {
@@ -43,11 +42,9 @@ Item {
             onClicked: mixes.start(index)
             FrameAnimation { running: (tile.hovered || tile.busy) && win.moving; onTriggered: tile.drift += Math.min(frameTime, 0.05) * (tile.busy ? 5 : 1.6) }
             background: Item {
-                layer.enabled: true
-                layer.effect: MultiEffect { maskEnabled: true; maskSource: cut; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
-                Rectangle { id: cut; anchors.fill: parent; visible: false; layer.enabled: true; radius: Theme.rCard }
                 Field {
                     anchors.fill: parent
+                    corner: Theme.rCard
                     kind: tile.info[2]
                     tint: Theme.blueJade[(tile.index * 3 + 1) % 15][1]
                     animated: false
@@ -57,6 +54,7 @@ Item {
                 }
                 Rectangle {
                     anchors.fill: parent
+                    radius: Theme.rCard
                     gradient: Gradient {
                         GradientStop { position: 0; color: Qt.alpha(Theme.base, 0.1) }
                         GradientStop { position: 1; color: Qt.alpha(Theme.base, 0.92) }

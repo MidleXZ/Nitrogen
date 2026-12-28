@@ -31,7 +31,7 @@ ShaderEffect {
     Image {
         id: current
         visible: false
-        source: echo.url
+        source: Theme.picture(echo.url)
         sourceSize: Qt.size(192, 192)
         asynchronous: true
         retainWhileLoading: true

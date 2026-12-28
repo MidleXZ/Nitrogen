@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 import QtQuick.Layouts
 
 // Search results: top result, then Songs, Artists and Albums, with skeleton, empty and error states.

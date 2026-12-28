@@ -5,6 +5,7 @@ Loader {
     id: loading
     property bool busy: false
     property int shape: Skeleton.Plain
+    property real rounding: 0
     property bool shown: false
     property real reveal: 0
     anchors.fill: parent
@@ -34,5 +35,5 @@ Loader {
         easing.type: Easing.InOutSine
         onFinished: loading.shown = false
     }
-    sourceComponent: Skeleton { rounding: 0; shape: loading.shape; base: Theme.night; reveal: loading.reveal }
+    sourceComponent: Skeleton { rounding: loading.rounding; shape: loading.shape; base: Theme.night; reveal: loading.reveal }
 }

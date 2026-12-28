@@ -19,9 +19,11 @@ FocusScope {
     property bool artist: false
     property bool keyControl: true
     property alias art: art
-    property alias tools: tools.data
-    property bool hasTools: false
+    property Component tools: null
     readonly property bool hot: hover.hovered || activeFocus
+    // Light, play button and tools are only built while the card is hot or still fading.
+    property real glow: hot ? 1 : 0
+    Behavior on glow { NumberAnimation { duration: win.shortMs } }
     readonly property real round: artist ? width / 2 : Theme.rCard
     signal opened()
     signal play()
@@ -53,26 +55,30 @@ FocusScope {
         height: width
         y: (card.stacked ? Theme.s6 : Theme.s2) - (card.hot && win.moving ? Theme.s1 : 0)
         Behavior on y { enabled: win.moving; NumberAnimation { duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.OutCubic } }
-        RectangularShadow {
+        Loader {
             anchors.fill: parent
-            radius: card.round
-            blur: Theme.cardBlur
-            color: Theme.aura
-            opacity: card.hot ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: win.shortMs } }
-        }
-        // Dots light up around the sleeve near the pointer, never on it.
-        HoverLight {
-            anchors.fill: parent
-            anchors.margins: -Theme.s4
-            corner: card.round + Theme.s4
-            strength: 0.85
-            reach: Theme.s16 * 2 * Screen.devicePixelRatio
-            visible: opacity > 0.01
-            opacity: hover.hovered ? 1 : 0
-            pointer: Qt.vector2d((hover.point.position.x + Theme.s4) / Math.max(1, width), (hover.point.position.y - coverBox.y + Theme.s4) / Math.max(1, height))
-            Behavior on opacity { NumberAnimation { duration: win.shortMs } }
+            active: card.hot || card.glow > 0
+            opacity: card.glow
+            sourceComponent: Item {
+                RectangularShadow {
+                    anchors.fill: parent
+                    radius: card.round
+                    blur: Theme.cardBlur
+                    color: Theme.aura
+                }
+                // Dots light up around the sleeve near the pointer, never on it.
+                HoverLight {
+                    anchors.fill: parent
+                    anchors.margins: -Theme.s4
+                    corner: card.round + Theme.s4
+                    strength: 0.85
+                    reach: Theme.s16 * 2 * Screen.devicePixelRatio
+                    visible: opacity > 0.01
+                    opacity: hover.hovered || !card.activeFocus ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: win.shortMs } }
+                    pointer: Qt.vector2d((hover.point.position.x + Theme.s4) / Math.max(1, width), (hover.point.position.y - coverBox.y + Theme.s4) / Math.max(1, height))
+                }
+            }
         }
         // Two sleeves fan out behind an album.
         Repeater {
@@ -123,22 +129,27 @@ FocusScope {
             border.width: card.activeFocus ? 2 : 0
             border.color: Theme.mint
         }
-        Act {
-            id: play
-            visible: opacity > 0
-            opacity: card.hot && !card.artist && (!card.playlist && !card.likes || card.songs.length > 0) ? 1 : 0
-            primary: true
-            circle: true
-            implicitHeight: 44
-            implicitWidth: height
-            glyph: "play"
-            hint: "Play " + card.title
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.s3
-            y: parent.height - height - Theme.s3 + (card.hot || !win.moving ? 0 : Theme.s4)
-            onClicked: card.play()
-            Behavior on y { enabled: win.moving; NumberAnimation { duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.OutCubic } }
-            Behavior on opacity { NumberAnimation { duration: win.shortMs } }
+        Loader {
+            anchors.fill: parent
+            active: (card.hot || card.glow > 0) && !card.artist && (!card.playlist && !card.likes || card.songs.length > 0)
+            opacity: card.glow
+            sourceComponent: Item {
+                Act {
+                    property bool up: false
+                    Component.onCompleted: up = true
+                    primary: true
+                    circle: true
+                    implicitHeight: 44
+                    implicitWidth: height
+                    glyph: "play"
+                    hint: "Play " + card.title
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.s3
+                    y: parent.height - height - Theme.s3 + (card.hot && up || !win.moving ? 0 : Theme.s4)
+                    onClicked: card.play()
+                    Behavior on y { enabled: win.moving; NumberAnimation { duration: win.moving ? Theme.transitionMs : 0; easing.type: Easing.OutCubic } }
+                }
+            }
         }
     }
     Column {
@@ -150,14 +161,16 @@ FocusScope {
         Ink { width: parent.width; text: card.subtitle; color: Theme.muted }
         Ink { width: parent.width; visible: !!text; text: card.detail; color: Theme.muted; numeric: true; font.pixelSize: Theme.smallPx }
     }
-    Rectangle {
-        visible: card.hasTools && card.hot
+    Loader {
         x: Theme.s2
         y: coverBox.y + Theme.s2
-        width: tools.implicitWidth
-        height: Theme.control
-        color: Theme.overlay
-        radius: Theme.rButton
-        Row { id: tools }
+        active: !!card.tools && card.hot
+        sourceComponent: Rectangle {
+            width: tools.implicitWidth
+            height: Theme.control
+            color: Theme.overlay
+            radius: Theme.rButton
+            Loader { id: tools; sourceComponent: card.tools }
+        }
     }
 }

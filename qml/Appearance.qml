@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 import QtQuick.Layouts
 
 // Settings: seven sections. The ones about looks sit under a panorama of the scene.
@@ -66,12 +65,10 @@ Item {
                     width: parent.width
                     height: Math.round(Math.max(172, Math.min(380, win.height * 0.31)))
                     opacity: arrive.of(1)
-                    layer.enabled: true
-                    layer.effect: MultiEffect { maskEnabled: true; maskSource: panoramaCut; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
-                    Rectangle { id: panoramaCut; anchors.fill: parent; radius: Theme.rPanel; visible: false; layer.enabled: true }
-                    Field { id: scene; anchors.fill: parent; kind: win.sceneKind; animated: prefs.animateBackground && win.moving }
+                    Field { id: scene; anchors.fill: parent; corner: Theme.rPanel; kind: win.sceneKind; animated: prefs.animateBackground && win.moving }
                     Rectangle {
                         anchors.fill: parent
+                        radius: Theme.rPanel
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
                             GradientStop { position: 0; color: Qt.alpha(Theme.base, 0.86) }
@@ -250,15 +247,7 @@ Item {
                     Keys.onSpacePressed: choose()
                     Keys.onReturnPressed: choose()
                     FrameAnimation { running: over.hovered && win.moving; onTriggered: thumb.drift += Math.min(frameTime, 0.05) * 1.6 }
-                    Item {
-                        id: frame
-                        width: parent.width
-                        height: Math.round(width * 0.62)
-                        layer.enabled: true
-                        layer.effect: MultiEffect { maskEnabled: true; maskSource: cutout; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
-                        Rectangle { id: cutout; anchors.fill: parent; radius: Theme.rButton; visible: false; layer.enabled: true }
-                        Field { anchors.fill: parent; kind: thumb.index; animated: false; phase: thumb.drift; pitch: Math.max(3, Math.round(3 * dpr)) }
-                    }
+                    Field { id: frame; width: parent.width; height: Math.round(width * 0.62); corner: Theme.rButton; kind: thumb.index; animated: false; phase: thumb.drift; pitch: Math.max(3, Math.round(3 * dpr)) }
                     Rectangle {
                         anchors.fill: frame
                         anchors.margins: -Theme.s1

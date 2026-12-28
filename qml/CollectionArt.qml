@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 
 Item {
     id: collection
@@ -11,13 +10,7 @@ Item {
     property real rounding: width > 88 ? Theme.rCard : Theme.rSmall
     readonly property var covers: (songs || []).filter(s => !!s.cover).slice(0, 4).map(s => s.cover)
     layer.enabled: true
-    layer.effect: MultiEffect {
-        maskEnabled: true
-        maskSource: clipper
-        maskThresholdMin: 0.5
-        maskSpreadAtMin: 1
-    }
-    Rectangle { id: clipper; anchors.fill: parent; visible: false; layer.enabled: true; radius: collection.rounding }
+    layer.effect: Round { corner: collection.rounding }
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
@@ -40,7 +33,7 @@ Item {
     Image {
         anchors.fill: parent
         visible: collection.cover !== "" && collection.scene < 0
-        source: visible ? collection.cover : ""
+        source: visible ? Theme.picture(collection.cover) : ""
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
@@ -67,7 +60,7 @@ Item {
                     id: tile
                     anchors.fill: parent
                     visible: parent.full
-                    source: collection.covers[parent.index % collection.covers.length] || ""
+                    source: Theme.picture(collection.covers[parent.index % collection.covers.length])
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))

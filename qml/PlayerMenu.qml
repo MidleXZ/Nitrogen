@@ -7,7 +7,7 @@ Pop {
     width: 332
     readonly property var sleep: win.playback.sleep || null
     readonly property var section: win.playback.section || null
-    readonly property real at: win.playback.position || 0
+    readonly property real at: win.position
     contentItem: Column {
         spacing: 2
         Pop.Head {
