@@ -51,6 +51,21 @@ Pair {
             Toggle { checked: prefs.floatLyrics; hint: "Floating lyrics"; onToggled: prefs.floatLyrics = !prefs.floatLyrics }
         }
         Setting {
+            title: "Mini player"
+            hint: "What it shows beside the controls."
+            Segments { cell: 76; options: ["Cover", "Record", "Cassette", "Lyrics"]; current: prefs.miniStyle; onPicked: index => prefs.miniStyle = index }
+        }
+        Setting {
+            title: "Phone remote"
+            hint: "Scan a code and control Nitrogen from your phone."
+            Act { text: win.remote?.url ? "Show code…" : "Turn on…"; glyph: "smartphone"; outlined: true; pill: true; onClicked: remoteSheet.get().start() }
+        }
+        Setting {
+            title: "Listen together"
+            hint: "Another computer on your Wi-Fi plays along."
+            Act { text: "Open…"; glyph: "users"; outlined: true; pill: true; onClicked: roomSheet.get().open() }
+        }
+        Setting {
             title: "Discord status"
             hint: "Shows your friends the song you play. Needs an application ID, which you create for free at discord.com/developers."
             Toggle { checked: prefs.discordOn; hint: "Discord status"; onToggled: prefs.discordOn = !prefs.discordOn }

@@ -10,6 +10,7 @@ ShaderEffect {
     property real light: 0.9
     property real tall: 0
     property real blend: 1
+    property int formMs: Theme.pageMs * 2
     readonly property real dpr: Screen.devicePixelRatio
     property real pitch: win.pitch
     property real phase: visible && win.moving && prefs.animateBackground ? win.clock : 12
@@ -46,7 +47,7 @@ ShaderEffect {
         property: "blend"
         from: 0
         to: 1
-        duration: Theme.pageMs * 2
+        duration: echo.formMs
         easing.type: Easing.InOutSine
         onFinished: past.source = current.source
     }

@@ -33,9 +33,15 @@ void main() {
         vec2 v=(p-.5)*vec2(2.6,-2.6);
         v.y+=.07;
         v.y-=.52*sqrt(abs(v.x));
-        float heart=1.-smoothstep(.69,.74,length(v));
-        c=mix(blue.rgb,mint.rgb,.18+.75*p.x);
-        a=(.15+.85*heart)*(1.-smoothstep(.19+.20*heart,.25+.2*heart,d));
+        // Two beats, then a wave of light that runs out through the dots. Phase 0 is the resting heart.
+        float r=length(v),beat=exp(-pow((phase-.10)/.045,2.))+.6*exp(-pow((phase-.27)/.05,2.));
+        beat*=smoothstep(0.,.04,phase);
+        float heart=1.-smoothstep(.69,.74,r/(1.+.13*beat));
+        float run=clamp((phase-.10)/.62,0.,1.);
+        float wave=exp(-pow((r-.70-1.25*run)/.13,2.))*smoothstep(0.,.1,run)*(1.-run);
+        float lit=max(heart,wave*.8);
+        c=mix(blue.rgb,mint.rgb,clamp(.18+.75*p.x+.5*wave,0.,1.));
+        a=(.15+.85*lit)*(1.-smoothstep(.19+.20*lit,.25+.2*lit,d));
     } else if(mode==4){
         // A record drawn in dots, for tracks without a cover.
         vec2 v=(p-.5)*2.;

@@ -34,6 +34,7 @@ Item {
             opacity: arrive.of(0)
             Act { Layout.leftMargin: -Theme.s2; glyph: "arrow-left"; hint: "Back"; onClicked: win.back() }
             Ink { Layout.fillWidth: true; text: "Nitrogen Recap"; font.bold: true; font.pixelSize: Theme.titlePx; Layout.preferredHeight: Theme.titleLine }
+            Act { visible: page.ready && !page.blank; text: "Share"; glyph: "share-2"; pill: true; outlined: true; onClicked: shareSheet.get().recap(page.tally, page.spans[page.span]) }
             Segments { cell: 98; options: page.spans; current: page.span; onPicked: index => page.span = index }
         }
         Item {
@@ -137,6 +138,35 @@ Item {
                                     }
                                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                                     TapHandler { onTapped: win.artistPage(star.modelData.name, star.modelData.name) }
+                                }
+                            }
+                        }
+                    }
+                    Column {
+                        width: parent.width
+                        spacing: Theme.s4
+                        opacity: arrive.of(3)
+                        SectionTitle { text: "Badges" }
+                        Grid {
+                            id: shelf
+                            width: parent.width
+                            columns: width >= 1000 ? 6 : 4
+                            columnSpacing: Theme.s4
+                            rowSpacing: Theme.s6
+                            Repeater {
+                                model: page.tally?.badges || []
+                                Column {
+                                    id: badge
+                                    required property var modelData
+                                    readonly property bool earned: modelData.have >= modelData.want
+                                    width: (shelf.width + shelf.columnSpacing) / shelf.columns - shelf.columnSpacing
+                                    spacing: 2
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: modelData.name + ", " + modelData.what + (earned ? ", earned" : ", " + modelData.have + " of " + modelData.want)
+                                    DotGlyph { width: 96; height: 96; x: -Theme.s2; glyph: badge.modelData.glyph; opacity: badge.earned ? 1 : 0.28 }
+                                    Ink { width: parent.width; text: badge.modelData.name; font.bold: true; color: badge.earned ? Theme.ink : Theme.muted }
+                                    Ink { width: parent.width; text: badge.modelData.what; color: Theme.muted; font.pixelSize: Theme.smallPx; wrapMode: Text.Wrap; elide: Text.ElideNone }
+                                    Ink { visible: !badge.earned; text: badge.modelData.have.toLocaleString(Qt.locale("en_US"), "f", 0) + " of " + badge.modelData.want.toLocaleString(Qt.locale("en_US"), "f", 0); numeric: true; color: Theme.mint; font.pixelSize: Theme.smallPx }
                                 }
                             }
                         }

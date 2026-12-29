@@ -13,6 +13,7 @@ Rectangle {
     color: Theme.raised
     radius: height / 2
     Rectangle {
+        visible: group.current >= 0
         x: Theme.s1 + group.current * group.cell
         y: Theme.s1
         width: group.cell

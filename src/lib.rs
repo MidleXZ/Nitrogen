@@ -7,7 +7,7 @@ use glyph_framework::{
 };
 use serde_json::{json, Value};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     path::PathBuf,
     sync::{
         atomic::{AtomicUsize, Ordering::Relaxed},
@@ -21,12 +21,20 @@ mod deck;
 mod discord;
 mod library;
 mod plays;
+mod remote;
+#[cfg(test)]
+mod sound_tests;
+mod sources;
+mod together;
 mod transfer;
 mod wifi;
 use controls::{Controls, Press};
 use deck::Deck;
 use discord::Discord;
 use library::*;
+use remote::Remote;
+use rodio::Tune;
+use together::{Beat, Do, News, Together};
 
 #[cxx::bridge]
 mod ffi {
@@ -73,14 +81,16 @@ fn start(path: &str) -> Box<Core> {
     core.worker = Some(thread::spawn(move || {
         let session_file = file.with_file_name("session.json");
         let mut db = Store::open(file, tx.clone());
-        let player = match Player::builder()
-            .online()
-            .youtube()
-            .lyrics()
-            .covers()
-            .app_name("Nitrogen/0.1")
-            .build()
-        {
+        let built = sources::own().and_then(|sdk| {
+            Player::builder()
+                .framework(sdk)
+                .online()
+                .lyrics()
+                .covers()
+                .app_name("Nitrogen/0.1")
+                .build()
+        });
+        let player = match built {
             Ok(p) => p,
             Err(e) => {
                 db.error(format!("Could not start playback. {e}"));
@@ -97,6 +107,15 @@ fn start(path: &str) -> Box<Core> {
         }));
         let mut deck = Deck::new(1.0);
         let (mut spread, mut endless) = (true, false);
+        let (mut keep, mut tuned) = (true, String::new());
+        // The sound the listener chose for everything, the one this song has of its own, and what plays now.
+        let (mut usual, mut own, mut sounds) = (Tune::PLAIN, None::<Tuned>, Tune::PLAIN);
+        let mut remote = None::<Remote>;
+        let mut together = None::<Together>;
+        // Presses on a phone, which wait their turn between the ones from here.
+        let mut waiting = VecDeque::<(String, String)>::new();
+        let mut on_now = None::<Song>;
+        let mut offset = 0;
         let mut extended = String::new();
         let mut controls = None::<Controls>;
         let mut discord = None::<(String, Discord)>;
@@ -120,7 +139,14 @@ fn start(path: &str) -> Box<Core> {
         let mut picked = None;
         let mut skipped = vec![];
         loop {
-            match rx.recv_timeout(Duration::from_millis(33)) {
+            let next = match waiting.pop_front() {
+                Some(press) => Ok(press),
+                None => rx.recv_timeout(Duration::from_millis(33)),
+            };
+            match next {
+                Ok((action, _)) if together.as_ref().is_some_and(|t| t.guest) && LEADS.contains(&action.as_str()) => {
+                    db.error("The other computer chooses the music. Leave Listen together to choose it here.")
+                }
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
                 Err(_) => (),
                 Ok((action, raw)) => {
@@ -148,9 +174,10 @@ fn start(path: &str) -> Box<Core> {
                             let on = |k: &str| v[k] == true;
                             (spread, endless, deck.soft) =
                                 (on("spread"), on("endless"), on("soft"));
-                            player.set_crossfade(Duration::from_secs_f64(
-                                v["crossfade"].as_f64().unwrap_or(0.).clamp(0., 20.),
-                            ));
+                            let fade = v["crossfade"].as_f64().unwrap_or(0.).clamp(0., 20.);
+                            // Two songs need this long to find one beat.
+                            let least = if on("dj") { 14. } else { 0. };
+                            player.set_crossfade(Duration::from_secs_f64(fade.max(least)));
                             let mut gains = [0f32; 10];
                             for (g, want) in gains
                                 .iter_mut()
@@ -159,6 +186,14 @@ fn start(path: &str) -> Box<Core> {
                                 *g = want.as_f64().unwrap_or(0.) as f32
                             }
                             eq::set(on("eq"), gains);
+                            keep = on("keep");
+                            let tune = serde_json::from_value::<Tuned>(v["tune"].clone());
+                            usual = tune.map_or(Tune::PLAIN, |t| t.over(Tune::PLAIN));
+                            usual.even = on("even");
+                            usual.karaoke = on("karaoke");
+                            usual.dj = on("dj");
+                            own = serde_json::from_value(v["own"].clone()).ok();
+                            offset = v["offset"].as_i64().unwrap_or(0);
                             let id = v["discord"].as_str().filter(|id| {
                                 (15..=21).contains(&id.len())
                                     && id.bytes().all(|b| b.is_ascii_digit())
@@ -168,6 +203,31 @@ fn start(path: &str) -> Box<Core> {
                                     (id.to_owned(), Discord::new(id.to_owned(), tx.clone()))
                                 })
                             }
+                        }
+                        "remote" => {
+                            // The old one has to give its door free first.
+                            remote = None;
+                            let shown = match v["net"].is_object().then(|| Remote::open(&(&v["net"]).into())) {
+                                None => Value::Null,
+                                Some(Err(why)) => json!({"error": why}),
+                                Some(Ok(open)) => {
+                                    let shown = json!({"url": open.url, "rows": open.code()});
+                                    remote = Some(open);
+                                    last_sent.remove("phone");
+                                    shown
+                                }
+                            };
+                            let _ = tx.send(("remote".into(), shown));
+                        }
+                        "together" => {
+                            together = None;
+                            if v["net"].is_object() {
+                                let code = v["code"].as_str().map(str::to_owned);
+                                together = Some(Together::start((&v["net"]).into(), code))
+                            }
+                            let busy = json!({"role": if v["code"].is_string() {"guest"} else {"host"}, "busy": true});
+                            let shown = if together.is_some() { busy } else { Value::Null };
+                            let _ = tx.send(("together".into(), shown));
                         }
                         "sleep" => deck.set_sleep(&v, &history),
                         "section" => deck.set_section(&v, &history),
@@ -271,7 +331,17 @@ fn start(path: &str) -> Box<Core> {
             if controls.is_none() && window.load(Relaxed) != 0 {
                 controls = Some(Controls::new(window.load(Relaxed)))
             }
+            for (action, value) in remote.iter().flat_map(|r| r.presses.try_iter()) {
+                match (action.as_str(), &on_now) {
+                    ("like", Some(song)) => waiting.push_back((action, json!(song).to_string())),
+                    ("like", None) => {}
+                    _ => waiting.push_back((action, value.to_string())),
+                }
+            }
             for press in controls.iter().flat_map(|c| c.presses.try_iter()) {
+                if together.as_ref().is_some_and(|t| t.guest) {
+                    continue;
+                }
                 let at = s.position.as_secs_f64();
                 let seek = |to: f64| player.seek(Duration::from_secs_f64(to.max(0.)));
                 match press {
@@ -360,6 +430,109 @@ fn start(path: &str) -> Box<Core> {
                     db.played(song.clone());
                 }
             }
+            if let Some(song) = now.as_ref().filter(|song| song.id != tuned) {
+                // Here and not in the interface, so the next song starts at its own speed at once.
+                if !keep && !tuned.is_empty() {
+                    usual = Tune {
+                        even: usual.even,
+                        karaoke: usual.karaoke,
+                        dj: usual.dj,
+                        ..Tune::PLAIN
+                    };
+                    let _ = tx.send(("untune".into(), Value::Null));
+                }
+                tuned = song.id.clone();
+                own = db.tune(&song.id);
+                let _ = tx.send(("tune".into(), json!(own)));
+            }
+            let mut tune = own.map_or(usual, |own| own.over(usual));
+            let mut over = None;
+            if let Some(t) = &mut together {
+                for news in t.news.try_iter() {
+                    match news {
+                        News::Say(shown) => {
+                            let _ = tx.send(("together".into(), shown));
+                        }
+                        News::Beat(beat, at) => {
+                            let next = beat.next.as_ref().map(|s| &s.id);
+                            let old = t.follow.beat.as_ref().and_then(|b| b.0.next.as_ref());
+                            if next != old.map(|s| &s.id) {
+                                if let Some(next) = &beat.next {
+                                    player.prepare(next.hit())
+                                }
+                            }
+                            t.follow.beat = Some((*beat, at))
+                        }
+                        News::Over(why) => over = Some(why),
+                    }
+                }
+                let position = s.position.as_secs_f64();
+                if t.guest {
+                    let id = now.as_ref().map(|n| n.id.as_str());
+                    match t
+                        .follow
+                        .step(std::time::Instant::now(), id, s.status, position)
+                    {
+                        Do::Nothing => {}
+                        Do::Play => {
+                            if let Some(song) =
+                                t.follow.beat.as_ref().and_then(|b| b.0.song.as_ref())
+                            {
+                                deck.wake();
+                                picked = Some(song.id.clone());
+                                player.play_queue([song.hit()])
+                            }
+                        }
+                        Do::Pause => player.pause(),
+                        Do::Resume => player.resume(),
+                        Do::Seek(to) => player.seek(Duration::from_secs_f64(to.max(0.))),
+                    }
+                    if let Some((beat, _)) = &t.follow.beat {
+                        tune.speed = (beat.speed * t.follow.pace) as f32;
+                        tune.semitones = beat.semitones as f32
+                    }
+                } else {
+                    let ahead = |song: Option<Song>| {
+                        song.map(|mut song| {
+                            // The recording that plays here is the first choice there.
+                            if let Some(from) = &s.source {
+                                song.sources.sort_by_key(|(p, id)| {
+                                    (p, id) != (&from.provider, &from.track_id)
+                                })
+                            }
+                            song.travel();
+                            song
+                        })
+                    };
+                    let next = s.index.and_then(|i| s.queue.get(i + 1)).and_then(track);
+                    t.tell(Beat {
+                        song: ahead(now.clone()),
+                        next: ahead(next),
+                        position,
+                        playing: s.status == Status::Playing && !deck.stopping(),
+                        speed: f64::from(tune.speed) * deck.pace(),
+                        semitones: f64::from(tune.semitones),
+                        ..Default::default()
+                    })
+                }
+            }
+            if let Some(why) = over {
+                together = None;
+                let shown = if why.is_empty() {
+                    Value::Null
+                } else {
+                    json!({"error": why})
+                };
+                let _ = tx.send(("together".into(), shown));
+            }
+            if !together.as_ref().is_some_and(|t| t.guest) {
+                tune.speed *= deck.pace() as f32
+            }
+            deck.speed = f64::from(tune.speed);
+            if tune != sounds {
+                rodio::tune(tune);
+                sounds = tune
+            }
             if s.status == Status::Playing {
                 skipped.clear()
             }
@@ -381,13 +554,18 @@ fn start(path: &str) -> Box<Core> {
             let playing = s.status == Status::Playing && !deck.stopping();
             let position = s.position.as_secs_f64();
             if db.plays.follow(now.as_ref(), playing, position) {
-                db.publish()
+                db.publish();
+                if let Some(name) = db.plays.earned(offset) {
+                    let _ = tx.send(("badge".into(), json!(name)));
+                }
             }
             if let Some(c) = &mut controls {
                 c.follow(now.as_ref(), playing, position)
             }
             if let Some((_, d)) = &mut discord {
-                d.follow(now.as_ref(), playing, position)
+                // YouTube's own player keeps its speed.
+                let speed = if s.embed.is_some() { 1. } else { deck.speed };
+                d.follow(now.as_ref(), playing, position, speed)
             }
             if endless
                 && playing
@@ -418,7 +596,7 @@ fn start(path: &str) -> Box<Core> {
             }
             // Only what changed is sent. Every update makes the interface work out again what depends on it.
             // The position and the spectrum move all the time, so they travel apart from the rest.
-            let state = json!({"error":s.error.as_ref().map(|e|e.to_string()),"status":if deck.stopping(){"Paused".into()}else{format!("{:?}",s.status)},"duration":s.duration.unwrap_or_default().as_secs_f64(),"volume":deck.volume,"sleep":deck.sleep_state(),"section":deck.section.as_ref().map(|s|json!({"from":s.from,"to":s.to})),"repeat":format!("{:?}",s.repeat),"embed":s.embed.is_some(),"index":s.index,"line":line});
+            let state = json!({"error":s.error.as_ref().map(|e|e.to_string()),"status":if deck.stopping(){"Paused".into()}else{format!("{:?}",s.status)},"duration":s.duration.unwrap_or_default().as_secs_f64(),"volume":deck.volume,"sleep":deck.sleep_state(),"section":deck.section.as_ref().map(|s|json!({"from":s.from,"to":s.to,"pace":s.pace})),"repeat":format!("{:?}",s.repeat),"embed":s.embed.is_some(),"index":s.index,"line":line});
             for (key, value) in [
                 ("now", json!(now)),
                 ("position", json!(position)),
@@ -430,11 +608,42 @@ fn start(path: &str) -> Box<Core> {
                     last_sent.insert(key, value);
                 }
             }
+            if let Some(r) = &remote {
+                // The queue is long and rarely changes, so a phone only gets the part around this song.
+                let first = s.index.unwrap_or(0).saturating_sub(2);
+                let queue = s.queue.iter().enumerate().skip(first).take(40);
+                let queue = queue.filter_map(|(i, q)| {
+                    Some(json!({"at": i, "title": track(q)?.title, "artist": q.artist()}))
+                });
+                let song = now.as_ref();
+                let shown = json!({
+                    "title": song.map(|s| &s.title), "artist": song.map(|s| &s.artist), "cover": song.map(|s| &s.cover),
+                    "liked": song.is_some_and(|s| db.liked(&s.id)), "playing": playing, "status": format!("{:?}", s.status),
+                    "position": position, "duration": s.duration.unwrap_or_default().as_secs_f64(), "speed": deck.speed,
+                    "volume": deck.volume, "repeat": format!("{:?}", s.repeat), "index": s.index,
+                    "queue": queue.collect::<Vec<_>>(),
+                });
+                r.show(shown)
+            }
+            on_now = now;
         }
         db.plays.finish();
     }));
     core
 }
+/// What a guest of Listen together leaves to the other computer.
+const LEADS: [&str; 10] = [
+    "play",
+    "queue",
+    "at",
+    "next",
+    "previous",
+    "toggle",
+    "seek",
+    "restoreQueue",
+    "clearQueue",
+    "section",
+];
 fn track(q: &QueueItem) -> Option<Song> {
     if let QueueItem::Track(h) = q {
         Some(Song::from(h))

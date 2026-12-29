@@ -70,6 +70,7 @@ Item {
         }
         probeStep++
     }
+    function heart() { return find(win.screenItem, i => i.mode === 2 && i.phase !== undefined && i.visible) }
     function find(item, test) {
         if (!item) return null
         if (test(item)) return item
@@ -375,6 +376,67 @@ Item {
             [() => { win.send("section", {}); win.send("toggle") }, () => win.playback.status === "Paused", "", 5],
             [() => win.send("toggle"), () => win.playback.status === "Playing", "", 6]
         ],
+        // The song has to move at the chosen speed, and the next one at its own.
+        Tune: [
+            [() => { prefs.linked = prefs.keepTune = true; prefs.rate = 1; win.send("volume", 0.03); win.send("queue", win.library.likes.slice(0, 4)) }, () => win.playback.status === "Playing" && win.position > 1, "", 45],
+            [() => { prefs.rate = 0.8; find(transport, i => i.glyph === "gauge").clicked() }, () => tuneMenu.opened && Math.abs(win.look.pitch + 3.9) < 0.05, "tune-slow", 3],
+            [() => find(tuneMenu.item.contentItem, i => i.hint === "Raise speed").clicked(), () => Math.abs(prefs.rate - 0.85) < 0.001, "", 2],
+            [() => find(tuneMenu.item.contentItem, i => i.hint === "Reset pitch").clicked(), () => prefs.rate === 1, "", 2],
+            [() => { prefs.linked = false; prefs.pitch = 2; prefs.reverb = 0.6; prefs.rate = 2; review.probe = [win.position, Date.now()] }, () => { const speed = (win.position - review.probe[0]) / (Date.now() - review.probe[1]) * 1000; backend.report("speed " + speed.toFixed(2)); return Math.abs(speed - 2) < 0.15 }, "tune-fast", 9],
+            [() => { tuneMenu.close(); prefs.keepTune = false; win.send("next") }, () => prefs.rate === 1 && !prefs.reverb && win.look.pitch === 0 && win.playback.status === "Playing", "tune-back", 45]
+        ],
+        // A song keeps its own sound, practice gets faster and files of this computer play like any other song.
+        OwnFiles: [
+            [() => { win.transferDialog.get().open(); win.transferDialog.item.add(["file:///" + args("music")[0].replace(/\\/g, "/")]) }, () => win.transfer?.done?.[0]?.count === 5 && win.transferDialog.item.finished, "own-done", 12],
+            [() => { review.probe = win.library.lists.findIndex(l => l.name === "My files"); win.transferDialog.close(); win.openPlaylist(review.probe) }, () => win.screenItem.items.length === 5, "own-list", 6],
+            [() => { prefs.keepTune = true; prefs.rate = 1; win.send("volume", 0.02); win.send("queue", win.playlist.songs) }, () => win.playback.status === "Playing" && win.position > 1 && win.now.title === win.playlist.songs[0].title, "own-play", 10],
+            [() => { win.rememberTune(true); win.shape({ rate: 1.5 }) }, () => win.look.rate === 1.5 && prefs.rate === 1, "", 5],
+            [() => win.send("next"), () => win.look.rate === 1 && !win.ownTune, "", 6],
+            [() => win.send("previous"), () => win.look.rate === 1.5 && !!win.ownTune, "", 8],
+            [() => { win.rememberTune(false); win.send("section", { from: 5, to: 6, practice: true }); win.send("seek", 5) }, () => win.playback.section?.pace > 0.6 && win.playback.section.pace < 1, "", 18],
+            [() => { win.send("section"); prefs.even = prefs.dj = true; win.sing(); review.probe = win.now.id; win.send("seek", 48) }, () => win.now.id !== review.probe && win.playback.status === "Playing", "", 40],
+            [() => { win.sing(); prefs.even = prefs.dj = false }, () => !win.karaoke && win.playback.status === "Playing", "", 3]
+        ],
+        Extras: [
+            [() => { mock(52.2); prefs.linked = true; prefs.looks = "[]"; prefs.rate = 1; prefs.pitch = prefs.reverb = 0; prefs.vinyl = false; win.go("Home"); find(transport, i => i.glyph === "gauge").clicked() }, () => tuneMenu.item.chosen.name === "Normal", "tune-normal", 3],
+            [() => tuneMenu.item.use(tuneMenu.item.looks[1]), () => win.look.reverb === 0.55 && prefs.linked && tuneMenu.item.chosen?.name === "Slowed + reverb" && win.shaped, "tune-slowed", 3],
+            [() => { win.shape({ rate: 0.7, vinyl: true }); tuneMenu.item.naming = true }, () => !tuneMenu.item.chosen, "tune-name", 3],
+            [() => { tuneMenu.item.keep("Rainy"); win.rememberTune(true) }, () => tuneMenu.item.chosen?.name === "Rainy" && !!win.ownTune, "tune-own", 3],
+            [() => { win.rememberTune(false); tuneMenu.item.use(tuneMenu.item.looks[0]); prefs.looks = "[]"; tuneMenu.close() }, () => !win.shaped, "", 3],
+            [() => win.sing(), () => win.karaoke && win.page === "Now", "karaoke", 6],
+            [() => { win.sing(); mock(52, { section: { from: 95, to: 160, pace: 0.65 } }); playerMenu.get().under(transport) }, () => playerMenu.opened, "practice", 3],
+            [() => { playerMenu.close(); shareSheet.get().lyric(5) }, () => shareSheet.item.verse[shareSheet.item.line].includes("raise the bar"), "share-lyric", 8],
+            [() => { review.probe = null; shareSheet.item.take(shot => review.probe = shot.saveToFile("captures/card-lyric-" + size + ".png") && shot.image) }, () => !!review.probe, "", 5],
+            [() => { shareSheet.close(); win.held = false; win.go("Recap"); Qt.callLater(() => win.screenItem.span = 2) }, () => win.recap?.badges?.length === 12, "recap-share", 6],
+            [() => { const v = win.screenItem.view; v.contentY = v.contentHeight - v.height - 260 }, null, "badges", 5],
+            [() => shareSheet.get().recap(win.recap, "All time"), () => shareSheet.opened, "share-recap", 8],
+            [() => { review.probe = null; shareSheet.item.take(shot => review.probe = shot.saveToFile("captures/card-recap-" + size + ".png")) }, () => review.probe === true, "", 5]
+        ],
+        ArtScene: [
+            [() => { mock(); prefs.sceneMode = 3; win.go("Home") }, () => win.artScene, "art-home", 24],
+            [() => win.go("Library"), null, "art-library", 5],
+            [() => { win.go("Now"); win.screenItem.tab = 0 }, null, "art-now", 6],
+            [() => settings(1), null, "art-settings", 22],
+            [() => settings(5), null, "set-desktop", 5],
+            [() => settings(4), null, "set-sound", 5],
+            [() => { prefs.sceneMode = 0; win.transferDialog.get().open() }, null, "transfer-files", 5]
+        ],
+        Minis: [].concat(...[1, 2, 3].map(s => [].concat(...[[460, 112], [360, 112], [380, 460]].map((b, i) => [
+            [() => { mock(52); prefs.miniStyle = s; win.miniOpen = true }, null, "", 3],
+            [() => { mini.width = b[0]; mini.height = b[1] }, null, "", 2],
+            [() => backend.grab(mini, "mini-" + s + "-" + i), null, "", 2]
+        ])))).concat([[() => { prefs.miniStyle = 0; win.miniOpen = false }, () => !win.miniOpen, "", 3]]),
+        // The page a phone would open, asked for from here.
+        Phone: [
+            [() => { win.send("volume", 0.4); remoteSheet.get().start() }, () => win.remote?.rows.length > 20, "remote", 5],
+            [() => backend.report("QR " + win.remote.url), null, "", 1],
+            [() => { const r = new XMLHttpRequest(); r.onreadystatechange = () => { if (r.readyState === 4) review.probe = r.responseText }; r.open("GET", win.remote.url + "state"); r.send() }, () => JSON.parse(review.probe).volume !== undefined, "", 3],
+            [() => { const r = new XMLHttpRequest(); r.open("POST", win.remote.url + "do"); r.send('{"action":"volume","value":0.25}') }, () => Math.abs(win.playback.volume - 0.25) < 0.01, "", 4],
+            [() => { win.send("remote"); remoteSheet.close(); roomSheet.get().open() }, () => win.remote === null && roomSheet.opened, "together", 4],
+            [() => { review.probe = win.library.likes[0]; win.send("together", { net: desktop.network() }) }, () => win.together?.code?.length === 8, "together-code", 5],
+            [() => win.send("together"), () => win.together === null, "", 4],
+            [() => { roomSheet.item.code = "ABCD2345"; roomSheet.item.join() }, () => !!win.together?.error, "together-error", 45]
+        ],
         Styles: [0, 1, 2, 3, 4].map(n => [() => { mock(); prefs.visual = n; win.go("Visual"); win.wake() }, null, "visual-" + n, 5]).concat([
             [() => { win.beat(1) }, null, "visual-beat", 1], [() => {}, () => win.quiet, "visual-quiet", 12], [() => win.go("Home"), () => !win.quiet, "", 3]]),
         Lists: [
@@ -391,6 +453,16 @@ Item {
             [() => win.screenItem.view.step(5, -2), () => win.playlist.songs[3].id === review.probe[0], "", 4],
             [() => { twins.get().look() }, () => win.duplicates !== null, "twins", 4],
             [() => { twins.close(); win.go("Library"); find(win.screenItem, i => i.needle !== undefined && i.clear !== undefined).text = "daft" }, null, "library-find", 4]
+        ],
+        // The heart of Liked Songs beats, and rests when motion is reduced.
+        Heart: [
+            [() => win.go("Home"), () => !!heart(), "", 4],
+            [() => { const v = win.screenItem.item.view; v.contentY = heart().mapToItem(v.contentItem, 0, 0).y - 200 }, () => { review.probe = heart().phase; return review.probe > 0 }, "", 3],
+            [() => {}, () => heart().phase !== review.probe, "heart-home", 1],
+            [() => win.go("Liked Songs"), () => { review.probe = heart()?.phase; return review.probe > 0 }, "heart-a", 5],
+            [() => {}, () => heart().phase !== review.probe, "heart-b", 1], [() => {}, null, "heart-c", 1], [() => {}, null, "heart-d", 1], [() => {}, null, "heart-e", 1],
+            [() => { prefs.reduce = true }, () => heart().phase === 0, "heart-rest", 3],
+            [() => { prefs.reduce = false }, () => heart().phase > 0, "", 3]
         ],
         Tabs: [
             [() => settings(2), null, "set-motion", 4],
@@ -424,7 +496,7 @@ Item {
         const [act, test, shot, ticks] = steps[tourStep]
         if (!tourActed) { act(); tourActed = true; waits = 0; return false }
         if (waits < ticks) return false
-        if (test) backend.report((test() ? "PASS " : "FAIL ") + scene + " " + tourStep + " " + shot + (["Sound", "Online", "Missing"].includes(scene) ? " " + win.queue.length + " " + win.playback.status + " " + win.position.toFixed(1) + " " + win.now?.title + " " + (win.playback.error || "") : ""))
+        if (test) backend.report((test() ? "PASS " : "FAIL ") + scene + " " + tourStep + " " + shot + (["Sound", "Online", "Missing", "Tune", "OwnFiles"].includes(scene) ? " " + win.queue.length + " " + win.playback.status + " " + win.position.toFixed(1) + " " + win.now?.title + " " + (win.playback.error || "") : ""))
         if (shot) win.shot(shot + "-" + size)
         tourActed = false
         waits = 0
@@ -662,6 +734,35 @@ Item {
                 win.shot("wifi-sent-" + review.size)
                 if (++review.probeStep < 4) return
                 backend.report("PASS sent twice to " + win.transfer.sent)
+            }
+            // Two copies of the app play one song. Each reports where it is, and the reports are compared.
+            if (p === "RoomHost" || p === "RoomGuest") {
+                const host = p === "RoomHost"
+                if (review.probeStep === 0) {
+                    if (host) { win.send("volume", 0.02); win.send("queue", win.library.likes.slice(0, 4)); win.send("together", { net: desktop.network() }) }
+                    else win.send("volume", 0)
+                } else if (review.probeStep === 1) {
+                    if (host) {
+                        if (!win.together?.code) return
+                        backend.report("CODE " + win.together.code)
+                    } else {
+                        const file = new XMLHttpRequest()
+                        file.open("GET", "file:../1/captures/report.txt", false)
+                        file.send()
+                        const code = file.responseText.match(/CODE (\w+)/)
+                        if (!code) return
+                        win.send("together", { code: code[1], net: desktop.network() })
+                    }
+                } else {
+                    if (review.waits % 3 === 0) backend.report("AT " + Date.now() + " " + win.position.toFixed(3) + " " + win.playback.status + " " + win.now?.title)
+                    if (review.probeStep === 60 && host) win.send("seek", 100)
+                    if (review.probeStep === 110 && host) win.send("next")
+                    if (review.probeStep === 160) win.shot(p)
+                    if (review.probeStep > 170 && !host && win.together === null) return
+                }
+                review.waits = 2 + review.probeStep % 3
+                if (++review.probeStep < (host ? 175 : 165)) return
+                backend.report("PASS " + p + " " + JSON.stringify(win.together))
             }
             if (p === "WifiReceive") {
                 const sheet = win.transferDialog.get(), step = review.probeStep

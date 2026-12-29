@@ -15,9 +15,22 @@ Column {
             stepSize: 1
             value: prefs.crossfade
             defaultValue: 0
-            display: value > 0 ? value + " s" : "Off"
+            // Smart DJ needs this long to line up two beats.
+            display: prefs.dj ? Math.max(14, value) + " s" : value > 0 ? value + " s" : "Off"
             onMoved: value => prefs.crossfade = Math.round(value)
             onResetRequested: prefs.crossfade = 0
+        }
+        Setting {
+            width: pair.cell
+            title: "Smart DJ"
+            hint: "Lines up the beats of two songs while one runs into the other. The crossfade then takes at least 14 seconds."
+            Toggle { checked: prefs.dj; hint: "Smart DJ"; onToggled: prefs.dj = !prefs.dj }
+        }
+        Setting {
+            width: pair.cell
+            title: "Even volume"
+            hint: "Raises quiet songs and lowers loud ones, so you can leave the volume alone."
+            Toggle { checked: prefs.even; hint: "Even volume"; onToggled: prefs.even = !prefs.even }
         }
         Setting {
             width: pair.cell
@@ -45,6 +58,6 @@ Column {
             }
         }
         Equalizer { width: parent.width }
-        Ink { width: parent.width; color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone; text: "Songs that only play in YouTube’s player keep their own sound. Crossfade, the equalizer and the spectrum don’t reach them." }
+        Ink { width: parent.width; color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone; text: "Songs that only play in YouTube’s player keep their own sound. Crossfade, the equalizer, even volume, karaoke, speed, pitch, reverb and the spectrum don’t reach them." }
     }
 }

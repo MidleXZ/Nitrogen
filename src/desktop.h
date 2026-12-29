@@ -188,16 +188,17 @@ public:
     Q_INVOKABLE QString path(const QUrl &file) const { return file.toLocalFile(); }
     // This computer's name and where to ask every computer on its networks. Review runs stay on this one.
     Q_INVOKABLE QVariantMap network() const {
-        QStringList reach;
-        if (review) reach << "127.0.0.1";
+        QStringList reach, own;
+        if (review) reach << "127.0.0.1", own << "127.0.0.1";
         else for (const auto &card : QNetworkInterface::allInterfaces()) {
             if (!card.flags().testFlags(QNetworkInterface::IsUp | QNetworkInterface::IsRunning | QNetworkInterface::CanBroadcast)) continue;
             for (const auto &entry : card.addressEntries())
-                if (!entry.broadcast().isNull()) reach << entry.broadcast().toString();
+                if (!entry.broadcast().isNull()) reach << entry.broadcast().toString(), own << entry.ip().toString();
         }
-        return {{"name", QSysInfo::machineHostName()}, {"reach", reach}};
+        return {{"name", QSysInfo::machineHostName()}, {"reach", reach}, {"own", own}};
     }
     Q_INVOKABLE void copy(const QString &text) const { QGuiApplication::clipboard()->setText(text); }
+    Q_INVOKABLE void copyPicture(const QImage &picture) const { if (!review) QGuiApplication::clipboard()->setImage(picture); }
     Q_INVOKABLE QString pasted() const { return QGuiApplication::clipboard()->text().left(200); }
     // A small square copy in the data folder, so a cover survives a moved or deleted file.
     // ponytail: replaced covers stay in the folder (about 60 KB each). Sweep them if listeners change covers often.

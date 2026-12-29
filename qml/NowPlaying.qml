@@ -45,6 +45,7 @@ Item {
         Act { visible: root.tab === 1 && win.queue.length > 0; text: "Manage queue"; glyph: "list-music"; pill: true; onClicked: win.go("Queue") }
         Act { glyph: "disc-3"; hint: prefs.record ? "Show the cover" : "Show the record"; chosen: prefs.record; onClicked: prefs.record = !prefs.record }
         Act { glyph: "audio-lines"; hint: "Visualizer"; onClicked: win.go("Visual") }
+        Act { glyph: "mic"; hint: win.karaoke ? "Stop karaoke" : "Karaoke: softer vocals, larger lyrics"; chosen: win.karaoke; onClicked: win.sing() }
         Segments { cell: 92; options: ["Lyrics", "Queue", "Bookmarks"]; current: root.tab; onPicked: index => root.tab = index }
         Act {
             glyph: "maximize-2"

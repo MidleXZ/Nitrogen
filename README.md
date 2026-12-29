@@ -4,16 +4,20 @@ Nitrogen is a Qt desktop music player for Windows, macOS and Linux. It uses Glyp
 
 - Search for music, choose a track and manage the playback queue.
 - Follow lyrics when available, word by word if you like, and watch the 32-band spectrum or one of five full-window visualizers.
+- Change the speed and pitch of the music, together like a record or each on its own, set the room from small to a big hall and add vinyl. Start from Slowed + reverb, Nightcore or Vinyl, save your own sounds and let a song remember its sound.
+- Let Smart DJ line up the beats of two songs, keep quiet and loud songs at one volume, turn vocals down for karaoke and practice a section that gets faster each time.
+- Add music files from your computer to your library and playlists.
+- Control Nitrogen from your phone, or play the same song on two computers at the same moment.
 - Crossfade up to 20 seconds, a ten-band equalizer, a sleep timer, a looped section and bookmarks for moments in a song.
 - Save selected songs to your library. Songs are grouped when their album identity is verified.
 - Copy your liked songs and playlists straight from the Liner and Glyph desktop apps.
 - Transfer playlists, albums and songs from Spotify, Apple Music, Deezer, SoundCloud, Liner and Glyph with a public link.
 - Copy your library to Nitrogen on another computer over Wi-Fi with a one-time code.
 - Drag songs to reorder the queue and playlists, select several at once, sort playlists into folders, pin favorites to Home and give a playlist its own cover. Smart playlists fill themselves.
-- Start a song radio, a daily mix or a mood mix, look around the artist map and read your Nitrogen Recap.
+- Start a song radio, a daily mix or a mood mix, look around the artist map and read your Nitrogen Recap. Earn badges for streaks and milestones, and turn the Recap or a lyric into a picture to post.
 - Control music from anywhere with the tray icon, global shortcuts, taskbar buttons and the media controls of your system.
 - Manage likes and playlists independently. Browse related recommendations, genres and hidden gems from a personalised Home with a hero pick, recently played tiles and horizontal shelves.
-- Choose from 15 live dither backgrounds, let the time of day or the weather choose, or make your own scene and share it as a short code. Reduced motion keeps them still.
+- Choose from 15 live dither backgrounds, let the time of day, the weather or the cover of the playing song choose, or make your own scene and share it as a short code. Reduced motion keeps them still.
 - Open Now Playing from the song title or cover for a large cover, large synced lyrics and a queue tab, tinted in blue and jade.
 - Press Ctrl+K or Ctrl+F for live search suggestions and recent searches; the results page shows a top result, then songs, artists and albums.
 - Liked Songs stays first under Playlists. Use the Liked filter to browse individual songs. Verified albums show how many tracks you saved. Open the album to find Show all songs and Play all beneath the artist.
@@ -21,18 +25,32 @@ Nitrogen is a Qt desktop music player for Windows, macOS and Linux. It uses Glyp
 - Right-click any song for play next, add to queue, playlist, like, Alb, artist and album actions. Starting one song fills the queue with more from its album, your likes, saved albums, recents and search results so Next and Shuffle keep going; the playing row shows Pause.
 - Open the Queue page to clear the queue with Undo, which restores the tracks, current position and playback state.
 - Pages sit directly over the animated background, with search in the title bar and a full-width player below it. Everything fits at 1000×700. Drag any window edge or corner to resize the frameless window.
-- Minimize Nitrogen to switch to the mini player, which stays on top of other windows. Click its cover to return. Drag its edges or corners to resize it; a taller shape shows a large cover. Nitrogen remembers the size. The button at the right of the player also opens it.
+- Minimize Nitrogen to switch to the mini player, which stays on top of other windows. Click its cover to return. Drag its edges or corners to resize it; a taller shape shows a large cover. Nitrogen remembers the size. In **Settings**, **Desktop** it can show a record, a cassette or the lyrics instead of the cover. The button at the right of the player also opens it.
 - When Nitrogen opens, it asks GitHub whether a newer version is out and offers to install it. Read what is new first, or choose not to be asked again. Settings, Playback turns this back on. On macOS the installer opens for you to finish.
 - Shortcuts: Space plays or pauses (or activates the focused control), Left/Right seeks 5 seconds, Shift+Left/Right changes track, Up/Down adjusts volume, Ctrl+K or Ctrl+F searches (arrows pick a suggestion, Enter opens it, Esc closes it), Esc goes back. Media keys work on Windows.
 - The last queue, track, paused position, volume and background are restored when you reopen the app.
 
 ## Sound and sleep
 
-The **⋯** button at the end of the player holds the sleep timer, the looped section, bookmarks, song radio, the visualizer and floating lyrics. Crossfade and the equalizer are in **Settings**, **Sound**.
+The **⋯** button at the end of the player holds the sleep timer, the looped section, bookmarks, song radio, karaoke, lyric pictures, the phone remote, Listen together, the visualizer and floating lyrics. Crossfade, Smart DJ, even volume and the equalizer are in **Settings**, **Sound**.
 
-Some songs are only available through YouTube's own player. Nitrogen plays it out of sight, so crossfade, the equalizer and the spectrum do not reach those songs.
+The dial button beside it opens the sound panel. Pick a ready sound, or set speed, pitch, reverb and vinyl yourself and choose **Save sound**. Drag a ruler, or select its reading to reset it. **Remember for this song** keeps the sound for that song and leaves the others alone.
+
+- **Karaoke** takes out what sits in the middle of the recording, which is usually the lead vocal. How well that works depends on the song, and mono recordings stay as they are.
+- **Smart DJ** needs a steady beat and about 14 seconds of crossfade. Tempos that are far apart are left alone.
+- **Practice** appears once a looped section has a start and an end. It begins at 60% speed and adds 5% each time.
+
+Some songs are only available through YouTube's own player. Nitrogen plays it out of sight, so crossfade, the equalizer, even volume, karaoke, speed, pitch, reverb and the spectrum do not reach those songs.
 
 Lyrics carry one time per line. In word-by-word mode the time of each word is an estimate from its length.
+
+## Phone remote and Listen together
+
+Both are off until you turn them on in the **⋯** menu, and need every device on the same Wi-Fi.
+
+- **Phone remote** shows a code. Scan it with the phone's camera to open a page that plays, skips, likes, seeks and changes the volume. The page can do nothing else. Turning the remote on again makes a new address, and closing Nitrogen turns it off. The connection is not encrypted, so use it on a network you trust.
+- **Listen together** shows a code on the computer that chooses the music. Type it in Nitrogen on the other one. Each computer streams the song itself, and only its name and position travel, encrypted with the code. Music files on one computer play on the other only if the song can also be found online.
+- If a device cannot connect, allow Nitrogen through the firewall (TCP port 47127 for the phone, TCP and UDP port 47128 for Listen together).
 
 ## Desktop
 
@@ -53,7 +71,8 @@ Lyrics carry one time per line. In word-by-word mode the time of each word is an
 - Searches, artist pages, covers and lyrics are asked for by song, artist or album name.
 - Weather scenes send the city you typed to [Open-Meteo](https://open-meteo.com). Nitrogen never asks for your location.
 - Discord status passes the song to the Discord app on this computer.
-- Nitrogen Recap counts plays in a file on this computer and sends it nowhere.
+- The phone remote and Listen together talk to devices on your own network, and only while they are on.
+- Nitrogen Recap and badges count plays in a file on this computer and sends it nowhere.
 
 ## Build and run
 
@@ -108,6 +127,8 @@ Open **Library** and choose **Transfer music**.
 - What you played, bookmarks, pins, hidden songs and pictures you chose as covers stay behind.
 - If the other computer is not found, allow Nitrogen through the firewall (TCP and UDP port 47126). Guest and public networks often keep devices apart.
 
+**From files on this computer:** choose **Files…** or **Folder…**. MP3, M4A, AAC, FLAC, OGG, WAV and MKA files go into the playlist My files with their titles and covers. Nitrogen plays them from where they are, so keep them there. Copying your library to another computer does not copy the files.
+
 **From Liner and Glyph:** if the app is on this computer, choose **Copy** beside its name. Liked songs join Liked Songs and playlists become playlists. Copy again at any time to add what is new. Nothing is removed or duplicated. Nitrogen reads the library files these apps keep, never their logins.
 
 - Liner lists the liked songs it has saved for offline use. Songs it has not saved yet are not copied.
@@ -128,6 +149,6 @@ Lists must be public. SoundCloud, Spotify and YouTube Music (which holds Liner's
 
 ## Your library
 
-Your library is stored as `library.json` in Qt’s per-user application data directory. The playback session is kept beside it as `session.json`. Both are written atomically. `plays.jsonl` lists what you played for Recap and smart playlists, and `covers` holds the pictures you chose for playlists.
+Your library is stored as `library.json` in Qt’s per-user application data directory. The playback session is kept beside it as `session.json`. Both are written atomically. `plays.jsonl` lists what you played for Recap and smart playlists, and `covers` holds the pictures you chose for playlists and the covers from your music files.
 
 **Settings**, **Library** saves a backup of likes, albums, playlists, folders and bookmarks to one file and restores it. Restoring keeps the library it replaces as `library-before-restore.json`.

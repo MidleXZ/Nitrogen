@@ -350,7 +350,7 @@ Item {
                             GradientStop { position: 0.72; color: Theme.clear }
                         }
                     }
-                    CollectionArt { id: heartPrint; likes: true; width: parent.height; height: width; rounding: 0 }
+                    CollectionArt { id: heartPrint; likes: true; beating: scroll.contentY + scroll.height > likedStrip.y && scroll.contentY < likedStrip.y + likedStrip.height; width: parent.height; height: width; rounding: 0 }
                     TapHandler { onTapped: win.go("Liked Songs") }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     Column {

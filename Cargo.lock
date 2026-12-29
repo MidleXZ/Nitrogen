@@ -1249,7 +1249,7 @@ dependencies = [
  "glyph-protocol",
  "raw-window-handle",
  "reqwest",
- "rodio",
+ "rodio 0.23.0",
  "rustfft",
  "serde_json",
  "sha2",
@@ -1283,7 +1283,7 @@ dependencies = [
  "r-dlp",
  "raw-window-handle",
  "reqwest",
- "rodio",
+ "rodio 0.23.0",
  "serde_json",
  "symphonia",
  "thiserror 2.0.24",
@@ -1914,14 +1914,18 @@ dependencies = [
  "dirs",
  "flate2",
  "glyph-framework",
+ "qrcodegen",
  "raw-window-handle",
  "reqwest",
  "ring",
+ "rodio 0.23.0",
  "rusty-leveldb",
  "serde",
  "serde_json",
  "souvlaki",
+ "symphonia",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -2407,6 +2411,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "qrcodegen"
+version = "1.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4339fc7a1021c9c1621d87f5e3505f2805c8c105420ba2f2a4df86814590c142"
+
+[[package]]
 name = "quinn"
 version = "0.11.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2658,8 +2668,14 @@ dependencies = [
 [[package]]
 name = "rodio"
 version = "0.23.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "36e3ee0a5ca418bac59a15d5506e498ab138359edbb67257a6b8a3b93d411f39"
+dependencies = [
+ "rodio 0.23.0 (git+https://github.com/RustAudio/rodio?tag=v0.23.0)",
+]
+
+[[package]]
+name = "rodio"
+version = "0.23.0"
+source = "git+https://github.com/RustAudio/rodio?tag=v0.23.0#c93a661fd667a755a251caf3c4060173d86b3e9b"
 dependencies = [
  "cpal",
  "dasp_sample",

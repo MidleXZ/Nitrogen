@@ -7,6 +7,9 @@ use std::{
 };
 
 const FADE: Duration = Duration::from_millis(260);
+/// Practice starts here and gains this much each round.
+const SLOW: f64 = 0.6;
+const GAIN: f64 = 0.05;
 const SLEEP_FADE: f64 = 12.0;
 
 struct Fade {
@@ -24,12 +27,16 @@ pub struct Section {
     pub song: String,
     pub from: f64,
     pub to: Option<f64>,
+    /// Practice: how fast this round goes. Each one is a little faster until the song has its own speed.
+    pub pace: Option<f64>,
     jumped: Instant,
 }
 /// The listener's volume and the gain of a running fade reach the player as one value.
 pub struct Deck {
     pub volume: f32,
     pub soft: bool,
+    /// How fast the song runs. Its position and length count in the time of the song.
+    pub speed: f64,
     gain: f32,
     sent: f32,
     fade: Option<Fade>,
@@ -43,6 +50,7 @@ impl Deck {
         Self {
             volume,
             soft: true,
+            speed: 1.0,
             gain: 1.0,
             sent: volume,
             fade: None,
@@ -115,12 +123,20 @@ impl Deck {
         }
     }
     pub fn set_section(&mut self, v: &Value, song: &str) {
-        self.section = v["from"].as_f64().map(|from| Section {
-            song: song.to_owned(),
-            from,
-            to: v["to"].as_f64().filter(|to| *to >= from + 1.0),
-            jumped: Instant::now(),
+        self.section = v["from"].as_f64().map(|from| {
+            let to = v["to"].as_f64().filter(|to| *to >= from + 1.0);
+            Section {
+                song: song.to_owned(),
+                from,
+                to,
+                pace: (v["practice"] == true && to.is_some()).then_some(SLOW),
+                jumped: Instant::now(),
+            }
         });
+    }
+    /// How much of the chosen speed is left while a section is practised.
+    pub fn pace(&self) -> f64 {
+        self.section.as_ref().and_then(|s| s.pace).unwrap_or(1.0)
     }
     /// Runs on every turn of the core loop.
     pub fn tick(&mut self, player: &Player, state: &PlayerState, song: &str) {
@@ -133,6 +149,7 @@ impl Deck {
                 && section.jumped.elapsed() > Duration::from_millis(600)
             {
                 section.jumped = Instant::now();
+                section.pace = section.pace.map(|p| (p + GAIN).min(1.0));
                 player.seek(Duration::from_secs_f64(section.from));
             }
         }
@@ -145,9 +162,9 @@ impl Deck {
             Some(Sleep::At(at)) => Some(at.saturating_duration_since(Instant::now()).as_secs_f64()),
             // Without a known length the timer still stops at the next song.
             Some(Sleep::EndOfSong(id)) if id != song => Some(0.0),
-            Some(Sleep::EndOfSong(_)) => state
-                .duration
-                .map(|d| d.as_secs_f64() - position - state.crossfade.as_secs_f64() - 0.4),
+            Some(Sleep::EndOfSong(_)) => state.duration.map(|d| {
+                (d.as_secs_f64() - position - state.crossfade.as_secs_f64()) / self.speed - 0.4
+            }),
             None => None,
         };
         if let Some(left) = left.filter(|left| *left <= SLEEP_FADE) {
@@ -289,5 +306,10 @@ mod tests {
         // A section shorter than a second would only stutter.
         deck.set_section(&json!({"from": 10.0, "to": 10.2}), "a");
         assert!(deck.section.as_ref().unwrap().to.is_none());
+        // Practice needs both ends, or there would be no next round.
+        deck.set_section(&json!({"from": 10.0, "practice": true}), "a");
+        assert_eq!(deck.pace(), 1.0);
+        deck.set_section(&json!({"from": 10.0, "to": 20.0, "practice": true}), "a");
+        assert_eq!(deck.pace(), SLOW);
     }
 }

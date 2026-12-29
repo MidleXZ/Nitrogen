@@ -60,7 +60,7 @@ fn send(pipe: &mut dyn Pipe, op: u32, body: &Value) -> io::Result<Value> {
     }
     Ok(answer)
 }
-pub fn activity(song: &Song, position: f64) -> Value {
+pub fn activity(song: &Song, position: f64, speed: f64) -> Value {
     // Discord accepts 2 to 128 characters per line.
     let line = |s: &str| {
         let s = s.chars().take(127).collect::<String>();
@@ -70,13 +70,13 @@ pub fn activity(song: &Song, position: f64) -> Value {
             s
         }
     };
-    let start = unix().saturating_sub(position as u64);
+    let start = unix().saturating_sub((position / speed) as u64);
     let mut out = json!({
         "type": 2, "details": line(&song.title), "state": line(&song.artist),
         "timestamps": {"start": start},
     });
     if let Some(ms) = song.duration {
-        out["timestamps"]["end"] = json!(start + ms / 1000);
+        out["timestamps"]["end"] = json!(start + (ms as f64 / 1000.0 / speed) as u64);
     }
     if song.cover.starts_with("https://") && song.cover.len() <= 256 {
         out["assets"] = json!({"large_image": song.cover});
@@ -136,16 +136,16 @@ impl Discord {
             shown: (String::from("-"), 0.0),
         }
     }
-    pub fn follow(&mut self, song: Option<&Song>, playing: bool, position: f64) {
+    pub fn follow(&mut self, song: Option<&Song>, playing: bool, position: f64, speed: f64) {
         let song = song.filter(|_| playing);
         let id = song.map(|s| s.id.as_str()).unwrap_or_default();
         // The start time only moves after a seek or a pause.
-        let start = unix() as f64 - position;
+        let start = unix() as f64 - position / speed;
         if self.shown.0 == id && (id.is_empty() || (start - self.shown.1).abs() < 3.0) {
             return;
         }
         self.shown = (id.to_owned(), start);
-        let _ = self.show.send(song.map(|s| activity(s, position)));
+        let _ = self.show.send(song.map(|s| activity(s, position, speed)));
     }
 }
 
@@ -161,7 +161,7 @@ mod tests {
             duration: Some(60_000),
             ..Default::default()
         };
-        let a = activity(&song, 10.0);
+        let a = activity(&song, 10.0, 1.0);
         assert_eq!(a["details"].as_str().unwrap().chars().count(), 127);
         assert_eq!(a["state"], "X ");
         let t = &a["timestamps"];

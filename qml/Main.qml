@@ -42,6 +42,8 @@ ApplicationWindow {
         : prefs.sceneMode === 2 && weather.kind >= 0 ? weather.kind : prefs.kind
     readonly property bool snowing: prefs.sceneMode === 2 && weather.snow
     readonly property var recipe: numbers(prefs.recipe, 8)
+    // The cover of the playing song is the scene.
+    readonly property bool artScene: prefs.sceneMode === 3 && !!now?.cover
     Timer { interval: 60000; repeat: true; running: true; onTriggered: win.hour = new Date().getHours() }
     Weather { id: weather }
     // Reads a stored list of numbers. Anything unreadable counts as zero.
@@ -61,6 +63,16 @@ ApplicationWindow {
     property var recap: null
     property var duplicates: null
     property string discord
+    property var remote: null
+    property var together: null
+    onTogetherChanged: if (together?.error && !roomSheet.opened) toast(together.error)
+    // The vocals step back and the lyrics grow. Every start of the app begins without it.
+    property bool karaoke: false
+    function sing() {
+        karaoke = !karaoke;
+        if (karaoke)
+            openNow(null, 0);
+    }
     onMixChanged: {
         if (mix.busy) {
             toast("Building " + mix.name + "…");
@@ -92,7 +104,7 @@ ApplicationWindow {
     readonly property alias queueButton: transport.queueButton
     // The small menu that is open now, if any.
     property var openPop: null
-    readonly property bool sheeted: dialog.opened || transferSheet.opened || updateSheet.opened || coverSheet.opened || twins.opened
+    readonly property bool sheeted: dialog.opened || transferSheet.opened || updateSheet.opened || coverSheet.opened || twins.opened || remoteSheet.opened || roomSheet.opened || shareSheet.opened
     readonly property bool popped: !!openPop || sheeted || suggestPop.visible || saver.on || introLoader.active
     // The review runs turn these on one at a time.
     property bool extras: !capturing
@@ -340,8 +352,49 @@ ApplicationWindow {
             crossfade: prefs.crossfade,
             eq: prefs.eq,
             gains: numbers(prefs.gains, 10),
+            tune: usualTune,
+            own: ownTune,
+            keep: prefs.keepTune,
+            even: prefs.even,
+            dj: prefs.dj,
+            karaoke: karaoke,
+            offset: -new Date().getTimezoneOffset() * 60,
             discord: prefs.discordOn ? prefs.discordId : ""
         })
+    // The sound for every song, the one this song keeps for itself, and the one that is heard.
+    readonly property var usualTune: ({ rate: prefs.rate, pitch: prefs.linked ? 12 * Math.log2(prefs.rate) : prefs.pitch, reverb: prefs.reverb, vinyl: prefs.vinyl })
+    property var ownTune: null
+    readonly property var look: ownTune || usualTune
+    readonly property bool shaped: look.rate !== 1 || Math.abs(look.pitch) > 0.04 || look.reverb > 0.01 || look.vinyl
+    // Changes some of the sound: rate, pitch, reverb or vinyl.
+    function shape(next) {
+        if (prefs.linked && next.pitch === undefined && next.rate !== undefined)
+            next.pitch = 12 * Math.log2(next.rate);
+        else if (prefs.linked && next.rate === undefined && next.pitch !== undefined)
+            next.rate = Math.pow(2, next.pitch / 12);
+        if (ownTune) {
+            ownTune = Object.assign({}, ownTune, next);
+            keepTune.song = now?.id || "";
+            keepTune.restart();
+        } else
+            for (const k in next)
+                prefs[k] = next[k];
+    }
+    function rememberTune(on) {
+        if (!now)
+            return;
+        keepTune.stop();
+        ownTune = on ? look : null;
+        send("tune", { id: now.id, tune: ownTune });
+    }
+    Timer {
+        id: keepTune
+        property string song
+        interval: 500
+        onTriggered: if (win.ownTune) win.send("tune", { id: song, tune: win.ownTune })
+        // A change just before the next song still counts for the last one.
+        function flush() { if (running) { stop(); triggered() } }
+    }
     onTuningChanged: Qt.callLater(setup)
     function setup() {
         send("setup", tuning);
@@ -451,6 +504,20 @@ ApplicationWindow {
         property int crossfade: 0
         property bool eq: false
         property string gains
+        property real rate: 1
+        // In semitones. Follows the speed while both are linked.
+        property real pitch: 0
+        property bool linked: true
+        property bool keepTune: true
+        // From a small room at 0 to a big hall at 1.
+        property real reverb: 0
+        property bool vinyl: false
+        // Sounds the listener saved, as a list of name, rate, pitch, reverb and vinyl.
+        property string looks: "[]"
+        property bool even: false
+        property bool dj: false
+        // 0 cover, 1 record, 2 cassette, 3 lyrics.
+        property int miniStyle: 0
         property bool discordOn: false
         property string discordId
         property bool shortcuts: false
@@ -459,7 +526,7 @@ ApplicationWindow {
         property string lyricsAt
         property bool tray: true
         property bool trayClose: false
-        // 0 keeps the chosen scene, 1 follows the time of day, 2 follows the weather.
+        // 0 keeps the chosen scene, 1 follows the time of day, 2 follows the weather, 3 shows the cover.
         property int sceneMode: 0
         property string city
         property string spot
@@ -838,6 +905,16 @@ ApplicationWindow {
                     // Only the listener opens a browser.
                     const page = patch[k];
                     win.toast("This song only plays in YouTube’s player, which couldn’t open here.", () => Qt.openUrlExternally(page), null, "Open in browser");
+                } else if (k === "untune") {
+                    prefs.rate = 1;
+                    prefs.pitch = 0;
+                    prefs.reverb = 0;
+                    prefs.vinyl = false;
+                } else if (k === "tune") {
+                    keepTune.flush();
+                    win.ownTune = patch[k];
+                } else if (k === "badge") {
+                    win.toast("New badge: " + patch[k], () => win.go("Recap"), null, "See it");
                 } else if (k === "notice") {
                     win.toast(patch[k]);
                 } else if (k === "foundAlbum") {
@@ -924,7 +1001,20 @@ ApplicationWindow {
         tint: prefs.tint
         animated: prefs.animateBackground && win.moving
         // Scenes step back wherever a cover already lights the page.
-        light: win.quiet ? 0.5 : win.page === "Library" ? 0.30 : win.page === "Settings" ? 0.13 : win.page === "Now" && !win.now ? 0.30 : 0.16
+        light: win.artScene ? 0 : win.quiet ? 0.5 : win.page === "Library" ? 0.30 : win.page === "Settings" ? 0.13 : win.page === "Now" && !win.now ? 0.30 : 0.16
+    }
+    // The dots slowly form the cover of the playing song.
+    Loader {
+        anchors.fill: parent
+        active: win.artScene
+        sourceComponent: Echo {
+            shape: 2
+            url: win.now?.cover || ""
+            reach: Math.max(height, width * 0.6)
+            formMs: 6000
+            light: win.quiet ? 0.62 : win.page === "Settings" ? 0.13 : win.page === "Now" ? 0 : 0.24
+            Behavior on light { NumberAnimation { duration: win.moving ? Theme.pageMs : 0 } }
+        }
     }
     Season {
         anchors.fill: parent
@@ -1245,6 +1335,9 @@ ApplicationWindow {
         }
     }
     Lazy { id: dialog; source: "ListSheet.qml" }
+    Lazy { id: remoteSheet; source: "Remote.qml" }
+    Lazy { id: roomSheet; source: "Together.qml" }
+    Lazy { id: shareSheet; source: "Share.qml" }
     Panel {
         id: toastBar
         visible: win.notice !== "" || opacity > 0.01
@@ -1307,6 +1400,7 @@ ApplicationWindow {
     Lazy { id: songMenu; source: "SongMenu.qml" }
     Lazy { id: listMenu; source: "ListMenu.qml" }
     Lazy { id: playerMenu; source: "PlayerMenu.qml" }
+    Lazy { id: tuneMenu; source: "TuneMenu.qml" }
     Bubble { id: bubble }
     Screensaver {
         id: saver

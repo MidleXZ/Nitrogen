@@ -52,7 +52,7 @@ Pair {
         }
         Setting {
             title: "Transfer music"
-            hint: "Brings music from other services, apps and computers."
+            hint: "Brings music from your files, other services, apps and computers."
             Act { text: "Open…"; glyph: "arrow-right-left"; outlined: true; pill: true; onClicked: win.transferDialog.get().open() }
         }
     }

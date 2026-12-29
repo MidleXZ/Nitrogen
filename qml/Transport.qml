@@ -219,10 +219,13 @@ Panel {
             Act { glyph: "mic-vocal"; hint: "Lyrics"; chosen: win.page === "Now" && win.screenItem?.tab === 0; onClicked: win.go("Lyrics") }
             Act { id: queueButton; glyph: "list-music"; hint: "Queue"; chosen: win.page === "Queue" || (win.page === "Now" && win.screenItem?.tab === 1); onClicked: win.openNow(art, 1) }
             Act { glyph: "picture-in-picture-2"; hint: "Mini player"; chosen: win.miniOpen; onClicked: win.miniOpen = !win.miniOpen }
-            Act { id: extra; glyph: "ellipsis"; hint: win.playback.sleep ? "Sleep timer is on" : "Sleep timer, loop and more"; chosen: !!win.playback.sleep || !!win.playback.section; onClicked: playerMenu.opened ? playerMenu.close() : playerMenu.get().under(extra) }
+            Act { id: tune; glyph: "gauge"; hint: "Speed, pitch and reverb"; chosen: win.shaped; onClicked: tuneMenu.opened ? tuneMenu.close() : tuneMenu.get().under(tune) }
+            Act { id: extra; glyph: "ellipsis"; hint: win.playback.sleep ? "Sleep timer is on" : "Sleep timer, loop and more"; chosen: !!win.playback.sleep || !!win.playback.section || win.karaoke || !!win.remote?.url || !!win.together?.role; onClicked: playerMenu.opened ? playerMenu.close() : playerMenu.get().under(extra) }
         }
         RowLayout {
-            width: parent.width
+            // In a narrow window the buttons above reach past the length of the song.
+            width: Math.min(parent.width, bar.wing - Theme.s3 - Theme.s2)
+            anchors.right: parent.right
             height: Theme.target
             y: bar.lower - height / 2
             spacing: 0

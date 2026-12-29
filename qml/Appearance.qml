@@ -65,7 +65,14 @@ Item {
                     width: parent.width
                     height: Math.round(Math.max(172, Math.min(380, win.height * 0.31)))
                     opacity: arrive.of(1)
-                    Field { id: scene; anchors.fill: parent; corner: Theme.rPanel; kind: win.sceneKind; animated: prefs.animateBackground && win.moving }
+                    Field { id: scene; anchors.fill: parent; corner: Theme.rPanel; light: win.artScene ? 0 : 1; kind: win.sceneKind; animated: prefs.animateBackground && win.moving }
+                    Loader {
+                        anchors.fill: parent
+                        active: win.artScene
+                        layer.enabled: active
+                        layer.effect: Round { corner: Theme.rPanel }
+                        sourceComponent: Echo { shape: 2; url: win.now?.cover || ""; reach: width * 0.5; light: 0.8; place: Qt.point(0, 300); formMs: 6000 }
+                    }
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.rPanel
@@ -81,8 +88,8 @@ Item {
                         anchors.bottomMargin: Theme.s6
                         width: Math.min(460, parent.width * 0.5)
                         spacing: Theme.s1
-                        Ink { text: win.names[win.sceneKind]; font.pixelSize: Theme.heroPx; font.bold: true; font.letterSpacing: -1 }
-                        Ink { width: parent.width; text: page.notes[win.sceneKind]; font.pixelSize: Theme.cardPx; color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone }
+                        Ink { text: win.artScene ? "Album art" : win.names[win.sceneKind]; font.pixelSize: Theme.heroPx; font.bold: true; font.letterSpacing: -1 }
+                        Ink { width: parent.width; text: win.artScene ? "The cover of the playing song, in dots." : page.notes[win.sceneKind]; font.pixelSize: Theme.cardPx; color: Theme.muted; wrapMode: Text.Wrap; elide: Text.ElideNone }
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -209,8 +216,8 @@ Item {
         spacing: Theme.s8
         Setting {
             title: "Scene"
-            hint: prefs.sceneMode === 1 ? "Changes with the time of day, from sunrise to a starry night." : prefs.sceneMode === 2 ? "Follows the weather in your city, from Open-Meteo. The city is the only thing it gets." : "Stays with the one you choose below."
-            Segments { cell: 104; options: ["My choice", "Time of day", "Weather"]; current: prefs.sceneMode; onPicked: index => prefs.sceneMode = index }
+            hint: prefs.sceneMode === 1 ? "Changes with the time of day, from sunrise to a starry night." : prefs.sceneMode === 2 ? "Follows the weather in your city, from Open-Meteo. The city is the only thing it gets." : prefs.sceneMode === 3 ? "Slowly forms the cover of the playing song. The scene below shows when nothing plays." : "Stays with the one you choose below."
+            Segments { cell: 104; options: ["My choice", "Time of day", "Weather", "Album art"]; current: prefs.sceneMode; onPicked: index => prefs.sceneMode = index }
         }
         Row {
             visible: prefs.sceneMode === 2

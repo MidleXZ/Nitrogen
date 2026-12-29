@@ -3,6 +3,7 @@ import QtQuick
 Item {
     id: collection
     property bool likes: false
+    property bool beating: true
     property var songs: []
     // The listener's own choice: a dotted scene or a picture. Empty shows the songs' covers.
     property string cover
@@ -18,7 +19,21 @@ Item {
             GradientStop { position: 0; color: Theme.blueDeep }
             GradientStop { position: 1; color: collection.likes ? Theme.jade : Theme.selectedSolid }
         }
-        Matrix { anchors.fill: parent; mode: 2; visible: collection.likes; blue: Theme.ink }
+        Matrix {
+            id: heart
+            anchors.fill: parent
+            mode: 2
+            visible: collection.likes
+            blue: Theme.ink
+            NumberAnimation on phase {
+                from: 0
+                to: 1
+                duration: 2600
+                loops: Animation.Infinite
+                running: heart.visible && collection.beating && win.moving && win.seen
+                onRunningChanged: if (!running) heart.phase = 0
+            }
+        }
     }
     Loader {
         anchors.fill: parent

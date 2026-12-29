@@ -33,6 +33,8 @@ Use [Theme.qml](qml/Theme.qml) for shared values. The old UI used 12 px spacing 
 - [Wordmark.qml](qml/Wordmark.qml) sets the name of the app, the clock of the idle screen and the Recap total in round dots from blue through light jade to jade. The title bar draws [word.png](icons/logo/word.png), one pixel for each dot, at two device pixels a dot. Keep it small. It signs the window and never competes with a page title. [Intro.qml](qml/Intro.qml) gathers the same word from loose dots and docks it in the title bar.
 - Animate with dots that belong to what they sit on: rings leave the play button on strong beats, covers dissolve in dither order, a heart breaks into its dots and a wave crosses the window between pages.
 - [Visualizer.qml](qml/Visualizer.qml) gives the music the whole window. Its controls leave after three seconds without a touch.
+- [Share.qml](qml/Share.qml) builds pictures at 1080×1350 from the same parts: the cover in dots, one large thing to read and the name of the app. Keep them to one message.
+- The Album art scene uses the echo at full window size and forms over six seconds. Now Playing already has its own echo, so the scene steps aside there.
 - Each page dims the scene to suit its reading load. Set the level in [Main.qml](qml/Main.qml).
 
 ## Baseline review and direction

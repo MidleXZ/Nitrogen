@@ -1,0 +1,12 @@
+# Stands in for rodio, so Glyph's player passes every song through `Shaped`. The original comes from its own repository.
+[package]
+name = "rodio"
+version = "0.23.0"
+edition = "2021"
+publish = false
+
+[features]
+playback = ["original/playback"]
+
+[dependencies]
+original = { package = "rodio", git = "https://github.com/RustAudio/rodio", tag = "v0.23.0", default-features = false }

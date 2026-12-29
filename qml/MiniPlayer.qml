@@ -23,6 +23,11 @@ Window {
     readonly property bool playing: win.playback.status === "Playing"
     // Room for a large cover above the controls.
     readonly property bool tall: card.height >= card.width * 0.85
+    // Only the words, as long as the song has any.
+    readonly property bool lyrics: prefs.miniStyle === 3 && lines.length > 0
+    readonly property var lines: win.lyrics.lines || []
+    readonly property int line: Math.min(lines.length - 1, win.playback.line ?? -1)
+    function words(at) { return lines[at]?.text || (at === line ? "…" : "") }
     readonly property bool open: win.miniOpen
     onOpenChanged: visible = open
     Component.onCompleted: {
@@ -87,11 +92,33 @@ Window {
                 readonly property real side: mini.tall ? Math.min(card.width - 96, card.height - 156) : Math.min(card.height - Theme.s6, card.width * 0.4)
                 Layout.alignment: Qt.AlignCenter
                 Layout.rightMargin: mini.tall ? 0 : Theme.s1
-                Layout.preferredWidth: side
-                Layout.preferredHeight: side
-                Art {
+                visible: mini.tall || !mini.lyrics
+                Layout.preferredWidth: mini.lyrics ? card.width - Theme.s8 : side
+                Layout.preferredHeight: mini.lyrics ? card.height - 156 : side
+                MiniSleeve {
                     anchors.fill: parent
-                    url: win.now?.cover || ""
+                    visible: !mini.lyrics
+                    playing: mini.playing
+                }
+                Column {
+                    visible: mini.lyrics
+                    width: parent.width
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.s3
+                    Repeater {
+                        model: [-1, 0, 1]
+                        Ink {
+                            required property int modelData
+                            width: parent.width
+                            text: mini.words(mini.line + modelData)
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 3
+                            font.bold: true
+                            font.pixelSize: Math.round(Math.max(18, Math.min(34, card.width / 17)) * (modelData ? 0.72 : 1))
+                            color: modelData ? Theme.lyricNext : Theme.ink
+                        }
+                    }
                 }
                 HoverHandler {
                     cursorShape: Qt.PointingHandCursor
@@ -110,14 +137,14 @@ Window {
                 spacing: 0
                 Ink {
                     Layout.fillWidth: true
-                    text: win.now?.title || "Nothing playing"
+                    text: mini.lyrics && !mini.tall ? mini.words(mini.line) : win.now?.title || "Nothing playing"
                     horizontalAlignment: mini.tall ? Text.AlignHCenter : Text.AlignLeft
                     font.bold: true
                     font.pixelSize: Theme.bodyPx
                 }
                 Ink {
                     Layout.fillWidth: true
-                    text: win.now?.artist || "Choose a song"
+                    text: mini.lyrics && !mini.tall ? mini.words(mini.line + 1) : win.now?.artist || "Choose a song"
                     horizontalAlignment: mini.tall ? Text.AlignHCenter : Text.AlignLeft
                     color: Theme.muted
                     font.pixelSize: Theme.smallPx

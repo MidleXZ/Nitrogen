@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 
 // Copies libraries over Wi-Fi, Liner and Glyph libraries on this computer, and playlists, albums and songs from links.
@@ -53,6 +54,21 @@ Sheet {
         if (app.lists)
             parts.push(app.lists + (app.lists === 1 ? " playlist" : " playlists"))
         return parts.join("  ·  ")
+    }
+    function add(files) {
+        win.send("transfer", { files: files.map(f => desktop.path(f)) })
+    }
+    FileDialog {
+        id: filePick
+        title: "Choose songs"
+        fileMode: FileDialog.OpenFiles
+        nameFilters: ["Music (*.mp3 *.m4a *.aac *.flac *.ogg *.oga *.wav *.mp4 *.mka)"]
+        onAccepted: sheet.add(selectedFiles)
+    }
+    FolderDialog {
+        id: folderPick
+        title: "Choose a folder with music"
+        onAccepted: sheet.add([selectedFolder])
     }
     function songs(n) {
         return n + (n === 1 ? " song" : " songs")
@@ -186,6 +202,24 @@ Sheet {
                         spacing: Theme.s2
                         Act { pill: true; outlined: true; text: "Send"; hint: "Send your music to another computer"; onClicked: sheet.share() }
                         Act { pill: true; outlined: true; text: "Receive"; hint: "Get the music of another computer"; onClicked: { sheet.receiving = true; codeField.forceActiveFocus() } }
+                    }
+                }
+                Rectangle {
+                    width: parent.width
+                    height: 60
+                    radius: Theme.rButton
+                    color: Theme.inset
+                    Column {
+                        anchors { left: parent.left; leftMargin: Theme.s4; right: picks.left; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+                        Ink { width: parent.width; text: "Files on this computer"; font.bold: true }
+                        Ink { width: parent.width; text: "MP3, M4A, FLAC, OGG or WAV"; color: Theme.muted; font.pixelSize: Theme.smallPx }
+                    }
+                    Row {
+                        id: picks
+                        anchors { right: parent.right; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                        spacing: Theme.s2
+                        Act { pill: true; outlined: true; text: "Files…"; hint: "Add songs from this computer"; onClicked: filePick.open() }
+                        Act { pill: true; outlined: true; text: "Folder…"; hint: "Add every song in a folder"; onClicked: folderPick.open() }
                     }
                 }
                 Repeater {

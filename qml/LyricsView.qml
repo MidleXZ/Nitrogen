@@ -17,7 +17,7 @@ Item {
     property bool loading: !!win.now && (win.lyrics.message === "Looking for lyrics…" || (!win.lyrics.message && !(win.lyrics.lines || []).length && !(win.lyrics.plain || "").length))
     property bool instrumental: !!win.now && win.lyrics.message === "Instrumental"
     property bool unavailable: !!win.now && !loading && !lines.length && !hasPlain && !instrumental
-    property real textSize: width < 700 ? 28 : Theme.lyricPx + 2
+    property real textSize: (width < 700 ? 28 : Theme.lyricPx + 2) * (win.karaoke ? 1.5 : 1)
     readonly property real sidePad: Theme.s6
 
     function resync(animate) {
@@ -145,6 +145,15 @@ Item {
                                 duration: win.moving ? Theme.transitionMs : 0
                             }
                         }
+                    }
+                    Act {
+                        anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+                        visible: !!row.modelData.text && (rowHover.hovered || activeFocus)
+                        activeFocusOnTab: false
+                        z: 1
+                        glyph: "share-2"
+                        hint: "Share this lyric"
+                        onClicked: shareSheet.get().lyric(row.index)
                     }
                     HoverHandler {
                         id: rowHover

@@ -2,7 +2,7 @@ use super::{
     deck::{spread, Rng},
     json,
     plays::{lead, unix, Plays},
-    thread, transfer, wifi, Events, PathBuf, Player, Value,
+    sources, thread, transfer, wifi, Events, PathBuf, Player, Value,
 };
 use glyph_framework::{
     image_url, Artist, ArtistPage, Hit, ImageSize, Lookup, ProviderError, Source,
@@ -35,6 +35,9 @@ pub struct Song {
 pub fn cover(url: &str) -> String {
     if url.starts_with("https://") {
         image_url(url, ImageSize::Medium)
+    } else if url.starts_with("file:///") {
+        // From inside of an audio file on this computer.
+        url.into()
     } else {
         String::new()
     }
@@ -58,6 +61,25 @@ impl From<&Hit> for Song {
         }
     }
 }
+/// A song's own speed, pitch and sound. The rest is the same for all songs.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Tuned {
+    pub rate: f32,
+    pub pitch: f32,
+    pub reverb: f32,
+    pub vinyl: bool,
+}
+impl Tuned {
+    pub fn over(self, usual: rodio::Tune) -> rodio::Tune {
+        rodio::Tune {
+            speed: self.rate.clamp(0.5, 2.0),
+            semitones: self.pitch,
+            reverb: self.reverb,
+            vinyl: self.vinyl,
+            ..usual
+        }
+    }
+}
 fn compact_fans(n: u64) -> String {
     if n >= 1_000_000 {
         format!("{:.1}m", n as f64 / 1_000_000.0)
@@ -68,6 +90,13 @@ fn compact_fans(n: u64) -> String {
     }
 }
 impl Song {
+    /// Without what only means something on this computer.
+    pub fn travel(&mut self) {
+        if !self.cover.starts_with("https://") {
+            self.cover.clear()
+        }
+        self.sources.retain(|(from, _)| from != sources::FILE)
+    }
     pub fn hit(&self) -> Hit {
         Hit {
             artist: self.artist.clone(),
@@ -153,6 +182,9 @@ struct Library {
     /// When a song was liked. Songs liked before 1.1 have no entry.
     #[serde(default)]
     liked: BTreeMap<String, u64>,
+    /// Songs that open with a speed and sound of their own.
+    #[serde(default)]
+    tunes: BTreeMap<String, Tuned>,
 }
 const DAY: u64 = 86_400;
 /// The songs of a smart playlist.
@@ -454,20 +486,16 @@ impl Library {
         own.drop_files();
         own
     }
-    /// Chosen pictures are files on one computer, so only drawn covers and web addresses can travel.
+    /// Chosen pictures and songs are files on one computer. Only drawn covers and web addresses can travel.
     fn drop_files(&mut self) {
         let groups = self.albums.iter_mut().chain(&mut self.lists);
         for c in groups {
             if !c.cover.starts_with("scene:") {
                 c.cover.clear()
             }
-            for s in c.songs.iter_mut().chain(&mut c.all) {
-                s.cover = cover(&s.cover)
-            }
+            c.songs.iter_mut().chain(&mut c.all).for_each(Song::travel)
         }
-        for s in &mut self.likes {
-            s.cover = cover(&s.cover)
-        }
+        self.likes.iter_mut().for_each(Song::travel)
     }
     /// Adds the music of another computer. Nothing is removed, and a second time adds only what is new.
     fn join(&mut self, mut other: Self) -> Vec<Value> {
@@ -1027,6 +1055,7 @@ impl Store {
             return self.start_wifi(job, v);
         }
         let (p, send) = (p.clone(), self.send.clone());
+        let covers = self.file.with_file_name("covers");
         thread::spawn(move || {
             let say = |step: &str, at: usize, of: usize| {
                 let _ = send.send(Done::Progress(
@@ -1034,6 +1063,28 @@ impl Store {
                     json!({"busy":true,"step":step,"at":at,"of":of}),
                 ));
             };
+            if v["files"].is_array() {
+                let (songs, bad) = sources::songs(&v["files"], &covers, &job, &say);
+                let failed = match (songs.len(), bad) {
+                    (0, 0) => vec!["There is no music in that place. Nitrogen plays MP3, M4A, AAC, FLAC, OGG and WAV files.".into()],
+                    (_, 0) => vec![],
+                    (_, 1) => vec!["One file could not be read.".into()],
+                    (_, n) => vec![format!("{n} files could not be read.")],
+                };
+                let list = transfer::List {
+                    key: Some("files".into()),
+                    name: "My files".into(),
+                    songs,
+                    ..Default::default()
+                };
+                let lists = if list.songs.is_empty() {
+                    vec![]
+                } else {
+                    vec![list]
+                };
+                let _ = send.send(Done::Transfer(job.clone(), lists, failed, false));
+                return;
+            }
             let to_likes = v["likes"] == true;
             let pasted = v["text"].as_str().unwrap_or_default();
             let (mut lists, failed) = match v["app"].as_str() {
@@ -1063,6 +1114,12 @@ impl Store {
         db.recent.insert(0, s);
         db.recent.truncate(100);
         self.commit(db);
+    }
+    pub fn tune(&self, id: &str) -> Option<Tuned> {
+        self.db.tunes.get(id).copied()
+    }
+    pub fn liked(&self, id: &str) -> bool {
+        self.db.likes.iter().any(|s| s.id == id)
     }
     /// Starting one song still leaves Next and Shuffle material in the queue.
     pub fn queue_for(&self, seed: &Song, search: &[Song]) -> Vec<Song> {
@@ -1210,6 +1267,15 @@ impl Store {
                 toggle(&mut db.hidden, song)
             }
             "showHidden" => db.hidden.clear(),
+            "tune" => {
+                let Some(id) = v["id"].as_str().map(str::to_owned) else {
+                    return;
+                };
+                match serde_json::from_value::<Tuned>(v["tune"].clone()) {
+                    Ok(tune) => db.tunes.insert(id, tune),
+                    Err(_) => db.tunes.remove(&id),
+                };
+            }
             "mark" => {
                 let (Ok(song), Some(at)) = (
                     serde_json::from_value::<Song>(v["song"].clone()),

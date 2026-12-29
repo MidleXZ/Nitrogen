@@ -19,12 +19,19 @@ flate2 = "1"
 dirs = "7"
 rusty-leveldb = "4"
 ring = "0.17"
+rodio = "0.23"
+qrcodegen = "1.8"
+symphonia = { version = "0.5", default-features = false, features = ["mp3", "aac", "isomp4", "flac", "ogg", "vorbis", "wav", "pcm", "alac", "mkv"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "time"] }
 
 [build-dependencies]
 cxx-build = "1"
 
 [patch.crates-io]
+rodio = { path = "audio" }
 symphonia-codec-aac = { git = "https://github.com/glyphmusic/apps", rev = "b00296cbfdf51eb91ef00adc7fe48052bbc6247b" }
 
 [profile.dev]

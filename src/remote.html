@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B1B3A">
+<title>Nitrogen remote</title>
+<style>
+:root{--ink:#EAF4FF;--muted:#EAF4FFB8;--mint:#5EEAD4;--night:#0B1B3A;--edge:#EAF4FF22}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100dvh;color:var(--ink);font:500 16px/1.4 Manrope,system-ui,sans-serif;background:radial-gradient(#3B82F640 1.3px,transparent 1.6px) 0 0/9px 9px,linear-gradient(#12264C,#07122A) fixed}
+main{max-width:460px;margin:auto;padding:max(24px,env(safe-area-inset-top)) 24px 48px}
+#cover{display:block;width:100%;aspect-ratio:1;border-radius:18px;object-fit:cover;background:radial-gradient(#5EEAD4 2px,transparent 2.4px) 0 0/16px 16px,#12264C;box-shadow:0 16px 48px #010B198C}
+h1{margin:24px 0 0;font-size:26px;line-height:1.2;overflow-wrap:anywhere}
+p{margin:4px 0 0;color:var(--muted)}
+button{min-width:52px;height:52px;border:0;border-radius:26px;background:none;color:inherit;font:inherit;cursor:pointer;display:grid;place-items:center}
+button:active{background:#EAF4FF1c}
+button:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.row{display:flex;align-items:center;justify-content:space-between;margin-top:16px}
+#toggle{width:72px;height:72px;border-radius:36px;background:#235FCC}
+.on{color:var(--mint)}
+.on svg.fill{fill:currentColor}
+input{-webkit-appearance:none;appearance:none;width:100%;height:36px;margin:0;background:none;--at:0%}
+input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--mint) var(--at),#EAF4FF42 0)}
+input::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--mint) var(--at),#EAF4FF42 0)}
+input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:11px;background:var(--ink)}
+input::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:11px;background:var(--ink)}
+.times{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.vol{gap:12px;justify-content:flex-start}
+h2{margin:32px 0 8px;font-size:18px}
+ol{list-style:none;margin:0;padding:0}
+ol button{display:block;width:100%;height:auto;min-height:56px;padding:8px 12px;border-radius:12px;text-align:left;place-items:start}
+ol small{display:block;color:var(--muted);font-size:13px}
+#lost{position:fixed;inset:auto 24px 24px;padding:14px;border-radius:18px;background:#12264C;border:1px solid var(--edge);text-align:center}
+[hidden]{display:none!important}
+</style>
+<main>
+<img id="cover" alt="" src="data:,">
+<h1 id="title">Nitrogen</h1>
+<p id="artist">Choose a song on the computer.</p>
+<input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Position in the song">
+<div class="times"><span id="at">0:00</span><span id="end">0:00</span></div>
+<div class="row">
+<button id="shuffle" aria-label="Shuffle queue"><svg viewBox="0 0 24 24"><path d="m18 14 4 4-4 4M18 2l4 4-4 4M2 18h1.97a4 4 0 0 0 3.3-1.7l5.46-8.6a4 4 0 0 1 3.3-1.7H22M2 6h1.97a4 4 0 0 1 3.6 2.2M22 18h-6.04a4 4 0 0 1-3.3-1.8l-.36-.45"/></svg></button>
+<button id="previous" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M19 20 9 12l10-8zM5 19V5"/></svg></button>
+<button id="toggle" aria-label="Play"><svg viewBox="0 0 24 24"><path id="shape" d="m6 3 14 9-14 9z"/></svg></button>
+<button id="next" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="m5 4 10 8-10 8zM19 5v14"/></svg></button>
+<button id="like" aria-label="Like"><svg class="fill" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></button>
+</div>
+<div class="row vol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4.7 6.5 9H3v6h3.5l4.5 4.3zM16 9a5 5 0 0 1 0 6M19.4 5.6a9 9 0 0 1 0 12.8"/></svg><input id="volume" type="range" min="0" max="1" step="0.01" aria-label="Volume"></div>
+<h2 id="head" hidden>Queue</h2>
+<ol id="queue"></ol>
+</main>
+<div id="lost" role="status" hidden>Nitrogen can’t be reached. Check that the remote is still on and the phone is on the same Wi-Fi.</div>
+<script>
+const $ = id => document.getElementById(id), time = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0")
+let state = {}, seen = 0, held = {}, drawn = ""
+const base = location.pathname
+async function press(action, value) {
+  try { await fetch(base + "do", { method: "POST", body: JSON.stringify({ action, value }) }) } catch { }
+  setTimeout(look, 120)
+}
+for (const id of ["shuffle", "previous", "toggle", "next", "like"]) $(id).onclick = () => press(id)
+for (const id of ["seek", "volume"]) {
+  // A finger on the slider wins over what the computer reports.
+  $(id).oninput = () => { held[id] = Date.now(); fill(id); if (id === "volume") press(id, +$(id).value) }
+  $(id).onchange = () => { held[id] = Date.now(); if (id === "seek") press(id, +$(id).value) }
+}
+function fill(id) { const s = $(id); s.style.setProperty("--at", 100 * s.value / (s.max || 1) + "%") }
+function set(id, value) { if (Date.now() - (held[id] || 0) > 1200) { $(id).value = value; fill(id) } }
+function move() {
+  const at = Math.min(state.duration || 0, (state.position || 0) + (state.playing ? (Date.now() - seen) / 1000 * (state.speed || 1) : 0))
+  $("seek").max = state.duration || 1
+  set("seek", at)
+  $("at").textContent = time($("seek").value)
+  $("end").textContent = time(state.duration || 0)
+}
+async function look() {
+  try {
+    const answer = await fetch(base + "state")
+    if (!answer.ok) throw 0
+    state = await answer.json(); seen = Date.now(); $("lost").hidden = true
+  } catch { $("lost").hidden = false; return }
+  $("title").textContent = state.title || "Nothing playing"
+  $("artist").textContent = state.artist || "Choose a song on the computer."
+  document.title = state.title || "Nitrogen remote"
+  if ($("cover").dataset.url !== (state.cover || "")) { $("cover").dataset.url = state.cover || ""; $("cover").src = state.cover || "data:," }
+  $("shape").setAttribute("d", state.playing ? "M8 4v16M16 4v16" : "m6 3 14 9-14 9z")
+  $("toggle").setAttribute("aria-label", state.playing ? "Pause" : "Play")
+  $("like").classList.toggle("on", !!state.liked)
+  $("like").setAttribute("aria-pressed", !!state.liked)
+  set("volume", state.volume || 0)
+  move()
+  const now = JSON.stringify([state.queue, state.index])
+  if (now === drawn) return
+  drawn = now
+  $("head").hidden = !state.queue?.length
+  $("queue").replaceChildren(...(state.queue || []).map(song => {
+    const li = document.createElement("li"), b = document.createElement("button"), who = document.createElement("small")
+    b.textContent = song.title; who.textContent = song.artist; b.append(who)
+    if (song.at === state.index) { b.className = "on"; b.setAttribute("aria-current", "true") }
+    b.onclick = () => press("at", song.at)
+    li.append(b)
+    return li
+  }))
+}
+setInterval(move, 250)
+setInterval(() => { if (!document.hidden) look() }, 1000)
+look()
+</script>
+</html>
