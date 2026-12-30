@@ -18,7 +18,7 @@ Pop {
         Pop.Head { text: menu.entry?.title || "" }
         Pop.Line {}
         Pop.Entry { glyph: "play"; text: "Play"; enabled: (menu.entry?.data?.songs || win.library.likes).length > 0; onClicked: win.send("queue", menu.entry.data?.songs || win.library.likes) }
-        Pop.Entry { glyph: menu.pinned ? "pin-off" : "pin"; text: menu.pinned ? "Unpin" : "Pin to Home"; onClicked: win.send("pin", menu.key) }
+        Pop.Entry { glyph: "pin"; solid: menu.pinned; text: menu.pinned ? "Unpin" : "Pin to Home"; onClicked: win.send("pin", menu.key) }
         Pop.Line { visible: menu.list }
         Pop.Entry { visible: menu.list; glyph: "pencil"; text: "Rename"; onClicked: win.edit("rename", menu.entry.index) }
         Pop.Entry { visible: menu.list; glyph: "image"; text: "Change cover…"; onClicked: win.chooseCover(menu.entry.index) }

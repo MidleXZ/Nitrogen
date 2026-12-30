@@ -1,4 +1,2 @@
-<!-- @license lucide-static - ISC -->
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#EAF4FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
-</svg>
+<!-- Solar "arrow-right-outline" by 480 Design, CC BY 4.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="#EAF4FF"><path d="M13.359 5.959C13.63 5.689 14.07 5.689 14.341 5.959L19.891 11.509C20.161 11.78 20.161 12.22 19.891 12.491L14.341 18.041C14.07 18.311 13.63 18.311 13.359 18.041C13.089 17.77 13.089 17.33 13.359 17.059L17.725 12.694L4.6 12.694C4.217 12.694 3.906 12.383 3.906 12C3.906 11.617 4.217 11.306 4.6 11.306L17.725 11.306L13.359 6.941C13.089 6.67 13.089 6.23 13.359 5.959Z"/></svg>

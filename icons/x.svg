@@ -1,17 +1,2 @@
-﻿<!-- @license lucide-static v1.96.0 - ISC -->
-<svg
-  class="lucide lucide-x"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="#EAF4FF"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M18 6 6 18" />
-  <path d="m6 6 12 12" />
-</svg>
-
+<!-- Solar "close-outline" by 480 Design, CC BY 4.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="#EAF4FF"><path d="M17.991 5.035C18.262 4.764 18.701 4.764 18.972 5.035C19.243 5.305 19.243 5.745 18.972 6.016L12.984 12.003L18.965 17.985C19.236 18.255 19.236 18.695 18.965 18.966C18.695 19.236 18.255 19.236 17.984 18.966L12.003 12.984L6.022 18.966C5.751 19.236 5.312 19.236 5.041 18.966C4.77 18.695 4.77 18.255 5.041 17.985L11.022 12.003L5.034 6.016C4.764 5.745 4.764 5.305 5.034 5.035C5.305 4.764 5.745 4.764 6.015 5.035L12.003 11.022L17.991 5.035Z"/></svg>

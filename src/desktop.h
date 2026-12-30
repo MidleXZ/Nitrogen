@@ -241,7 +241,7 @@ public:
             }
             if (!bar && SUCCEEDED(CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&bar)))) {
                 bar->HrInit();
-                const char *names[] = {"skip-back", "play", "skip-forward", "pause"};
+                const char *names[] = {"skip-back-on", "play-on", "skip-forward-on", "pause-on"};
                 for (int i = 0; i < 4; i++) icons[i] = icon(names[i]);
             }
             showButtons(true);

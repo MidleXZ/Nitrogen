@@ -370,7 +370,7 @@ Item {
                                         CollectionArt { visible: entry.kind !== "album"; Layout.preferredWidth: Theme.s12; Layout.preferredHeight: Theme.s12; likes: entry.kind === "liked"; songs: entry.data?.songs || []; cover: entry.own || "" }
                                         Ink { Layout.fillWidth: true; text: entry.title; font.bold: true; font.pixelSize: Theme.cardPx }
                                         Ink { Layout.fillWidth: true; text: entry.artist || ""; color: Theme.muted }
-                                        Image { visible: root.pins.includes(win.pinKey(entry)); Layout.preferredWidth: 15; Layout.preferredHeight: 15; sourceSize: Qt.size(30, 30); source: "qrc:/icons/pin.svg" }
+                                        Image { visible: root.pins.includes(win.pinKey(entry)); Layout.preferredWidth: 15; Layout.preferredHeight: 15; sourceSize: Qt.size(30, 30); source: "qrc:/icons/pin-on.svg" }
                                         Ink { text: entry.sub; numeric: true; color: Theme.muted }
                                         More { entry: chunk.modelData.entries[0] }
                                         Act { glyph: "arrow-right"; hint: "Open " + entry.title; onClicked: root.openEntry(entry, sleeve) }

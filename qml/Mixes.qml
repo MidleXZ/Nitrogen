@@ -69,7 +69,7 @@ Item {
                 height: width
                 radius: width / 2
                 color: Qt.alpha(Theme.base, 0.6)
-                Image { anchors.centerIn: parent; width: 17; height: 17; sourceSize: Qt.size(34, 34); source: "qrc:/icons/" + (tile.hovered ? "play" : tile.info[1]) + ".svg" }
+                Image { anchors.centerIn: parent; width: 17; height: 17; sourceSize: Qt.size(34, 34); source: "qrc:/icons/" + (tile.hovered ? "play-on" : tile.info[1]) + ".svg" }
             }
             Column {
                 x: Theme.s4

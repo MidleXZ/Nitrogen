@@ -7,6 +7,8 @@ Button {
     property string glyph
     property string hint: text
     property bool chosen: false
+    // Bold icons mark what is on or the main action. Everything else is an outline.
+    property bool solid: chosen || primary
     property bool primary: false
     property bool outlined: false
     property bool pill: false
@@ -76,7 +78,7 @@ Button {
                 width: b.size
                 height: width
                 anchors.verticalCenter: parent.verticalCenter
-                source: visible ? "qrc:/icons/" + b.glyph + ".svg" : ""
+                source: visible ? "qrc:/icons/" + b.glyph + (b.solid ? "-on" : "") + ".svg" : ""
                 sourceSize: Qt.size(width * 2, height * 2)
                 opacity: b.enabled ? 1 : 0.55
             }

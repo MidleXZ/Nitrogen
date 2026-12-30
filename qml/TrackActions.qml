@@ -6,6 +6,8 @@ Row {
     property bool persist: false
     property bool compact: false
     property bool revealed: true
+    // Every song in Liked Songs is liked, so the marks stay quiet there.
+    readonly property bool quiet: persist && win.page === "Liked Songs"
     property Item focusedChild: null
     spacing: 2
     opacity: persist || revealed ? 1 : 0
@@ -20,7 +22,8 @@ Row {
         implicitWidth: Theme.control
         opacity: !controls.persist || controls.revealed || chosen || activeFocus ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: win.shortMs } }
-        glyph: chosen ? "heart-on" : "heart"
+        glyph: "heart"
+        bare: controls.quiet
         chosen: win.liked(controls.song)
         hint: chosen ? "Unlike" : "Like"
         onActiveFocusChanged: if (activeFocus)
@@ -69,6 +72,7 @@ Row {
         opacity: !controls.persist || controls.revealed || chosen || activeFocus ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: win.shortMs } }
         text: "Alb"
+        bare: controls.quiet
         font.bold: true
         chosen: win.albed(controls.song)
         hint: chosen ? "Un-Alb this song" : "Alb this song"

@@ -50,6 +50,17 @@ ColumnLayout {
     // Rows keep a readable measure. The cover's light takes the open side.
     readonly property real measure: Math.min(rows.width - Theme.s3, 1180)
     readonly property real collapsed: Math.min(1, Math.max(0, (rows.contentY - rows.originY - Theme.s12) / 100))
+    // One heartbeat for the covers and the dots behind them.
+    property real beat: 0
+    NumberAnimation on beat {
+        id: pulse
+        from: 0
+        to: 1
+        duration: 2600
+        loops: Animation.Infinite
+        running: tracks.liked && tracks.collapsed < 1 && win.moving && win.seen
+        onRunningChanged: if (!running) tracks.beat = 0
+    }
     spacing: Theme.s2
 
     function toggleSongs() {
@@ -106,10 +117,26 @@ ColumnLayout {
             y: -above - scrolled
             width: win.width - win.gap - start
             height: above + tail
-            url: tracks.queued ? win.now?.cover || "" : tracks.cover
+            url: tracks.queued ? win.now?.cover || "" : tracks.liked ? "" : tracks.cover
             place: Qt.point(win.gap + start, -scrolled)
             reach: Math.max(width, height) * 1.04
             light: 0.85 * (1 - 0.6 * tracks.collapsed)
+        }
+        Matrix {
+            readonly property Item heart: rows.headerItem?.heartItem || null
+            readonly property real above: win.bodyTop + parent.y
+            readonly property real scrolled: Math.round(rows.contentY - rows.originY)
+            readonly property real dpr: Screen.devicePixelRatio
+            mode: 6
+            visible: tracks.liked && !!heart?.width && scrolled < heart.height + Theme.s16
+            x: -win.gap
+            y: -above - scrolled
+            width: win.width
+            height: heart ? above + heart.height * 1.5 : 0
+            pitch: win.pitch
+            phase: tracks.beat
+            opacity: 1 - 0.7 * tracks.collapsed
+            spot: heart ? Qt.vector4d((win.gap + heart.x + heart.width / 2) * dpr, (above + heart.y + heart.height / 2) * dpr, heart.width / 2 * dpr, heart.height / 2 * dpr) : Qt.vector4d(0, 0, 1, 1)
         }
         SortList {
             id: rows
@@ -120,12 +147,25 @@ ColumnLayout {
             header: Item {
                 id: head
                 property alias coverItem: release
+                property alias heartItem: hearts
                 width: rows.width - Theme.s3
-                height: tracks.queued ? 0 : Math.max(box.height, info.height) + Theme.s6
+                height: tracks.queued ? 0 : Math.max(tracks.liked ? hearts.height : box.height, info.height) + Theme.s6
                 visible: !tracks.queued
+                Loader {
+                    id: hearts
+                    active: tracks.liked
+                    x: Math.round(tracks.measure - width - Theme.s6)
+                    opacity: 1 - tracks.collapsed * 0.65
+                    sourceComponent: HeartCovers {
+                        step: Math.round(Math.max(44, Math.min(66, win.height * 0.056)))
+                        songs: tracks.items
+                        beat: tracks.beat
+                    }
+                }
                 Item {
                     id: box
-                    width: Math.round(Math.max(184, Math.min(320, win.height * 0.28)))
+                    visible: !tracks.liked
+                    width: tracks.liked ? 0 : Math.round(Math.max(184, Math.min(320, win.height * 0.28)))
                     height: width
                     opacity: 1 - tracks.collapsed * 0.65
                     RectangularShadow {
@@ -147,26 +187,26 @@ ColumnLayout {
                     }
                     Loader {
                         anchors.fill: parent
-                        active: tracks.list || tracks.liked
-                        sourceComponent: CollectionArt { likes: tracks.liked; songs: tracks.items; cover: tracks.list ? win.playlist?.cover || "" : "" }
+                        active: tracks.list
+                        sourceComponent: CollectionArt { songs: tracks.items; cover: win.playlist?.cover || "" }
                     }
                 }
                 Column {
                     id: info
                     anchors.left: box.right
-                    anchors.leftMargin: win.width > 1500 ? Theme.s12 : Theme.s8
-                    width: Math.min(700, (head.width - box.width) * 0.74)
-                    y: Math.max(0, (box.height - height) / 2)
+                    anchors.leftMargin: tracks.liked ? 0 : win.width > 1500 ? Theme.s12 : Theme.s8
+                    width: tracks.liked ? hearts.x - Theme.s6 : Math.min(700, (head.width - box.width) * 0.74)
+                    y: Math.max(0, (head.height - Theme.s6 - height) / 2)
                     spacing: Theme.s2
                     Ink { text: tracks.kind; color: Theme.mint; font.bold: true }
                     Ink {
                         width: parent.width
                         text: tracks.pageTitle
-                        font.pixelSize: Theme.heroPx
+                        font.pixelSize: tracks.liked ? 64 : Theme.heroPx
                         font.bold: true
-                        font.letterSpacing: -1
+                        font.letterSpacing: tracks.liked ? -2 : -1
                         lineHeightMode: Text.FixedHeight
-                        lineHeight: Theme.displayLine
+                        lineHeight: tracks.liked ? 72 : Theme.displayLine
                         maximumLineCount: 2
                         wrapMode: Text.Wrap
                     }
@@ -217,7 +257,7 @@ ColumnLayout {
                     visible: (!tracks.items.length || !!tracks.places && !tracks.places.length) && !tracks.loading && (!tracks.collection || tracks.missing)
                     height: implicitHeight
                     centered: tracks.queued
-                    art: tracks.performer ? "audio-lines" : tracks.queued ? "list-music" : tracks.liked ? "heart" : tracks.list ? "music" : "disc-3"
+                    art: tracks.performer ? "audio-lines" : tracks.queued ? "list-music" : tracks.list || tracks.liked ? "music" : "disc-3"
                     title: tracks.places ? "Nothing here matches “" + find.text.trim() + "”" : tracks.smart ? "Nothing here yet" : tracks.performer ? "No songs found" : tracks.queued ? "Your queue is empty" : tracks.liked ? "No liked songs yet" : tracks.list ? "This playlist is empty" : "This album couldn’t be found"
                     message: tracks.places ? "Search everywhere instead, or clear the field above." : tracks.smart ? "This playlist fills itself as you listen and like songs." : tracks.performer ? "Check your connection and try again." : tracks.queued ? "Songs you play or add next wait here." : tracks.liked ? "Press the heart on a song to keep it here." :
                              tracks.list ? "Open the menu on a song and choose this playlist." : "Search for a different recording of the song."

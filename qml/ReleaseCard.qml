@@ -120,7 +120,7 @@ FocusScope {
             radius: width / 2
             color: Theme.overlay
             Accessible.ignored: true
-            Image { anchors.centerIn: parent; width: 15; height: 15; sourceSize: Qt.size(30, 30); source: "qrc:/icons/pin.svg" }
+            Image { anchors.centerIn: parent; width: 15; height: 15; sourceSize: Qt.size(30, 30); source: "qrc:/icons/pin-on.svg" }
         }
         Rectangle {
             anchors.fill: parent

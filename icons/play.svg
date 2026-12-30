@@ -1,16 +1,2 @@
-﻿<!-- @license lucide-static v1.96.0 - ISC -->
-<svg
-  class="lucide lucide-play"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="#EAF4FF"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
-</svg>
-
+<!-- Solar "play-outline" by 480 Design, CC BY 4.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="#EAF4FF"><path d="M7.595 3.716C6.128 2.918 4.369 3.971 4.369 5.556L4.369 18.445C4.369 20.03 6.128 21.082 7.595 20.284L19.447 13.839C20.926 13.035 20.926 10.965 19.447 10.161L7.595 3.716ZM2.981 5.556C2.981 2.868 5.91 1.22 8.258 2.497L20.109 8.942C22.555 10.272 22.555 13.728 20.109 15.058L8.258 21.503C5.91 22.78 2.981 21.132 2.981 18.445L2.981 5.556Z"/></svg>

@@ -12,6 +12,7 @@ layout(std140,binding=0) uniform buf {
     int mode;
     float level;
     float phase;
+    vec4 spot;
 };
 float b2(vec2 p) {
     vec2 b=mod(floor(p),2.);
@@ -62,6 +63,22 @@ void main() {
         c=mix(blue.rgb,mint.rgb,p.x);
         float s=.48*sqrt(power);
         a=(1.-smoothstep(s-.16,s+.16,d))*smoothstep(.03,.1,power)*(.3+.7*power);
+    }
+    else if(mode==6){
+        // The heart behind the covers of Liked Songs. Its waves cross the page and stay out of the text on the left.
+        vec2 v=(cell-spot.xy)/spot.zw*vec2(.74,-.83);
+        v.y+=.11;
+        v.y-=.52*sqrt(abs(v.x));
+        float r=length(v),beat=(exp(-pow((phase-.10)/.045,2.))+.6*exp(-pow((phase-.27)/.05,2.)))*smoothstep(0.,.04,phase);
+        float inside=1.-smoothstep(.72,.80,r/(1.+.08*beat));
+        float run=clamp((phase-.10)/.85,0.,1.);
+        float wave=exp(-pow((r-.74-2.6*run)/.17,2.))*smoothstep(0.,.08,run)*(1.-run);
+        float power=.46*inside+(.20+.10*beat)*exp(-2.*max(r-.74,0.))+.62*wave;
+        power*=mix(.10,1.,smoothstep(spot.x-2.*spot.z,spot.x-spot.z,cell.x));
+        power*=1.-smoothstep(.80,1.,p.y);
+        c=mix(blue.rgb,mint.rgb,clamp(.45+.55*v.x+.5*wave,0.,1.));
+        float s=.47*sqrt(power),aa=.7/pitch;
+        a=(1.-smoothstep(s-aa,s+aa,d))*smoothstep(.01,.05,power)*(.30+.70*power);
     }
     vec2 delta=abs(px-resolution*.5)-resolution*.5+radius;
     a*=1.-smoothstep(radius-.6,radius+.6,length(max(delta,vec2(0.))));

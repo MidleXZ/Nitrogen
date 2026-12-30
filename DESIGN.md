@@ -19,7 +19,7 @@ Use [Theme.qml](qml/Theme.qml) for shared values. The old UI used 12 px spacing 
 - Display 44/48 bold, title 32/38, section 22/28, item 15/20, body 14/20 and caption 12/16. Keep lyrics at 28–32 px. Space in steps of 4, 8, 12, 16, 24, 32, 48 and 64 px.
 - Use the same outer inset for title, player and content. Reserve a centered rail gutter. Add columns as the window grows. Keep text to a readable measure. Fade 24 px at scroll edges with more content. Allow space after the last item.
 - Build every dialog on [Sheet.qml](qml/Sheet.qml).
-- Use Lucide outlines at stroke 2. Give controls at least 32 px and a keyboard ring. Show tips only on unlabeled icons after 500 ms. Keep sticky controls and a bottom-center Undo within reach.
+- Use Solar icons: outline by default, bold (files ending in `-on`) for what is on, playing or the main action. [Act.qml](qml/Act.qml) picks the style. Give controls at least 32 px and a keyboard ring. Show tips only on unlabeled icons after 500 ms. Keep sticky controls and a bottom-center Undo within reach.
 - Snap ordered 8×8 Bayer samples to device pixels. Keep movement slow around text, brightest at the open side of a composition. Pause hidden animation and reuse cached frosting. Allow interruption of every transition.
 
 ## The lattice
@@ -31,6 +31,7 @@ Use [Theme.qml](qml/Theme.qml) for shared values. The old UI used 12 px spacing 
 - [Skeleton.qml](qml/Skeleton.qml) stands in for anything still loading. One band of light crosses the window through all of them: a record for songs and albums, rings for artists, plain lines for text. Give a placeholder the size of what replaces it. [Loading.qml](qml/Loading.qml) covers artwork that takes longer than 60 ms and dissolves in dither order. Never use a spinner.
 - [Spectrum.qml](qml/Spectrum.qml) mirrors the bands around the play controls, lets peaks fall and rests on a quiet curve.
 - [Wordmark.qml](qml/Wordmark.qml) sets the name of the app, the clock of the idle screen and the Recap total in round dots from blue through light jade to jade. The title bar draws [word.png](icons/logo/word.png), one pixel for each dot, at two device pixels a dot. Keep it small. It signs the window and never competes with a page title. [Intro.qml](qml/Intro.qml) gathers the same word from loose dots and docks it in the title bar.
+- [HeartCovers.qml](qml/HeartCovers.qml) opens Liked Songs with a heart made of the listener’s own covers, filled from the middle. One beat moves the covers and sends light through the dots behind them, away from the title. Only this page uses a 64/72 title.
 - Animate with dots that belong to what they sit on: rings leave the play button on strong beats, covers dissolve in dither order, a heart breaks into its dots and a wave crosses the window between pages.
 - [Visualizer.qml](qml/Visualizer.qml) gives the music the whole window. Its controls leave after three seconds without a touch.
 - [Share.qml](qml/Share.qml) builds pictures at 1080×1350 from the same parts: the cover in dots, one large thing to read and the name of the app. Keep them to one message.

@@ -28,7 +28,7 @@ Nitrogen is for desktop listeners who want to find music, start playback and org
 | `src/wifi.rs` | Encrypted copy of the library between two computers on one network. Raise the version in `ASK` and `HERE` when the messages change |
 | `qml/` | Views, controls and design tokens |
 | `shaders/` | Dither backgrounds and spectrum presentation |
-| `icons/` | Application and control icons |
+| `icons/` | Application icon and the Solar control icons, `-on` for bold |
 
 Use C++20 and Qt 6.9 Quick for the desktop interface and stable Rust for Glyph integration. Keep QML presentation separate from playback and persistence. Preserve the distinction between library entries, likes and playlists. When a listener saves selected songs, group them only by verified album identity.
 

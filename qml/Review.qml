@@ -70,7 +70,7 @@ Item {
         }
         probeStep++
     }
-    function heart() { return find(win.screenItem, i => i.mode === 2 && i.phase !== undefined && i.visible) }
+    function heart() { return find(win.screenItem, i => [2, 6].includes(i.mode) && i.phase !== undefined && i.visible) }
     function find(item, test) {
         if (!item) return null
         if (test(item)) return item
@@ -462,7 +462,11 @@ Item {
             [() => win.go("Liked Songs"), () => { review.probe = heart()?.phase; return review.probe > 0 }, "heart-a", 5],
             [() => {}, () => heart().phase !== review.probe, "heart-b", 1], [() => {}, null, "heart-c", 1], [() => {}, null, "heart-d", 1], [() => {}, null, "heart-e", 1],
             [() => { prefs.reduce = true }, () => heart().phase === 0, "heart-rest", 3],
-            [() => { prefs.reduce = false }, () => heart().phase > 0, "", 3]
+            [() => { prefs.reduce = false }, () => heart().phase > 0, "", 3],
+            // A library that has only just begun, and one without any likes.
+            [() => { review.probe = win.library; win.library = Object.assign({}, win.library, { likes: win.library.likes.slice(0, 5) }) }, () => win.screenItem.items.length === 5, "heart-few", 4],
+            [() => { win.library = Object.assign({}, win.library, { likes: [] }) }, () => win.screenItem.items.length === 0, "heart-none", 4],
+            [() => { win.library = review.probe }, () => win.screenItem.items.length > 5, "", 3]
         ],
         Tabs: [
             [() => settings(2), null, "set-motion", 4],
@@ -549,7 +553,7 @@ Item {
             }
             if (review.scene === "VerifyAlb") { review.checkAlbum(); return }
             if (review.tours[review.scene]) {
-                if (!win.library.likes.length) return
+                if (!review.ready && !win.library.likes.length) return
                 if (!review.ready) {
                     win.width = Number(review.size.split("x")[0])
                     win.height = Number(review.size.split("x")[1])

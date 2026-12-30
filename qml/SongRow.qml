@@ -143,6 +143,7 @@ FocusScope {
                 anchors.centerIn: parent
                 visible: !row.picking && (row.hot || row.current)
                 glyph: row.playing ? "pause" : "play"
+                solid: row.current
                 hint: row.playing ? "Pause" : "Play"
                 onClicked: row.play()
             }

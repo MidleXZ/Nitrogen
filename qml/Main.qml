@@ -1234,7 +1234,7 @@ ApplicationWindow {
                             spacing: Theme.s1 + 1
                             Image {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                source: "qrc:/icons/" + (modelData === "Home" ? "house" : "library") + ".svg"
+                                source: "qrc:/icons/" + (modelData === "Home" ? "house" : "library") + (win.railPage === modelData ? "-on" : "") + ".svg"
                                 width: 22
                                 height: 22
                                 sourceSize: Qt.size(44, 44)

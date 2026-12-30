@@ -1,17 +1,2 @@
-﻿<!-- @license lucide-static v1.96.0 - ISC -->
-<svg
-  class="lucide lucide-arrow-up"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="#EAF4FF"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="m5 12 7-7 7 7" />
-  <path d="M12 19V5" />
-</svg>
-
+<!-- Solar "arrow-up-outline" by 480 Design, CC BY 4.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="#EAF4FF"><path d="M11.509 4.109C11.78 3.839 12.22 3.839 12.491 4.109L18.041 9.659C18.311 9.93 18.311 10.37 18.041 10.641C17.77 10.911 17.33 10.911 17.059 10.641L12.694 6.275L12.694 19.4C12.694 19.783 12.383 20.094 12 20.094C11.617 20.094 11.306 19.783 11.306 19.4L11.306 6.275L6.941 10.641C6.67 10.911 6.23 10.911 5.959 10.641C5.689 10.37 5.689 9.93 5.959 9.659L11.509 4.109Z"/></svg>

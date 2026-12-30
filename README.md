@@ -152,3 +152,7 @@ Lists must be public. SoundCloud, Spotify and YouTube Music (which holds Liner's
 Your library is stored as `library.json` in Qt’s per-user application data directory. The playback session is kept beside it as `session.json`. Both are written atomically. `plays.jsonl` lists what you played for Recap and smart playlists, and `covers` holds the pictures you chose for playlists and the covers from your music files.
 
 **Settings**, **Library** saves a backup of likes, albums, playlists, folders and bookmarks to one file and restores it. Restoring keeps the library it replaces as `library-before-restore.json`.
+
+## Credits
+
+Icons: [Solar](https://www.figma.com/community/file/1166831539721848736) by 480 Design, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [icons-d2](https://github.com/godwin159/icons-d2). Changes are listed in [icons/LICENSE](icons/LICENSE).
