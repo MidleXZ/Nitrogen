@@ -235,7 +235,7 @@ mod tests {
             out
         };
         assert!(ask("GET / ", "").starts_with("HTTP/1.1 404"));
-        let wrong = format!("GET /{}0/state", &secret[..secret.len() - 2]);
+        let wrong = format!("GET /{}x/state", &secret[..secret.len() - 2]);
         assert!(ask(&wrong, "").starts_with("HTTP/1.1 404"));
         assert!(ask(&format!("GET /{secret}"), "").contains("Nitrogen"));
         remote.show(json!({"title": "A song", "cover": "file:///C:/none/a%20b.jpg"}));
